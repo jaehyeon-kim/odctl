@@ -137,7 +137,7 @@ The job prints a table with the columns `supplier` and `price`, and the rows `a`
 
 ## From Another Container
 
-Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), submit applications to `spark://spark-master:7077`. Spark's settings, including the catalog and S3 access to SeaweedFS, are in `spark/spark-defaults.conf` in the workspace.
+Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), submit applications to `spark://spark-master:7077`. Spark's settings, including the catalog and S3 access to SeaweedFS, are in `spark/spark-defaults.conf` in the workspace. A job that calls a model server on your machine reads its address from `LLM_BASE_URL` and the model from `LLM_MODEL`, which every Spark container has, as [Host Model Access](local-models.md) explains.
 
 ## Runnable Example
 

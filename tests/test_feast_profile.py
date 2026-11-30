@@ -15,21 +15,99 @@ def _compose(name):
     return yaml.safe_load((get_internal_resources_dir() / name).read_text())
 
 
+FEAST_SERVICES = {
+    "feast-ui": ("ui", "./feast"),
+    "feast-serve": ("serve", "./feast"),
+    "feast-vector": ("serve", "./feast-vector"),
+    "feast-registry": ("serve_registry", "./feast"),
+}
+
+
 def test_feast_services_sync_the_repository_from_s3():
     services = _compose("compose-mlops.yml")["services"]
-    for name, verb in (("feast-ui", "ui"), ("feast-serve", "serve")):
+    for name, (verb, bundled) in FEAST_SERVICES.items():
         service = services[name]
         command = service["command"]
         assert command[:2] == ["python", "-c"]
         script = command[2]
-        assert 'Bucket="feast", Prefix="repo/"' in script
+        assert 'PREFIX = os.environ.get("FEAST_REPO_PREFIX", "repo/")' in script
+        assert 'Bucket="feast", Prefix=PREFIX' in script
         assert 'shutil.copytree("/bundled_repo", REPO)' in script
         assert "time.sleep(15)" in script and "feast.terminate()" in script
-        assert command[3] == verb
-        assert service["volumes"] == ["./feast:/bundled_repo:ro"]
+        assert command[3] == verb, name
+        assert service["volumes"] == [f"{bundled}:/bundled_repo:ro"], name
         assert (
             service["environment"]["AWS_ACCESS_KEY_ID"] == "${AWS_ACCESS_KEY_ID:-user}"
         )
+    # Only feast-vector reads another prefix, s3://feast/vector-repo.
+    prefixes = {
+        name: services[name]["environment"].get("FEAST_REPO_PREFIX")
+        for name in FEAST_SERVICES
+    }
+    assert prefixes == {
+        "feast-ui": None,
+        "feast-serve": None,
+        "feast-vector": "vector-repo/",
+        "feast-registry": None,
+    }
+
+
+def test_every_feast_service_runs_the_odctl_feast_image():
+    services = _compose("compose-mlops.yml")["services"]
+    for name in FEAST_SERVICES:
+        assert services[name]["image"] == (
+            "ghcr.io/jaehyeon-kim/odctl/feast:${TAG:-latest}"
+        ), name
+
+
+def test_the_feast_image_adds_the_iceberg_and_mlflow_extras():
+    docker = get_internal_resources_dir() / "docker"
+    dockerfile = (docker / "feast" / "Dockerfile").read_text()
+    assert dockerfile.startswith("FROM quay.io/feastdev/feature-server:")
+    # The extras are installed at the Feast version the base image has.
+    assert '"feast[iceberg,mlflow]==${FEAST_V}"' in dockerfile
+    assert 'm.version("feast")' in dockerfile
+    for extra in ("rag", "nlp", "pytorch", "docling"):
+        assert extra not in dockerfile, extra
+    # The MLflow client matches the stack's MLflow server.
+    mlflow = re.search(
+        r"mlflow/mlflow:v([\d.]+)", (docker / "mlflow" / "Dockerfile").read_text()
+    )
+    assert f"ARG MLFLOW_V={mlflow.group(1)}" in dockerfile
+    assert '"mlflow==${MLFLOW_V}"' in dockerfile
+
+
+def test_feast_vector_serves_its_own_repository_on_6568():
+    service = _compose("compose-mlops.yml")["services"]["feast-vector"]
+    assert service["ports"] == ["127.0.0.1:6568:6566"]
+    assert service["mem_limit"] == "1g"
+    # Each Feast process creates the registry tables at start; together, one exits.
+    assert service["depends_on"] == {"feast-serve": {"condition": "service_healthy"}}
+    repo = get_internal_resources_dir() / "feast-vector"
+    assert [p.name for p in repo.iterdir()] == ["feature_store.yaml"]
+    config = yaml.safe_load((repo / "feature_store.yaml").read_text())
+    assert config["project"] == "odctl_vector"
+    assert config["registry"]["path"].endswith("@postgres:5432/feast")
+    online = config["online_store"]
+    assert online["type"] == "postgres" and online["host"] == "postgres"
+    assert online["database"] == "vector" and online["vector_enabled"] is True
+    # Feast's default sslmode is require, which the stack's postgres refuses.
+    assert online["sslmode"] == "disable"
+    assert config["feature_server"] == {
+        "type": "mcp",
+        "mcp_enabled": True,
+        "mcp_transport": "http",
+    }
+
+
+def test_feast_registry_serves_grpc_on_6571():
+    service = _compose("compose-mlops.yml")["services"]["feast-registry"]
+    assert service["ports"] == ["127.0.0.1:6571:6570"]
+    assert service["mem_limit"] == "512m"
+    assert service["command"][3:] == ["serve_registry", "--port", "6570"]
+    assert service["depends_on"] == {"feast-serve": {"condition": "service_healthy"}}
+    # gRPC only, so the check opens a TCP connection.
+    assert "create_connection(('localhost', 6570)" in service["healthcheck"]["test"][-1]
 
 
 def test_storage_creates_the_feast_bucket():
@@ -47,10 +125,10 @@ def test_airflow_knows_the_feast_registry():
     assert env["FEAST_REGISTRY"].endswith("@postgres:5432/feast")
 
 
-def test_one_profile_starts_both_feast_services():
+def test_one_profile_starts_every_feast_service():
     services = _compose("compose-mlops.yml")["services"]
-    assert services["feast-ui"]["profiles"] == ["feast"]
-    assert services["feast-serve"]["profiles"] == ["feast"]
+    for name in FEAST_SERVICES:
+        assert services[name]["profiles"] == ["feast"], name
 
 
 def test_one_profile_starts_mlflow_and_its_model_server():
@@ -107,4 +185,11 @@ def test_the_bundled_repository_serves_mcp_and_defines_no_features():
     assert "openlineage" not in config, (
         "Feast sends no lineage until a user adds the block"
     )
+    # The UI's MLflow page reads the runs from the stack's MLflow and links
+    # them to the address a browser on the host opens.
+    assert config["mlflow"] == {
+        "enabled": True,
+        "tracking_uri": "http://mlflow:5000",
+        "ui_url": "http://127.0.0.1:5004",
+    }
     assert [p.name for p in repo.iterdir()] == ["feature_store.yaml"]

@@ -20,6 +20,9 @@ x-flink-base: &flink-base
     AWS_REGION: us-east-1
     AWS_ACCESS_KEY_ID: user
     AWS_SECRET_ACCESS_KEY: password
+    # An OpenAI-compatible model server on the host, such as Ollama or LM Studio.
+    LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+    LLM_MODEL: ${LLM_MODEL:-llama3.2}
   entrypoint:
     - /bin/bash
     - -c
@@ -40,6 +43,8 @@ x-flink-base: &flink-base
 services:
   jobmanager:
     <<: *flink-base
+    # odctl adds host.docker.internal:host-gateway here when ODCTL_HOST_GATEWAY is true.
+    x-odctl-host-gateway: true
     container_name: flink-jobmanager
     profiles: ["flink-lite", "flink-full"]
     command: jobmanager
@@ -54,6 +59,8 @@ services:
 
   taskmanager-a:
     <<: *flink-base
+    # odctl adds host.docker.internal:host-gateway here when ODCTL_HOST_GATEWAY is true.
+    x-odctl-host-gateway: true
     container_name: flink-taskmanager-a
     profiles: ["flink-lite", "flink-full"]
     command: taskmanager
@@ -64,6 +71,8 @@ services:
 
   taskmanager-b:
     <<: *flink-base
+    # odctl adds host.docker.internal:host-gateway here when ODCTL_HOST_GATEWAY is true.
+    x-odctl-host-gateway: true
     container_name: flink-taskmanager-b
     profiles: ["flink-full"]
     command: taskmanager
@@ -74,6 +83,8 @@ services:
 
   taskmanager-c:
     <<: *flink-base
+    # odctl adds host.docker.internal:host-gateway here when ODCTL_HOST_GATEWAY is true.
+    x-odctl-host-gateway: true
     container_name: flink-taskmanager-c
     profiles: ["flink-full"]
     command: taskmanager

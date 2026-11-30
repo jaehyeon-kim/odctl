@@ -54,6 +54,13 @@ jobs:
     permissions:
       contents: read
       packages: read
+    # Docker Engine on Linux resolves host.docker.internal only with the host
+    # gateway entry, so every group runs with the flag on. smoke.sh starts its
+    # model server stub on the runner at this port (host model access, #109).
+    # Compose reads both from the shell before .odctl/.env.
+    env:
+      ODCTL_HOST_GATEWAY: "true"
+      LLM_BASE_URL: http://host.docker.internal:18434/v1
     strategy:
       fail-fast: false
       matrix:

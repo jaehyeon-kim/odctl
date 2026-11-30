@@ -22,7 +22,7 @@ import yaml
 from pydantic import TypeAdapter
 
 from odctl.config import INTERNAL_RESOURCES_DIR
-from odctl.models import Info, ProfileDetails, ProfileInfo, PsReport
+from odctl.models import Info, LlmCheck, ProfileDetails, ProfileInfo, PsReport
 from odctl.planner import get_profile_map, resolve_dependencies
 from odctl.registry import Registry, StackConfig, load_registry
 from odctl.workspace import ENV_FILE
@@ -313,20 +313,41 @@ def _help_text(args: List[str]) -> str:
     return "\n".join(line.rstrip() for line in result.output.strip().splitlines())
 
 
-def visible_commands() -> List[str]:
+def _visible_command_infos() -> List[Tuple[str, Any]]:
     """
-    List the commands `odctl --help` shows, in the order it shows them.
+    Each command that is not hidden, with its Typer CommandInfo.
+
+    A command of a group, such as `llm` of `check`, is named with its group, as
+    `check llm`, and follows the top-level commands.
 
     Returns:
-        List[str]: The names of the commands that are not hidden.
+        List[Tuple[str, Any]]: The full name and the CommandInfo of each command.
     """
     from odctl.main import app
 
-    return [
-        command.name or command.callback.__name__  # type: ignore[union-attr]
+    rows = [
+        (command.name or command.callback.__name__, command)  # type: ignore[union-attr]
         for command in app.registered_commands
         if not command.hidden
     ]
+    for group in app.registered_groups:
+        sub = group.typer_instance
+        for command in sub.registered_commands:  # type: ignore[union-attr]
+            if not command.hidden:
+                name = command.name or command.callback.__name__  # type: ignore[union-attr]
+                rows.append((f"{group.name} {name}", command))
+    return rows
+
+
+def visible_commands() -> List[str]:
+    """
+    List the commands `odctl --help` shows, then the commands of each group.
+
+    Returns:
+        List[str]: The names of the commands that are not hidden, with a group's
+        commands named as `check llm`.
+    """
+    return [name for name, _ in _visible_command_infos()]
 
 
 def cli_reference() -> str:
@@ -353,7 +374,7 @@ def cli_reference() -> str:
             f"## odctl {name}",
             "",
             "```text",
-            _help_text([name, "--help"]),
+            _help_text([*name.split(), "--help"]),
             "```",
             "",
         ]
@@ -378,6 +399,11 @@ JSON_OUTPUTS: List[Tuple[str, str, Any]] = [
         "one object with the CLI version, the image tag, the workspace, Docker and odctl's own images",
         Info,
     ),
+    (
+        "check llm",
+        "one object with the model server's URL, whether a container reached it, the cause of a failure and its models",
+        LlmCheck,
+    ),
 ]
 
 
@@ -396,7 +422,7 @@ def json_output_page() -> str:
     lines = [
         "# JSON Output",
         "",
-        "`odctl list`, `odctl explain`, `odctl ps` and `odctl info` print one JSON document with `--json`, for scripts and AI assistants. The `list`, `explain`, `ps` and `info` tools of the [MCP server](guides/mcp-server.md) return the same documents. This page holds the JSON Schema of each document, captured when the site was built. A JSON Schema lists the keys of a document, the type of each value and which keys are always present. Standard output holds only the JSON document. Warnings and errors go to standard error. A usage error, such as an unknown option, exits with code 2. Any other failure exits with code 1 and prints nothing on standard output. [What Stays Stable in 1.x](how-it-works.md#what-stays-stable-in-1x) says which changes to these keys wait for 2.0.",
+        "`odctl list`, `odctl explain`, `odctl ps`, `odctl info` and `odctl check llm` print one JSON document with `--json`, for scripts and AI assistants. The `list`, `explain`, `ps` and `info` tools of the [MCP server](guides/mcp-server.md) return the same documents. This page holds the JSON Schema of each document, captured when the site was built. A JSON Schema lists the keys of a document, the type of each value and which keys are always present. Standard output holds only the JSON document. Warnings and errors go to standard error. A usage error, such as an unknown option, exits with code 2. Any other failure exits with code 1 and prints nothing on standard output, except a failed `odctl check llm`: when its container ran but did not reach the model server, it prints its document, with `ok` set to `false`, and exits with code 1. [What Stays Stable in 1.x](how-it-works.md#what-stays-stable-in-1x) says which changes to these keys wait for 2.0.",
         "",
     ]
     for command, shape, model in JSON_OUTPUTS:
@@ -421,13 +447,8 @@ SKILL_DIR = REPO / "skills" / "odctl"
 
 def _command_summaries() -> List[Tuple[str, str]]:
     """Each visible command with the first line of its help."""
-    from odctl.main import app
-
     rows = []
-    for command in app.registered_commands:
-        if command.hidden:
-            continue
-        name = command.name or command.callback.__name__  # type: ignore[union-attr]
+    for name, command in _visible_command_infos():
         doc = (command.help or command.callback.__doc__ or "").strip()  # type: ignore[union-attr]
         rows.append((name, doc.splitlines()[0] if doc else ""))
     return rows
@@ -463,10 +484,7 @@ def command_options() -> List[Tuple[str, str, str]]:
     rows: List[Tuple[str, str, str]] = []
     if app.registered_callback is not None and app.registered_callback.callback:
         rows += [("", f, h) for f, h in _options(app.registered_callback.callback)]
-    for command in app.registered_commands:
-        if command.hidden:
-            continue
-        name = command.name or command.callback.__name__  # type: ignore[union-attr]
+    for name, command in _visible_command_infos():
         rows += [(name, f, h) for f, h in _options(command.callback)]
     return rows
 
@@ -482,6 +500,10 @@ ENV_KEYS = {
     "_METADATA_PIP_DEPS": "Extra Python packages installed in every new `openmetadata-ingestion` container.",
     "METADATA_AUTOPILOT": "`true` turns on OpenMetadata's AutoPilot, which creates and runs default agents for a service added in the UI; it is `false` by default.",
     "MODEL_URI": "The model `mlflow-serve` serves, such as `models:/<name>@<alias>`; empty means it waits idle.",
+    "MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY": "The Fernet key that encrypts each MLflow webhook's secret in the `mlflow` database; a new key makes the stored secrets unreadable.",
+    "LLM_BASE_URL": "The OpenAI-compatible base URL of a model server on the host, as the containers reach it; `http://host.docker.internal:11434/v1` (Ollama) by default.",
+    "LLM_MODEL": "The model the services call by default on the model server on the host, such as the model of Trino's `ai` catalog; `llama3.2` by default.",
+    "ODCTL_HOST_GATEWAY": "`true` adds `host.docker.internal:host-gateway` to the services that call a model server on the host; set it on Docker Engine on Linux and inside WSL2. Empty by default.",
 }
 
 
@@ -564,6 +586,8 @@ POSTGRES_DATABASES = {
     "mlflow": "mlflow",
     "feast-ui": "feast",
     "feast-serve": "feast",
+    "feast-vector": "vector",
+    "feast-registry": "feast",
     "evidently": "evidently",
     "label-studio": "labelstudio",
     "openmetadata-migrate": "omt",
@@ -578,11 +602,11 @@ POSTGRES_DATABASES = {
 PROFILE_NOTES = {
     "ch-lite": "Login: the user `default` with the password `password`, from the host and from a container (`CLICKHOUSE_PASSWORD` in `compose-analytics.yml`). A request with no password fails with `AUTHENTICATION_FAILED`.",
     "ch-full": "Login: the user `default` with the password `password`, from the host and from a container (`CLICKHOUSE_PASSWORD` in `compose-analytics.yml`). A request with no password fails with `AUTHENTICATION_FAILED`.",
-    "airflow": 'DAGs: a new DAG starts paused (`AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION` in `compose-orch.yml`), and a run triggered on a paused DAG stays queued. After an upload, wait with a limit until Airflow lists the DAG, then unpause it (`airflow dags unpause <dag_id>`, or `PATCH /api/v2/dags/<dag_id>` with `{"is_paused": false}`) and trigger it. Unpausing a DAG that has a schedule also starts a scheduled run. On a stack where the DAG was uploaded before, Airflow lists the stored DAG before it parses the new file.',
+    "airflow": 'DAGs: a new DAG starts paused (`AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION` in `compose-orch.yml`), and a run triggered on a paused DAG stays queued. After an upload, wait with a limit until Airflow lists the DAG, then unpause it (`airflow dags unpause <dag_id>`, or `PATCH /api/v2/dags/<dag_id>` with `{"is_paused": false}`) and trigger it. Unpausing a DAG that has a schedule also starts a scheduled run. On a stack where the DAG was uploaded before, Airflow lists the stored DAG before it parses the new file. To wait for the new file, note the UTC time once the upload has finished. Wait, with a limit, until `GET /api/v2/dagBundles/s3-dags` returns a `last_refreshed` later than that time. Then wait until `GET /api/v2/dags/<dag_id>` returns a `last_parsed_time` later than that `last_refreshed`, keep it, and wait for a later one. A refresh reads the bucket after the time it records. Airflow never parses a file while its previous parse is running, so the second parse started after the first was saved, and so after the refresh. The bundle refreshes every 15 seconds and each file is parsed every 30 seconds, so the wait takes about a minute.',
     "metadata": "Agents: after `POST /api/v1/services/ingestionPipelines/deploy/<id>`, the ingestion Airflow parses the new DAG before `POST .../trigger/<id>` works, so repeat the trigger every 5 seconds, with a limit, until it answers that the workflow has been triggered.",
     "fluss": "Readiness: `fluss-tablet-1` registers in ZooKeeper a few seconds after it starts, and a `CREATE TABLE` before then fails. Wait, with a limit, until `docker exec fluss-zookeeper zkCli.sh -server localhost:2181 ls /fluss/tabletservers/ids` prints a list that holds `0`.",
     "langfuse": "Events: `langfuse-web` stores each event in the `langfuse` bucket of `seaweed` (`storage`) and queues it in `valkey`, and `langfuse-worker` writes it to the `langfuse` database of ClickHouse on `ch-11` (`ch-lite`) (`compose-aieng.yml`). `odctl down langfuse` and `odctl recreate langfuse` keep them while those profiles run; `odctl down storage`, `odctl down valkey` and `odctl down ch-lite` lose that part.",
-    "feast": "Registry: the bundled `feature_store.yaml` keeps Feast's SQL registry in the `feast` database of `postgres`: `postgresql+psycopg://user:password@postgres:5432/feast` from a container, and `127.0.0.1:5432` from the host. The online store is `valkey`.",
+    "feast": "Registry: the bundled `feature_store.yaml` keeps Feast's SQL registry in the `feast` database of `postgres`: `postgresql+psycopg://user:password@postgres:5432/feast` from a container, and `127.0.0.1:5432` from the host. The online store is `valkey`, so the online values of `feast-serve` stay while `valkey` runs, which `odctl down feast` does not stop; `feast-vector`'s is the `vector` database of `postgres`, and its repository is bundled as `feast-vector/feature_store.yaml`.",
 }
 
 # What each named volume holds. A profile's volume without a line here fails the
@@ -590,6 +614,7 @@ PROFILE_NOTES = {
 VOLUME_NOTES = {
     "odctl-shared-deps": "The named volume `odctl-shared-deps` holds only the jars `init-deps` copies, so `odctl down --volumes` removes it only once no other profile has a container.",
     "spark-events-data": "The named volume `spark-events-data` holds Spark's event logs in memory, so it holds nothing once the stack is down.",
+    "label-studio-data": "The named volume `label-studio-data` holds Label Studio's uploads, exports and the key that signs personal access tokens, so `odctl recreate label-studio` and `odctl down label-studio` keep them and `odctl down label-studio --volumes` removes them.",
 }
 
 # Settings a profile's service reads only when it creates its data, so a recreate,

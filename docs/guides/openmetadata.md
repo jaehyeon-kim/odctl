@@ -15,6 +15,9 @@ odctl up metadata
 | UI and REST API from the host | `http://127.0.0.1:8585` |
 | UI and REST API inside the `odctl` network | `http://openmetadata-server:8585` |
 | Ingestion Airflow from the host | `http://127.0.0.1:8087` |
+| MCP endpoint from the host | `http://127.0.0.1:8585/mcp` |
+
+The server reads its settings only from the keys in the `environment` list of `openmetadata-server` in `.odctl/compose-metadata.yml`. A key that you add to `.odctl/.env` and that the list does not name never reaches the container, so add such a setting to that list and run `odctl recreate metadata`.
 
 Four users can log in, each with the password `password`:
 
@@ -272,9 +275,96 @@ curl -s -H "$AUTH" \
   "http://127.0.0.1:8585/api/v1/tables/name/demo_connector.demo_db.public.orders_v2"
 ```
 
-## From Another Container
+## Lineage from Airflow
 
-Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), call the API at `http://openmetadata-server:8585`. The server also answers the Model Context Protocol at `http://127.0.0.1:8585/mcp` with the same token.
+OpenMetadata receives OpenLineage events at `/api/v1/openlineage/lineage`, so the `airflow` profile can report the tables each task reads and writes, as [Lineage from Airflow](lineage.md#lineage-from-airflow) does for Marquez. The event names a table as `database.schema.table`, and OpenMetadata finds the catalogued table whose name ends that way. It adds no table from an event, so an event that names a table the catalogue lacks makes no lineage. Create the DAG's two tables first, empty, in the `odctl` database:
+
+```bash title="docs/snippets/openmetadata/commands.sh:lineage-tables"
+# The DAG's two tables, made empty so that the catalogue lists them. The DAG
+# replaces them, and OpenMetadata matches the new ones by name.
+docker exec postgres psql -U user -d odctl -c "
+CREATE SCHEMA IF NOT EXISTS dev;
+CREATE TABLE IF NOT EXISTS dev.raw_orders (supplier text, price numeric);
+CREATE TABLE IF NOT EXISTS dev.daily_orders (supplier text, total numeric);"
+```
+
+Then catalogue the `odctl` database, as the service `odctl_pg`, with the token from [Get a Token](#get-a-token):
+
+```bash title="docs/snippets/openmetadata/commands.sh:lineage-service"
+SVC=$(curl -s -X PUT -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"name":"odctl_pg","serviceType":"Postgres","connection":{"config":{"type":"Postgres","scheme":"postgresql+psycopg2","username":"user","authType":{"password":"password"},"hostPort":"postgres:5432","database":"odctl"}}}' \
+  http://127.0.0.1:8585/api/v1/services/databaseServices \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+PIPE=$(curl -s -X POST -H "$AUTH" -H 'Content-Type: application/json' \
+  -d "{\"name\":\"odctl_pg_metadata\",\"pipelineType\":\"metadata\",\"service\":{\"id\":\"$SVC\",\"type\":\"databaseService\"},\"sourceConfig\":{\"config\":{\"type\":\"DatabaseMetadata\"}},\"airflowConfig\":{\"startDate\":\"2026-01-01T00:00:00.000Z\"}}" \
+  http://127.0.0.1:8585/api/v1/services/ingestionPipelines \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+curl -s -X POST -H "$AUTH" http://127.0.0.1:8585/api/v1/services/ingestionPipelines/deploy/"$PIPE"
+curl -s -X POST -H "$AUTH" http://127.0.0.1:8585/api/v1/services/ingestionPipelines/trigger/"$PIPE"
+```
+
+Repeat the trigger until it answers that the workflow has been triggered, as in [Run a Metadata Ingestion](#run-a-metadata-ingestion), and wait until the agent `odctl_pg.odctl_pg_metadata` reaches `success`. The catalogue then has `dev.raw_orders` and `dev.daily_orders`.
+
+Airflow sends the events with a token that does not expire: the ingestion bot's. This reads it into `BOT_TOKEN` and prints nothing:
+
+```bash title="docs/snippets/openmetadata/commands.sh:lineage-token"
+BOT=$(curl -s -H "$AUTH" http://127.0.0.1:8585/api/v1/users/name/ingestion-bot \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+BOT_TOKEN=$(curl -s -H "$AUTH" "http://127.0.0.1:8585/api/v1/users/auth-mechanism/$BOT" \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["config"]["JWTToken"])')
+```
+
+Set Airflow's transport to the server, with that token, and start Airflow. `endpoint` names OpenMetadata's route, and `auth` sends the token as `Authorization: Bearer <token>`. OpenMetadata 2.0.8 refuses an event whose time ends in an offset such as `+00:00`, which is how Airflow writes it, with 400 `Invalid request format`. The `transform` transport therefore passes each event through `UtcEventTime` in `odctl_openlineage.py`, which rewrites the time to end in `Z`; `.odctl/compose-orch.yml` mounts that file from `.odctl/airflow/` into `/opt/airflow/config`, which is on Airflow's Python path. Use `odctl recreate airflow` instead if Airflow is running:
+
+```bash title="docs/snippets/openmetadata/commands.sh:lineage-transport"
+sed -i.bak "s|^AIRFLOW_OPENLINEAGE_TRANSPORT=.*|AIRFLOW_OPENLINEAGE_TRANSPORT='{\"type\": \"transform\", \"transformer_class\": \"odctl_openlineage.UtcEventTime\", \"transport\": {\"type\": \"http\", \"url\": \"http://openmetadata-server:8585\", \"endpoint\": \"api/v1/openlineage/lineage\", \"auth\": {\"type\": \"api_key\", \"apiKey\": \"$BOT_TOKEN\"}}}'|" .odctl/.env
+odctl up airflow
+```
+
+Then follow [Lineage from Airflow](lineage.md#lineage-from-airflow) from the point after its `odctl up airflow`: save the DAG as `lineage_orders.py`, add the connection, upload the DAG and run it. Once the run succeeds, read the tables upstream of `daily_orders`:
+
+```bash title="docs/snippets/openmetadata/commands.sh:lineage-read"
+# The tables directly upstream of daily_orders.
+curl -s -H "$AUTH" \
+  "http://127.0.0.1:8585/api/v1/lineage/table/name/odctl_pg.odctl.dev.daily_orders?upstreamDepth=1&downstreamDepth=0" \
+  | python3 -c '
+import json, sys
+lineage = json.load(sys.stdin)
+names = {n["id"]: n["fullyQualifiedName"] for n in lineage.get("nodes", [])}
+print([names.get(e["fromEntity"]) for e in lineage.get("upstreamEdges", [])])'
+```
+
+It prints `['odctl_pg.odctl.dev.raw_orders']`. To remove the example, delete the service `odctl_pg` as [Remove the Example](#remove-the-example) deletes `demo_pg`, put `.odctl/.env.bak` back as `.odctl/.env`, and run `odctl recreate airflow` so that Airflow stops sending to OpenMetadata. The Airflow steps also leave the DAG file, the connection `odctl_postgres` and the tables `dev.raw_orders` and `dev.daily_orders`. Delete the DAG with `docker exec airflow python -c 'import boto3; boto3.client("s3", endpoint_url="http://seaweed:8333").delete_object(Bucket="airflow", Key="dags/lineage_orders.py")'`, then run `docker exec airflow airflow connections delete odctl_postgres` and `docker exec postgres psql -U user -d odctl -c 'DROP TABLE dev.raw_orders, dev.daily_orders'`.
+
+## Features That Need No Setting
+
+Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), the API is `http://openmetadata-server:8585`. These features of OpenMetadata 2.0 work on this profile with no change to its compose file.
+
+The MCP server is on by default, at `http://127.0.0.1:8585/mcp`, and takes the same token as the API ([MCP Server](https://docs.open-metadata.org/v2.0.x/how-to-guides/mcp.md)). This lists its tools:
+
+```bash title="docs/snippets/openmetadata/commands.sh:mcp-tools"
+# The server answers each MCP request on its own, so tools/list needs no session.
+# A reply can come as JSON or as one server-sent event; both are read.
+curl -s -X POST http://127.0.0.1:8585/mcp -H "$AUTH" \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}' \
+  | python3 -c '
+import json, sys
+body = sys.stdin.read()
+body = next((line[5:] for line in body.splitlines() if line.startswith("data:")), body)
+for tool in json.loads(body)["result"]["tools"]:
+    print(tool["name"])'
+```
+
+The other features, each with its documentation page:
+
+- Auto-classification, which tags columns that hold personal data ([Auto-Classification](https://docs.open-metadata.org/v2.0.x/how-to-guides/data-governance/classification/auto-classification.md)).
+- The Trino connector's metadata, lineage, profiler and data quality agents, for the `trino` profile ([Trino](https://docs.open-metadata.org/v2.0.x/connectors/database/trino.md)).
+- Data Insights, which reports how much of the catalogue has descriptions, owners and tiers ([Data Insights](https://docs.open-metadata.org/v2.0.x/how-to-guides/data-insights.md)).
+- The approval workflow for glossary terms ([Glossary Approval Workflow](https://docs.open-metadata.org/v2.0.x/how-to-guides/data-governance/glossary/approval.md)).
+- Alerts to chat services, Microsoft Teams and Google Chat among them, and to webhooks ([Alerts & Notifications](https://docs.open-metadata.org/v2.0.x/how-to-guides/data-quality-observability/alerts-notifications.md)).
+- Server metrics in Prometheus format at `http://127.0.0.1:8586/prometheus`, on the admin port ([Prometheus Metrics](https://docs.open-metadata.org/v2.0.x/deployment/metrics.md)).
+- OpenLineage events from other tools, such as Flink, at `/api/v1/openlineage/lineage`, as in [Lineage from Airflow](#lineage-from-airflow).
 
 ## Remove the Example
 

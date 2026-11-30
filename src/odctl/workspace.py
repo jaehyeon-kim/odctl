@@ -162,6 +162,48 @@ ENV_FILE: Tuple[Tuple[Tuple[Tuple[str, ...], str, Optional[str]], ...], ...] = (
             '""',
         ),
     ),
+    # Fixed, not generated: a new key at each `odctl init --force` would leave
+    # every webhook secret already stored in the mlflow database unreadable.
+    (
+        (
+            (
+                "MLflow webhook secret key: a Fernet key that encrypts each",
+                "webhook's secret in the mlflow database. Local-only.",
+            ),
+            "MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY",
+            '"wZgbKtJxL3XIo5tLTQ6XJhSehg27c2vW7pJ7-c_fBxo="',
+        ),
+    ),
+    (
+        (
+            (
+                "Model server on the host, such as Ollama, LM Studio or llama.cpp's",
+                "server, as the containers reach it: an OpenAI-compatible base URL.",
+                'LLM_BASE_URL="http://host.docker.internal:1234/v1"',
+            ),
+            "LLM_BASE_URL",
+            '"http://host.docker.internal:11434/v1"',
+        ),
+        (
+            (
+                "The model the services call by default, such as Trino's ai",
+                "catalog. `odctl check llm` lists the models the server has.",
+                'LLM_MODEL="qwen3:4b"',
+            ),
+            "LLM_MODEL",
+            '"llama3.2"',
+        ),
+        (
+            (
+                "true on Docker Engine on Linux and inside WSL2, so that containers",
+                "resolve host.docker.internal to the host. Docker Desktop and",
+                "OrbStack resolve it with no setting.",
+                'ODCTL_HOST_GATEWAY="true"',
+            ),
+            "ODCTL_HOST_GATEWAY",
+            '""',
+        ),
+    ),
 )
 
 

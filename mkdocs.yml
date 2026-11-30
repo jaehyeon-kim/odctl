@@ -126,6 +126,7 @@ nav:
           - Hybrid Search: guides/hybrid-search.md
           - Valkey: guides/valkey.md
           - Langfuse: guides/langfuse.md
+          - Host Model Access: guides/local-models.md
       - Metadata and Operations:
           - OpenLineage and Marquez: guides/lineage.md
           - OpenMetadata: guides/openmetadata.md

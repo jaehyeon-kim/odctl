@@ -1,6 +1,10 @@
+import hashlib
+import json
 import os
 import re
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any, Dict, List, NamedTuple, Optional, Set, Tuple
 
 from python_on_whales import DockerClient
@@ -46,6 +50,9 @@ def create_client(
 
     if compose_file:
         kwargs["compose_files"] = [str(get_compose_path(compose_file))]
+        override = host_gateway_override(compose_file)
+        if override:
+            kwargs["compose_files"].append(str(override))
         kwargs["compose_project_name"] = get_project_name(compose_file)
 
     if profiles:
@@ -119,6 +126,95 @@ def read_compose(compose_filename: str) -> Dict[str, Any]:
                 f"Cannot read {compose_filename}: the service '{name}' is not a mapping."
             )
     return compose
+
+
+# The service key that marks a service as one that calls a model server on the host,
+# and the entry Docker Engine needs to resolve host.docker.internal for it. Compose
+# accepts an `x-` key in a service and ignores it.
+HOST_GATEWAY_MARKER = "x-odctl-host-gateway"
+HOST_GATEWAY_ENTRY = "host.docker.internal:host-gateway"
+
+
+def host_gateway_enabled() -> bool:
+    """
+    Tell whether ODCTL_HOST_GATEWAY is true, in the shell or in `.env`.
+
+    The value is read as Compose reads the compose files' variables
+    (`interpolation_env`), so the shell overrides `.env`.
+
+    Returns:
+        bool: True when the value is `true`, in any case.
+    """
+    return interpolation_env().get("ODCTL_HOST_GATEWAY", "").strip().lower() == "true"
+
+
+def host_gateway_override(compose_file: str) -> Optional[Path]:
+    """
+    Write the compose override that maps host.docker.internal to the host.
+
+    Docker Desktop and OrbStack resolve host.docker.internal in every container.
+    Docker Engine on Linux resolves it only for a container started with
+    `extra_hosts: host.docker.internal:host-gateway`. On an engine inside a virtual
+    machine, host-gateway is an address in that machine, so the entry could replace
+    a working built-in name with one that never reaches the host. So the entry is
+    added only when ODCTL_HOST_GATEWAY is true, to the services the file marks with
+    `x-odctl-host-gateway: true`, through a second compose file that Compose merges
+    over the first.
+
+    The override lives in the user's cache folder, `$XDG_CACHE_HOME/odctl` or
+    `~/.cache/odctl`, which other users cannot write to, as they can to a shared
+    `/tmp`. Its subfolder is named after the workspace path, so two workspaces never
+    share one, and the file takes only the compose file's name, so an absolute
+    path in the registry cannot point it at the compose file itself. The file is
+    written whole to a new name and then renamed over the old one, so a Compose
+    call that reads it at the same time never sees part of it.
+
+    Args:
+        compose_file (str): The name of the compose file, such as 'compose-orch.yml'.
+
+    Returns:
+        Optional[Path]: The override file, or None when the flag is off or no
+        service of the file is marked.
+
+    Raises:
+        UnreadableFileError: If the compose file cannot be read, or the override
+            file cannot be written, as `Cannot write <file>: <reason>`.
+    """
+    if not host_gateway_enabled():
+        return None
+    services = read_compose(compose_file).get("services") or {}
+    marked = sorted(
+        name for name, spec in services.items() if spec.get(HOST_GATEWAY_MARKER) is True
+    )
+    if not marked:
+        return None
+    compose_path = get_compose_path(compose_file)
+    # The XDG Base Directory spec says to ignore a relative XDG_CACHE_HOME.
+    xdg_cache = os.environ.get("XDG_CACHE_HOME", "")
+    cache = Path(xdg_cache) if os.path.isabs(xdg_cache) else Path.home() / ".cache"
+    folder = hashlib.sha256(str(compose_path.parent.resolve()).encode()).hexdigest()
+    override = cache / "odctl" / "host-gateway" / folder[:12] / compose_path.name
+    # JSON is valid YAML, so the file needs no YAML writer.
+    text = json.dumps(
+        {"services": {name: {"extra_hosts": [HOST_GATEWAY_ENTRY]} for name in marked}},
+        indent=2,
+    )
+    temporary = None
+    try:
+        override.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            "w", dir=override.parent, prefix=".override-", delete=False
+        ) as new:
+            temporary = new.name
+            new.write(text)
+        os.replace(temporary, override)
+    except OSError as error:
+        if temporary:
+            Path(temporary).unlink(missing_ok=True)
+        raise UnreadableFileError(
+            f"Cannot write {override}: {error.strerror or error}"
+        ) from error
+    return override
 
 
 def get_project_name(compose_filename: str) -> str:

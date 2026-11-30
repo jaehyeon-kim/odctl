@@ -21,7 +21,7 @@ A Trino catalog is a configured connection to one data source. This lists them:
 docker exec trino trino --execute "SHOW CATALOGS"
 ```
 
-The command prints `"clickhouse"`, `"iceberg"`, `"kafka"`, `"postgres"`, `"system"` and `"valkey"`, one per line, with a `Picked up JAVA_TOOL_OPTIONS` line before them:
+The command prints `"ai"`, `"clickhouse"`, `"iceberg"`, `"kafka"`, `"postgres"`, `"system"` and `"valkey"`, one per line, with a `Picked up JAVA_TOOL_OPTIONS` line before them:
 
 | Catalog | Reads | Needs |
 | --- | --- | --- |
@@ -30,6 +30,7 @@ The command prints `"clickhouse"`, `"iceberg"`, `"kafka"`, `"postgres"`, `"syste
 | `clickhouse` | the `feature_store` database on `ch-11` | `ch-lite` or `ch-full` |
 | `kafka` | topics, with fields from the Karapace schema registry | `kafka-lite` or `kafka-full` |
 | `valkey` | keys in Valkey | `valkey` |
+| `ai` | no data: it gives AI functions such as `ai.ai.ai_gen`, which call a model server on your machine, as [Use the Model in Trino](local-models.md#use-the-model-in-trino) shows | a model server on your machine |
 
 Every catalog loads when Trino starts, even when its service is not running. A query against such a catalog fails until you start that profile. Catalogs finish loading after Trino's health endpoint starts answering, so `SHOW CATALOGS` can take a minute to list them all.
 
@@ -56,6 +57,8 @@ Open `http://127.0.0.1:3000` and create the first admin account. Then add each d
 | Starburst (for Trino) | `trino` | `8080` | catalog `postgres`, schema `public`, user `admin`, no SSL |
 
 Metabase runs inside the `odctl` network, so it reaches each database by container name. Use the Starburst driver for Trino, because it is the Trino driver Metabase ships. It needs a catalog, and any catalog in the table above works.
+
+Metabase lists a connection to a model server on your machine under its AI settings, which Metabot can use, as [Use the Model in Metabase](local-models.md#use-the-model-in-metabase) shows.
 
 Metabase takes a while to start. It is ready when this request answers `{"status":"ok"}`:
 
@@ -92,4 +95,4 @@ until curl -fs http://127.0.0.1:3000/api/health; do sleep 5; done
 echo
 ```
 
-It prints the six catalogs, `"1"` and `{"status":"ok"}`.
+It prints the seven catalogs, `"1"` and `{"status":"ok"}`.

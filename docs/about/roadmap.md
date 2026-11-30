@@ -1,6 +1,6 @@
 # Roadmap
 
-Now is the work being built, and Planned lists the rest in no order. Neither has dates or version numbers: an item gets its version when it ships. Each item links to its GitHub issue where one exists.
+Now is the work being built, and Planned lists the rest in no order. Neither has dates or version numbers: an item gets its version when it ships. An item gets its GitHub issue when work on it starts.
 
 ## Now
 
@@ -10,47 +10,11 @@ Nothing is being built now. The next item comes from Planned.
 
 <div class="grid cards" markdown>
 
--   __Guides__
-
-    ---
-
-    Iceberg table maintenance with Spark, vector search in Valkey, and traces and prompts in MLflow.
-
-    [#152](https://github.com/jaehyeon-kim/odctl/issues/152)
-
--   __MLOps guides__
-
-    ---
-
-    A prediction log and labels in PostgreSQL, feature and leakage checks, hyperparameter search, ONNX quantisation, serving a second model or many models, serving latency sent over OTLP, Feast dataset versions and reads of large Iceberg tables.
-
--   __Agents guides__
-
-    ---
-
-    Traces, token metrics, feedback and evaluation of agent and model calls, an agent in a Temporal workflow, agent services beside the stack, and agent state in PostgreSQL.
-
--   __Retrieval guides__
-
-    ---
-
-    Hybrid search with rank fusion, graph queries in PostgreSQL, ingestion with change detection, Valkey as a cache, and media with signed URLs.
-
--   __Testing and CI__
-
-    ---
-
-    The end-to-end tests run on every pull request, including image updates. Each release is also tested as an upgrade from the one before it, and on arm64.
-
-    [#102](https://github.com/jaehyeon-kim/odctl/issues/102)
-
 -   __Kafka Connect transforms__
 
     ---
 
     Transforms built into the Connect image: make a record schema required, replace personal fields with a hash, and send lineage events to Marquez for any connector.
-
-    [#143](https://github.com/jaehyeon-kim/odctl/issues/143)
 
 -   __desflow server__
 
@@ -58,13 +22,15 @@ Nothing is being built now. The next item comes from Planned.
 
     When the desflow server ships: a profile that runs the [desflow](https://jaehyeon.me/desflow/) simulation server, so a project can start simulations that write to Kafka, PostgreSQL or Iceberg.
 
-    [#144](https://github.com/jaehyeon-kim/odctl/issues/144)
-
 </div>
 
 ## Released
 
 Newest first.
+
+??? note "1.12.0: MLOps services and host model access"
+
+    MLflow delivers webhooks and keeps its gateway budget in Valkey; the Feast services run odctl's own image, with a vector feature server and a registry server; Label Studio keeps its data in a named volume; and Airflow sends its lineage to OpenMetadata ([Changelog](changelog.md)). The services that run your code reach a model server on your machine, such as Ollama, and `odctl check llm` checks the connection ([Host Model Access](../guides/local-models.md)). [#203](https://github.com/jaehyeon-kim/odctl/issues/203), [#109](https://github.com/jaehyeon-kim/odctl/issues/109)
 
 ??? note "1.11.0: OpenMetadata steward and viewer logins"
 

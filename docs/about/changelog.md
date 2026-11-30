@@ -2,6 +2,34 @@
 
 Each release, newest first: what changed, then under Upgrading what to change in commands, workspaces or clients that use the previous release. Releases up to 1.0.2 are described on [GitHub Releases](https://github.com/jaehyeon-kim/odctl/releases).
 
+## Version 1.12.0
+
+MLflow webhooks and a shared gateway budget, an odctl Feast image with a vector feature server and a registry server, Label Studio data that lasts across a recreate, Airflow lineage in OpenMetadata, and containers that call a model server on your machine.
+
+- MLflow delivers webhooks to receivers on the `odctl` network, and encrypts each webhook's secret with a fixed key, `MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY` in `.env`, so both workers read it ([Receive a Webhook](../guides/mlflow.md#receive-a-webhook)).
+- The MLflow AI Gateway keeps its budget spend in Valkey, so both workers count against one budget ([Share a Budget Across Workers](../guides/mlflow.md#share-a-budget-across-workers)), and a gateway endpoint can call a model server on your machine ([Call a Model on the Host](../guides/mlflow.md#call-a-model-on-the-host)).
+- The Feast services run odctl's own image, `ghcr.io/jaehyeon-kim/odctl/feast`, which adds Feast's Iceberg and MLflow extras. `feast-serve` materialises from the Iceberg offline store, and the Feast UI's MLflow page lists the runs that read features ([Feast with Iceberg](../guides/feast-iceberg.md)).
+- `odctl up feast` also starts `feast-vector`, a feature server on port 6568 that serves vector search and MCP from the `vector` database ([Serve Vectors from the Stack](../guides/feast-vector-retrieval.md#serve-vectors-from-the-stack)), and `feast-registry`, a registry server on port 6571 for clients that read Feast definitions over gRPC. Prometheus scrapes `feast-vector`, and the Feast dashboard in Grafana has a filter for the feature server.
+- Label Studio keeps its data folder, with uploaded files, in the named volume `label-studio-data`, so a recreate keeps it ([Keep Data Across a Recreate](../guides/label-studio.md#keep-data-across-a-recreate)). It no longer sends error reports to Sentry or asks PyPI for its latest version.
+- Airflow sends its lineage to OpenMetadata through `AIRFLOW_OPENLINEAGE_TRANSPORT`, and the OpenMetadata guide shows the lineage of a DAG's tables and the MCP server's tools ([Lineage from Airflow](../guides/openmetadata.md#lineage-from-airflow)).
+- The services that run your code or call a model reach a model server on your machine, such as Ollama or LM Studio, at `LLM_BASE_URL`. `ODCTL_HOST_GATEWAY=true` maps `host.docker.internal` to the host on Docker Engine on Linux and inside WSL2, and `odctl check llm` checks the connection from a container and names the cause of a failure ([Host Model Access](../guides/local-models.md)).
+- Langfuse accepts an LLM connection to `host.docker.internal`, so its Playground and evaluations can use the model server on your machine.
+- Trino's new catalog `ai` gives SQL functions, such as `ai.ai.ai_gen`, that call the model server on your machine ([Use the Model in Trino](../guides/local-models.md#use-the-model-in-trino)). Metabase lists that server as a vLLM connection for its AI features ([Use the Model in Metabase](../guides/local-models.md#use-the-model-in-metabase)).
+- The deps image has the PostgreSQL JDBC driver 42.7.15, up from 42.7.14. The PostgreSQL image is built on the current `postgres:18-trixie` image.
+
+### Upgrading
+
+- A workspace made by `odctl init` before 1.12.0 keeps its old compose files and `.env`. Run `odctl init --force` to copy the 1.12.0 files; it replaces your edits, so keep a copy of them. Until then the services keep the 1.11.0 settings that the lines below change. A running profile gets the new settings when it is next started with `odctl up`, or at once with `odctl recreate <profile>`.
+- `odctl up mlflow` also starts `valkey`, because the AI Gateway keeps its budget spend in Valkey. `odctl recreate mlflow` does not start a profile that is not running, so on a running stack run `odctl up mlflow`, or `odctl up valkey` before the recreate. A budget's spend before 1.12.0 was held in each worker's memory and starts again from the trace data.
+- MLflow delivers webhooks to `http` addresses and private addresses, such as a container on the `odctl` network. `.env` gains `MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY`. A webhook secret saved before 1.12.0 was encrypted with a key that no longer exists, so recreate such a webhook.
+- MLflow gateway endpoints accept an API base on `http` and on a private address, such as `http://host.docker.internal:11434/v1`.
+- The Feast containers run `ghcr.io/jaehyeon-kim/odctl/feast` instead of `quay.io/feastdev/feature-server`. `odctl up feast` also starts `feast-vector` on port 6568, with a 1 GB memory limit, and `feast-registry` on port 6571, with a 512 MB limit. The workspace's `prometheus/prometheus.yml` gains the `feast-vector` job, and `grafana/dashboards/feast.json` gains the feature server filter.
+- Label Studio keeps its data folder in the named volume `label-studio-data`. `odctl down label-studio` keeps it, and `odctl down label-studio --volumes` removes it. Files uploaded before 1.12.0 are inside the container and are not moved into the volume. To keep them, run the backup in [Keep Data Across a Recreate](../guides/label-studio.md#keep-data-across-a-recreate) before the upgrade, and the restore after it.
+- The OpenMetadata ingestion container no longer sets `AIRFLOW__LINEAGE__*`, which Airflow 3 never read. Send Airflow lineage to OpenMetadata with `AIRFLOW_OPENLINEAGE_TRANSPORT`, as the OpenMetadata guide shows.
+- `.env` gains `LLM_BASE_URL`, `LLM_MODEL` and `ODCTL_HOST_GATEWAY`. A workspace without them works: the compose files hold the same default address and model, and the flag is off.
+- Langfuse accepts an LLM connection to `host.docker.internal`, through `LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST` in the Langfuse services.
+- The workspace gains `trino/catalog/ai.properties`, and `trino/rules.json` lets every user run the functions of the `ai` catalog. Trino now starts through `sh -c`, which sets `LLM_ENDPOINT` and then runs Trino's own launcher. Metabase sets `MB_LLM_VLLM_API_BASE_URL` and `MB_LLM_ALLOWED_NETWORKS=allow-all`, so it may connect an LLM on any address.
+
 ## Version 1.11.0
 
 A steward login and a read-only viewer login in OpenMetadata, Airflow 3.4.0, and updated kafka-ui, PostgreSQL and SeaweedFS images.

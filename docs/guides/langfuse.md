@@ -31,6 +31,8 @@ A trace takes this path. `langfuse-web` writes each event it receives to Seaweed
 
 `langfuse-web` keeps users, projects and keys in the `langfuse` database on PostgreSQL. ClickHouse holds the traces in its own `langfuse` database. The worker has no host port, because only `langfuse-web` receives requests.
 
+The Playground and LLM-as-a-judge evaluations call a model through an LLM connection. The profile lists `host.docker.internal` in `LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST`, so a connection may point at a model server on your machine, as [Use the Model in Langfuse](local-models.md#use-the-model-in-langfuse) shows.
+
 ## Log In
 
 Open `http://127.0.0.1:3005` and sign in as `user@odctl.io` with the password `password`. `langfuse-web` creates this user, the project `odctl` and its two keys when it first starts. Once you have sent the trace in the next section, the Tracing page lists it, and the trace opens like this:

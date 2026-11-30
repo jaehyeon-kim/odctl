@@ -31,6 +31,15 @@ def test_the_server_and_ingestion_images_run_the_same_release():
     assert len(tags) == 1, tags
 
 
+def test_no_metadata_service_sets_the_airflow_lineage_backend():
+    """Airflow 3, which the ingestion image runs, has no lineage backend, so the
+    AIRFLOW__LINEAGE__* settings did nothing. Lineage goes over OpenLineage."""
+    for name, service in _compose("compose-metadata.yml")["services"].items():
+        env = service.get("environment") or {}
+        keys = env if isinstance(env, dict) else [e.split("=", 1)[0] for e in env]
+        assert not [k for k in keys if k.startswith("AIRFLOW__LINEAGE__")], name
+
+
 def _command():
     return _ingestion()["command"][-1]
 

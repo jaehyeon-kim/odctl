@@ -62,18 +62,20 @@ docker run --rm --network odctl curlimages/curl:8.17.0 -s http://catalog:8181/v1
 
 With the `catalog` profile running, it prints the catalog's configuration as JSON, which starts with `{"defaults":`.
 
+A service that calls a model server on the host, such as Ollama or LM Studio, reaches the host at `host.docker.internal`, and finds the server's address in `LLM_BASE_URL`. Docker Desktop and OrbStack resolve that name by themselves; Docker Engine on Linux and inside WSL2 needs `ODCTL_HOST_GATEWAY=true` in `.env`. [Host Model Access](guides/local-models.md) covers each platform.
+
 ## Where Data Lives
 
-Most services keep their data inside their containers. PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper are the exception: their images declare data volumes, so Docker gives each of these containers unnamed volumes, which a recreate passes on to the new container. The Kafka image declares three volumes too, so `kafka`, `kafka-1` to `kafka-3` and `connect` get unnamed volumes. Kafka keeps its topics in `/tmp/kafka-logs` inside the container, not in those volumes, so a recreate loses a topic's data.
+Most services keep their data inside their containers. PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper are the exception: their images declare data volumes, so Docker gives each of these containers unnamed volumes, which a recreate passes on to the new container. The Kafka image declares three volumes too, so `kafka`, `kafka-1` to `kafka-3` and `connect` get unnamed volumes. Kafka keeps its topics in `/tmp/kafka-logs` inside the container, not in those volumes, so a recreate loses a topic's data. Label Studio keeps its uploaded files in the named volume `label-studio-data`.
 
 | Command | Containers | Your data |
 | --- | --- | --- |
 | `odctl restart` | kept | kept |
-| `odctl recreate` | replaced | lost, except in PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper, which keep their volumes |
-| `odctl down` | removed | lost; the unnamed volumes stay on disk, unused |
-| `odctl down --volumes` | removed, with the unnamed volumes and the profile's named volumes such as `spark-events-data`. The `odctl-shared-deps` volume is removed too once no other profile has a container | lost |
+| `odctl recreate` | replaced | lost, except in PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper, which keep their volumes, and Label Studio's files in `label-studio-data` |
+| `odctl down` | removed | lost, except Label Studio's files in `label-studio-data`; the unnamed volumes stay on disk, unused |
+| `odctl down --volumes` | removed, with the unnamed volumes and the profile's named volumes such as `spark-events-data` and `label-studio-data`. The `odctl-shared-deps` volume is removed too once no other profile has a container | lost |
 
-A database, a bucket, a topic or an Iceberg table therefore lasts until its profile stops, and every `odctl up` is a clean start. `odctl down --volumes` also frees the disk the unnamed volumes hold. The `odctl-shared-deps` volume holds only jars, so keeping it makes the next start faster.
+A database, a bucket, a topic or an Iceberg table therefore lasts until its profile stops, and every `odctl up` is a clean start, except for Label Studio's files in `label-studio-data`. `odctl down --volumes` in place of `odctl down` also frees the disk the unnamed volumes hold. It removes only the volumes of the containers it stops, so a later `odctl down --volumes` does not remove the unnamed volumes a plain `odctl down` left; `docker volume prune` removes them, with every other unused unnamed volume on the machine. The `odctl-shared-deps` volume holds only jars, so keeping it makes the next start faster.
 
 The Spark containers (`spark-master`, the workers and `spark-history`) share the `spark-events-data` volume for Spark's event logs. Docker keeps that volume in memory, so it holds nothing once the stack is down.
 
@@ -82,22 +84,23 @@ Three profiles read their code from a SeaweedFS bucket, so uploading a file depl
 | Profile | Prefix | What it holds | How a change is picked up |
 | --- | --- | --- | --- |
 | `airflow` | `s3://airflow/dags` | DAG files | Airflow's S3 DAG bundle checks the prefix every 15 seconds (`refresh_interval` in `compose-orch.yml`), and the next parse of the file picks the change up |
-| `feast` | `s3://feast/repo` | the feature repository | `feast-ui` and `feast-serve` list the prefix every 15 seconds (`x-feast-repo-sync` in `compose-mlops.yml`), copy it again when it changed, and restart Feast. An empty prefix gives the repository bundled with odctl |
+| `feast` | `s3://feast/repo`, and `s3://feast/vector-repo` for `feast-vector` | the feature repositories | `feast-ui`, `feast-serve` and `feast-registry` list `repo`, and `feast-vector` lists `vector-repo`, every 15 seconds (`x-feast-repo-sync` in `compose-mlops.yml`), copy it again when it changed, and restart Feast. An empty prefix gives the repository bundled with odctl |
 | `metadata` | `s3://openmetadata/connectors` | connector modules | `openmetadata-ingestion` lists the prefix every 15 seconds (`openmetadata/connector_sync.py`) and copies it again when it changed, with no restart, because each agent run imports the modules from disk |
 
 ## Which Images Run
 
-Most services run their project's official image, pinned to an exact version. odctl builds five images of its own and publishes them to `ghcr.io/jaehyeon-kim/odctl/`:
+Most services run their project's official image, pinned to an exact version. odctl builds six images of its own and publishes them to `ghcr.io/jaehyeon-kim/odctl/`:
 
 | Image | Contents |
 | --- | --- |
 | `deps` | Connectors, jars and the Prometheus JMX agent, including the Iceberg REST catalog and the Kafka Connect Iceberg sink |
 | `postgres` | PostgreSQL 18 with pgvector, pg_textsearch and PostGIS |
 | `airflow` | Airflow with the MLflow and Feast clients and the model runtimes |
+| `feast` | Feast's feature server image with the Iceberg and MLflow extras, for the feature servers, the registry server and the UI |
 | `mlflow` | The MLflow server and model server with the model runtimes |
 | `spark` | Spark with the Python clients jobs use |
 
-These five are tagged with the CLI version through `TAG`. [Workspace](#workspace) explains how `TAG` is set with and without `odctl init`.
+These six are tagged with the CLI version through `TAG`. [Workspace](#workspace) explains how `TAG` is set with and without `odctl init`.
 
 `odctl up` downloads the images it does not have. To download them first, for example before you go offline, pull a profile and the profiles it depends on:
 
@@ -146,7 +149,7 @@ odctl --workspace ./.odctl ps catalog
 | --- | --- |
 | `compose-*.yml` | Host ports, memory limits and environment variables of each service |
 | `registry.yml` | The profiles, their compose files and their dependencies |
-| `.env` | `TAG`, the time zone of the services that read it (`TZ`, `UTC` by default), extra Python packages for Airflow (`_AIRFLOW_PIP_DEPS`), the MLflow services (`_MLOPS_PIP_DEPS`), the OpenMetadata ingestion container (`_METADATA_PIP_DEPS`), where Airflow sends its OpenLineage events (`AIRFLOW_OPENLINEAGE_TRANSPORT`, empty by default, so Airflow sends none; [Lineage from Airflow](guides/lineage.md#lineage-from-airflow) sets it), whether OpenMetadata's AutoPilot creates default agents for a service added in its UI (`METADATA_AUTOPILOT`, off by default), and the model the MLflow model server serves (`MODEL_URI`) |
+| `.env` | `TAG`, the time zone of the services that read it (`TZ`, `UTC` by default), extra Python packages for Airflow (`_AIRFLOW_PIP_DEPS`), the MLflow services (`_MLOPS_PIP_DEPS`), the OpenMetadata ingestion container (`_METADATA_PIP_DEPS`), where Airflow sends its OpenLineage events (`AIRFLOW_OPENLINEAGE_TRANSPORT`, empty by default, so Airflow sends none; [Lineage from Airflow](guides/lineage.md#lineage-from-airflow) sets it), whether OpenMetadata's AutoPilot creates default agents for a service added in its UI (`METADATA_AUTOPILOT`, off by default), the model the MLflow model server serves (`MODEL_URI`), the key that encrypts MLflow's webhook secrets (`MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY`; [Receive a Webhook](guides/mlflow.md#receive-a-webhook)), the address of a model server on the host as the containers reach it (`LLM_BASE_URL`), the model the services call on it by default (`LLM_MODEL`, `llama3.2` by default), and whether odctl maps `host.docker.internal` to the host (`ODCTL_HOST_GATEWAY`, off by default; [Host Model Access](guides/local-models.md)) |
 | `grafana/dashboards/` | The Grafana dashboard for each service |
 | `grafana/alerting/` | Grafana alert rules, contact points and notification policies, loaded at start |
 | `trino/rules.json` | Trino's file-based access control |
@@ -277,9 +280,9 @@ A project that pins `odctl>=1.0,<2` keeps working, because every 1.x release kee
 - The profile names, such as `kafka-lite` ([Profiles](#profiles)).
 - The host ports that the services publish ([How You Reach a Service](#how-you-reach-a-service)).
 - The keys of `.odctl/.env` that `odctl init` writes ([Customise It](#customise-it)).
-- The names of the named volumes, `odctl-shared-deps` and `spark-events-data`, and which services keep their data in a volume ([Where Data Lives](#where-data-lives)).
+- The names of the named volumes, `odctl-shared-deps`, `spark-events-data` and `label-studio-data`, and which services keep their data in a volume ([Where Data Lives](#where-data-lives)).
 - The files `odctl init` copies into `.odctl` ([Workspace](#workspace)).
-- The keys of the `--json` output of `list`, `explain`, `ps` and `info` ([JSON Output](json-output.md)).
+- The keys of the `--json` output of `list`, `explain`, `ps`, `info` and `check llm` ([JSON Output](json-output.md)).
 - The names of the MCP tools and of their parameters ([MCP Server](guides/mcp-server.md)).
 
 Removing or renaming a profile, an `.env` key, a named volume, a workspace file, a JSON key, an MCP tool or an MCP tool's parameter, changing a published port's number, or changing the type of a JSON value, waits for 2.0. Adding a profile, a port, an `.env` key, a JSON key, an MCP tool or an optional MCP parameter breaks nothing. Any other change of behaviour gets a line under Upgrading in the [Changelog](about/changelog.md).

@@ -5,7 +5,7 @@
 # definitions to s3://feast/repo, then run `feast apply` from your own
 # environment. That
 # environment needs feast[duckdb,iceberg,redis,postgres], because the offline
-# half runs in the caller's process and the published image has feast[minimal].
+# half of `feast apply` and of a training read runs in the caller's process.
 #
 # On an IcebergSource against the catalog profile, pass warehouse="" and
 # catalog_name="odctl", so that PyIceberg takes the catalog address and the
@@ -37,5 +37,14 @@ feature_server:
   type: mcp
   mcp_enabled: true
   mcp_transport: http
+
+# The UI's MLflow page lists the runs that read features, from tracking_uri, and
+# links them to ui_url, the address a browser on the host opens. A feature read
+# inside an active MLflow run is logged to that run; outside one, nothing is.
+# The page lists only the runs in the experiment named after the project, odctl.
+mlflow:
+  enabled: true
+  tracking_uri: http://mlflow:5000
+  ui_url: http://127.0.0.1:5004
 
 entity_key_serialization_version: 3

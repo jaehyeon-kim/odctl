@@ -1,6 +1,6 @@
 # Feast with Iceberg
 
-Feast is a feature store: it keeps the definitions of a model's input features and serves their values. The offline store holds the history of each feature, for training. The online store holds each entity's latest value, for serving a prediction quickly. Materialising copies values from the offline store to the online store. The `feast` profile runs the Feast UI and the online feature server. Feast stores no feature values of its own. Feature definitions live in a SQL registry in PostgreSQL, offline values come from Iceberg tables through the REST catalog, and online values are served from Valkey. You run `feast apply` and the other client commands from your own environment. The end-to-end tests run the steps below on every release.
+Feast is a feature store: it keeps the definitions of a model's input features and serves their values. The offline store holds the history of each feature, for training. The online store holds each entity's latest value, for serving a prediction quickly. Materialising copies values from the offline store to the online store. The `feast` profile runs the Feast UI, the online feature server, a registry server and a second feature server for vector search, which [Vector Retrieval with Feast](feast-vector-retrieval.md#serve-vectors-from-the-stack) covers. Feast stores no feature values of its own. Feature definitions live in a SQL registry in PostgreSQL, offline values come from Iceberg tables through the REST catalog, and online values are served from Valkey. You run `feast apply` and the other client commands from your own environment. The end-to-end tests run the steps below on every release.
 
 This guide builds on [Ingest into Iceberg](iceberg-ingestion.md), which writes Iceberg tables through the catalog, [Flink SQL](flink-sql.md), whose SQL client the Flink push uses, and [Airflow DAGs from S3](airflow-dags.md), which uploads and runs a DAG. Follow the arrows from the `feast` CLI on the left: definitions go to the registry, and values go from Iceberg to Valkey. An Airflow DAG at the bottom centre also materialises into Valkey, on a schedule. A client at the bottom right can also push a value through the feature server into Valkey.
 
@@ -20,6 +20,8 @@ pip install "feast[duckdb,iceberg,redis,postgres]==0.68.0" pyarrow
 | Feature server inside the `odctl` network | `http://feast-serve:6566` |
 | MCP endpoint from the host | `http://127.0.0.1:6566/mcp` |
 | Registry | the `feast` database on PostgreSQL |
+| Registry server (gRPC) from the host | `127.0.0.1:6571` |
+| Registry server inside the `odctl` network | `feast-registry:6570` |
 
 ## Point the Clients at the Stack
 
@@ -230,11 +232,68 @@ It prints `{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}`. Driver 1001 r
 
 ## Serve from the Stack
 
-The UI at `http://127.0.0.1:8890` and the online feature server at `http://127.0.0.1:6566` load their repository from `s3://feast/repo`. To serve your features, upload the repository there with container addresses in its `feature_store.yaml`: `postgres:5432` and `valkey:6379`. The definitions need no change, because the services take the catalog address from `PYICEBERG_CATALOG__ODCTL__URI`, which is `http://catalog:8181` in `x-feast-env` of `.odctl/compose-mlops.yml` today. The services check that prefix every 15 seconds and restart Feast when it changes. The interval is set today by `time.sleep(15)` in `x-feast-repo-sync` in `.odctl/compose-mlops.yml`. Two other profiles also read their code from a bucket; [How It Works](../how-it-works.md#where-data-lives) compares the three.
+The UI at `http://127.0.0.1:8890`, the online feature server at `http://127.0.0.1:6566` and the registry server load their repository from `s3://feast/repo`. To serve your features, upload the repository there with container addresses in its `feature_store.yaml`: `postgres:5432` and `valkey:6379`. The definitions need no change, because the services take the catalog address from `PYICEBERG_CATALOG__ODCTL__URI`, which is `http://catalog:8181` in `x-feast-env` of `.odctl/compose-mlops.yml` today. The services check that prefix every 15 seconds and restart Feast when it changes. The interval is set today by `time.sleep(15)` in `x-feast-repo-sync` in `.odctl/compose-mlops.yml`. Two other profiles also read their code from a bucket; [How It Works](../how-it-works.md#where-data-lives) compares the three.
 
 Once the repository is uploaded, the UI lists the project and its feature views:
 
 ![Feast UI showing the driver_stats feature view](../images/feast-ui.png){ .screenshot }
+
+odctl's Feast image has the Iceberg and MLflow extras, so `feast-serve` can read the Iceberg table itself and materialise it, with no client on the host. The feature server serves the project that its own `feature_store.yaml` names. The steps below assume the bundled repository, whose project is `odctl`, which the services load while `s3://feast/repo` is empty. With your own repository uploaded, the project is the one its `feature_store.yaml` names, `demo` in this guide, so use that name in the registry client below. Copy the definitions from [Define the Feature Repository](#define-the-feature-repository) into the container and apply them there:
+
+```bash title="docs/snippets/feast-iceberg/commands.sh:serve-apply"
+docker cp feature_repo/definitions.py feast-serve:/tmp/feature_repo/definitions.py
+docker exec feast-serve feast -c /tmp/feature_repo apply --skip-source-validation
+```
+
+Then ask the feature server to materialise `driver_stats` up to now:
+
+```bash title="docs/snippets/feast-iceberg/commands.sh:serve-materialize"
+curl -s -w '\n%{http_code}\n' -X POST http://127.0.0.1:6566/materialize \
+  -H 'Content-Type: application/json' -d @- <<JSON
+{"start_ts": "2026-01-01T00:00:00", "end_ts": "$(date -u +%Y-%m-%dT%H:%M:%S)",
+ "feature_views": ["driver_stats"]}
+JSON
+```
+
+It prints the response body, then `200` when the copy has finished. Feast caches its registry for up to a minute after `apply`, so right after it the body can be an error that names the missing feature view; run it again after a minute. Read the values back from the feature server:
+
+```bash title="docs/snippets/feast-iceberg/commands.sh:serve-read"
+curl -s -X POST http://127.0.0.1:6566/get-online-features \
+  -H 'Content-Type: application/json' \
+  -d '{"features": ["driver_stats:conv_rate"], "entities": {"driver_id": [1001, 1002]}}'
+```
+
+The answer holds `0.5` and `0.75` for `conv_rate`. Driver 1001 reads `0.6000000238418579` instead if you ran the DAG in [On a Schedule](#on-a-schedule).
+
+The bundled `feature_store.yaml` turns on Feast's MLflow integration, with `tracking_uri: http://mlflow:5000` and `ui_url: http://127.0.0.1:5004`. With `odctl up mlflow` running, the UI's MLflow page lists the MLflow runs that read features of project `odctl`, and links each one to the MLflow UI. A feature read inside an active MLflow run is logged to that run; outside one, Feast logs nothing. The page lists only the runs in the MLflow experiment named after the project, so set it with `mlflow.set_experiment("odctl")` before the run (`get_mlflow_runs` in `feast/ui_server.py` at Feast 0.68.0).
+
+![Feast UI showing the MLflow training runs that read the driver_pushed feature view](../images/feast-ui-mlflow.png){ .screenshot }
+
+`feast-registry` serves the registry over gRPC at `127.0.0.1:6571`, so a client can read the definitions with no login to the PostgreSQL database. The client needs Feast's `remote` extra:
+
+```bash title="docs/snippets/feast-iceberg/commands.sh:registry-install"
+pip install "feast[remote]==0.68.0"
+```
+
+Save this code as `registry_client.py` and run it with `python registry_client.py`. It sets `registry_type: remote` and lists the feature views of project `odctl`:
+
+```python title="docs/snippets/feast-iceberg/registry_client.py"
+from feast import FeatureStore, RepoConfig
+
+# The registry server reads the registry for the client, so the client needs
+# no database login. Only the registry is read here; the stores keep Feast's
+# defaults, which need no extra beyond remote.
+store = FeatureStore(config=RepoConfig(
+    project="odctl",
+    provider="local",
+    registry={"registry_type": "remote", "path": "127.0.0.1:6571"},
+    entity_key_serialization_version=3,
+))
+for view in store.list_feature_views():
+    print(view.name)
+```
+
+It prints `driver_stats`, and also `driver_pushed` once you have run [Push Features](#push-features). The registry server caches the registry for up to a minute, so a view applied just before can take that long to appear.
 
 ## Push Features
 
@@ -272,6 +331,8 @@ docker exec feast-serve feast -c /tmp/feature_repo apply --skip-source-validatio
 ```
 
 `apply` prints `Applying changes for project odctl` and `Deploying infrastructure for driver_pushed`.
+
+`apply` makes the project match the folder, so it removes any feature view whose file is not in `/tmp/feature_repo`. A restart of `feast-serve` loads the folder again from `s3://feast/repo` or the bundled repository, and the copied files are gone. Copy both `definitions.py` and `push_definitions.py` back before you run `apply` again, or upload them to `s3://feast/repo` as [Serve from the Stack](#serve-from-the-stack) describes.
 
 ### Over HTTP
 
@@ -388,7 +449,7 @@ It prints the name of each tool, such as `push_push_post`, which is the route fu
 
 ## From Another Container
 
-Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), the feature server is `http://feast-serve:6566`. A repository for the services uses `postgres:5432` for the registry and `valkey:6379` for the online store, and its Iceberg source names no address.
+Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), the feature server is `http://feast-serve:6566` and the registry server is `feast-registry:6570`. A repository for the services uses `postgres:5432` for the registry and `valkey:6379` for the online store, and its Iceberg source names no address.
 
 ## Runnable Example
 

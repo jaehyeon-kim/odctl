@@ -66,7 +66,8 @@ def _reference_gaps(kind, name, docs) -> list:
     """What a feature of this kind lacks in the reference, skill and README."""
     if kind == "command":
         readme_link = (
-            f"[`odctl {name}`](https://jaehyeon.me/odctl/latest/cli/#odctl-{name})"
+            f"[`odctl {name}`](https://jaehyeon.me/odctl/latest/cli/"
+            f"#odctl-{name.replace(' ', '-')})"
         )
         checks = [
             (f"\n## odctl {name}\n" in docs["reference"], "no CLI reference section"),

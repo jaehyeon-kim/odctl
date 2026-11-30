@@ -45,7 +45,7 @@ Valkey writes an append-only file and saves a snapshot every 60 seconds when at 
 
 ## From Another Container
 
-Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), connect to `valkey:6379` with the same user and password, for example `redis://user:password@valkey:6379` for a Redis client. Feast's online store uses this address, as [Feast with Iceberg](feast-iceberg.md) shows.
+Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), connect to `valkey:6379` with the same user and password, for example `redis://user:password@valkey:6379` for a Redis client. Three profiles use this address: Feast's online store, as [Feast with Iceberg](feast-iceberg.md) shows; the MLflow AI Gateway's budget, as [MLflow](mlflow.md#share-a-budget-across-workers) shows; and Langfuse's queue of traces, as [Langfuse](langfuse.md) shows.
 
 ## Runnable Example
 

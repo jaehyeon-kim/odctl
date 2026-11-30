@@ -37,8 +37,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "feast_feature_server_cpu_usage{job=\"feast-serve\"}",
-          "legendFormat": "pid={{pid}}",
+          "expr": "feast_feature_server_cpu_usage{job=~\"$job\"}",
+          "legendFormat": "{{job}} pid={{pid}}",
           "refId": "A"
         }
       ],
@@ -72,8 +72,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "feast_feature_server_memory_usage{job=\"feast-serve\"}",
-          "legendFormat": "pid={{pid}}",
+          "expr": "feast_feature_server_memory_usage{job=~\"$job\"}",
+          "legendFormat": "{{job}} pid={{pid}}",
           "refId": "A"
         }
       ],
@@ -107,8 +107,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(feast_feature_server_request_total{job=\"feast-serve\"}[1m])",
-          "legendFormat": "{{endpoint}} [{{status}}]",
+          "expr": "rate(feast_feature_server_request_total{job=~\"$job\"}[1m])",
+          "legendFormat": "{{job}} {{endpoint}} [{{status}}]",
           "refId": "A"
         }
       ],
@@ -142,8 +142,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "feast_feature_server_request_total{job=\"feast-serve\"}",
-          "legendFormat": "{{endpoint}} [{{status}}]",
+          "expr": "feast_feature_server_request_total{job=~\"$job\"}",
+          "legendFormat": "{{job}} {{endpoint}} [{{status}}]",
           "refId": "A"
         }
       ],
@@ -173,7 +173,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.50, sum(rate(feast_feature_server_request_latency_seconds_bucket{job=\"feast-serve\"}[1m])) by (le))",
+          "expr": "histogram_quantile(0.50, sum(rate(feast_feature_server_request_latency_seconds_bucket{job=~\"$job\"}[1m])) by (le))",
           "legendFormat": "p50",
           "refId": "A"
         },
@@ -182,7 +182,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum(rate(feast_feature_server_request_latency_seconds_bucket{job=\"feast-serve\"}[1m])) by (le))",
+          "expr": "histogram_quantile(0.95, sum(rate(feast_feature_server_request_latency_seconds_bucket{job=~\"$job\"}[1m])) by (le))",
           "legendFormat": "p95",
           "refId": "B"
         },
@@ -191,7 +191,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.99, sum(rate(feast_feature_server_request_latency_seconds_bucket{job=\"feast-serve\"}[1m])) by (le))",
+          "expr": "histogram_quantile(0.99, sum(rate(feast_feature_server_request_latency_seconds_bucket{job=~\"$job\"}[1m])) by (le))",
           "legendFormat": "p99",
           "refId": "C"
         }
@@ -226,7 +226,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum(rate(feast_feature_server_request_latency_seconds_bucket{job=\"feast-serve\", endpoint=\"/get-online-features\"}[1m])) by (le, feature_count))",
+          "expr": "histogram_quantile(0.95, sum(rate(feast_feature_server_request_latency_seconds_bucket{job=~\"$job\", endpoint=\"/get-online-features\"}[1m])) by (le, feature_count))",
           "legendFormat": "p95 (feature count range {{feature_count}})",
           "refId": "A"
         }
@@ -261,8 +261,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(feast_online_features_request_total{job=\"feast-serve\"}[1m])",
-          "legendFormat": "requests/sec",
+          "expr": "rate(feast_online_features_request_total{job=~\"$job\"}[1m])",
+          "legendFormat": "{{job}} requests/sec",
           "refId": "A"
         }
       ],
@@ -296,7 +296,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.50, sum(rate(feast_feature_server_online_store_read_duration_seconds_bucket{job=\"feast-serve\"}[1m])) by (le))",
+          "expr": "histogram_quantile(0.50, sum(rate(feast_feature_server_online_store_read_duration_seconds_bucket{job=~\"$job\"}[1m])) by (le))",
           "legendFormat": "p50",
           "refId": "A"
         },
@@ -305,7 +305,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum(rate(feast_feature_server_online_store_read_duration_seconds_bucket{job=\"feast-serve\"}[1m])) by (le))",
+          "expr": "histogram_quantile(0.95, sum(rate(feast_feature_server_online_store_read_duration_seconds_bucket{job=~\"$job\"}[1m])) by (le))",
           "legendFormat": "p95",
           "refId": "B"
         },
@@ -314,7 +314,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.99, sum(rate(feast_feature_server_online_store_read_duration_seconds_bucket{job=\"feast-serve\"}[1m])) by (le))",
+          "expr": "histogram_quantile(0.99, sum(rate(feast_feature_server_online_store_read_duration_seconds_bucket{job=~\"$job\"}[1m])) by (le))",
           "legendFormat": "p99",
           "refId": "C"
         }
@@ -349,7 +349,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum(rate(feast_feature_server_transformation_duration_seconds_bucket{job=\"feast-serve\"}[1m])) by (le, odfv_name))",
+          "expr": "histogram_quantile(0.95, sum(rate(feast_feature_server_transformation_duration_seconds_bucket{job=~\"$job\"}[1m])) by (le, odfv_name))",
           "legendFormat": "p95 {{odfv_name}}",
           "refId": "A"
         },
@@ -358,7 +358,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.50, sum(rate(feast_feature_server_transformation_duration_seconds_bucket{job=\"feast-serve\"}[1m])) by (le, odfv_name))",
+          "expr": "histogram_quantile(0.50, sum(rate(feast_feature_server_transformation_duration_seconds_bucket{job=~\"$job\"}[1m])) by (le, odfv_name))",
           "legendFormat": "p50 {{odfv_name}}",
           "refId": "B"
         }
@@ -393,8 +393,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(feast_feature_server_transformation_duration_seconds_count{job=\"feast-serve\"}[1m])",
-          "legendFormat": "{{odfv_name}} ({{mode}})",
+          "expr": "rate(feast_feature_server_transformation_duration_seconds_count{job=~\"$job\"}[1m])",
+          "legendFormat": "{{job}} {{odfv_name}} ({{mode}})",
           "refId": "A"
         }
       ],
@@ -428,7 +428,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum(rate(feast_feature_server_write_transformation_duration_seconds_bucket{job=\"feast-serve\"}[1m])) by (le, odfv_name))",
+          "expr": "histogram_quantile(0.95, sum(rate(feast_feature_server_write_transformation_duration_seconds_bucket{job=~\"$job\"}[1m])) by (le, odfv_name))",
           "legendFormat": "p95 {{odfv_name}}",
           "refId": "A"
         },
@@ -437,7 +437,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.50, sum(rate(feast_feature_server_write_transformation_duration_seconds_bucket{job=\"feast-serve\"}[1m])) by (le, odfv_name))",
+          "expr": "histogram_quantile(0.50, sum(rate(feast_feature_server_write_transformation_duration_seconds_bucket{job=~\"$job\"}[1m])) by (le, odfv_name))",
           "legendFormat": "p50 {{odfv_name}}",
           "refId": "B"
         }
@@ -473,7 +473,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum(rate(feast_feature_server_transformation_duration_seconds_bucket{job=\"feast-serve\",mode=\"pandas\"}[1m])) by (le))",
+          "expr": "histogram_quantile(0.95, sum(rate(feast_feature_server_transformation_duration_seconds_bucket{job=~\"$job\",mode=\"pandas\"}[1m])) by (le))",
           "legendFormat": "pandas p95",
           "refId": "A"
         },
@@ -482,7 +482,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum(rate(feast_feature_server_transformation_duration_seconds_bucket{job=\"feast-serve\",mode=\"python\"}[1m])) by (le))",
+          "expr": "histogram_quantile(0.95, sum(rate(feast_feature_server_transformation_duration_seconds_bucket{job=~\"$job\",mode=\"python\"}[1m])) by (le))",
           "legendFormat": "python p95",
           "refId": "B"
         },
@@ -491,7 +491,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.50, sum(rate(feast_feature_server_transformation_duration_seconds_bucket{job=\"feast-serve\",mode=\"pandas\"}[1m])) by (le))",
+          "expr": "histogram_quantile(0.50, sum(rate(feast_feature_server_transformation_duration_seconds_bucket{job=~\"$job\",mode=\"pandas\"}[1m])) by (le))",
           "legendFormat": "pandas p50",
           "refId": "C"
         },
@@ -500,7 +500,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.50, sum(rate(feast_feature_server_transformation_duration_seconds_bucket{job=\"feast-serve\",mode=\"python\"}[1m])) by (le))",
+          "expr": "histogram_quantile(0.50, sum(rate(feast_feature_server_transformation_duration_seconds_bucket{job=~\"$job\",mode=\"python\"}[1m])) by (le))",
           "legendFormat": "python p50",
           "refId": "D"
         }
@@ -536,7 +536,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(feast_feature_server_transformation_duration_seconds_count{job=\"feast-serve\",mode=\"pandas\"}[1m]))",
+          "expr": "sum(rate(feast_feature_server_transformation_duration_seconds_count{job=~\"$job\",mode=\"pandas\"}[1m]))",
           "legendFormat": "pandas transforms/s",
           "refId": "A"
         },
@@ -545,7 +545,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(feast_feature_server_transformation_duration_seconds_count{job=\"feast-serve\",mode=\"python\"}[1m]))",
+          "expr": "sum(rate(feast_feature_server_transformation_duration_seconds_count{job=~\"$job\",mode=\"python\"}[1m]))",
           "legendFormat": "python transforms/s",
           "refId": "B"
         }
@@ -580,8 +580,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "feast_online_features_entity_count_sum{job=\"feast-serve\"} / feast_online_features_entity_count_count{job=\"feast-serve\"}",
-          "legendFormat": "avg entities",
+          "expr": "feast_online_features_entity_count_sum{job=~\"$job\"} / feast_online_features_entity_count_count{job=~\"$job\"}",
+          "legendFormat": "{{job}} avg entities",
           "refId": "A"
         }
       ],
@@ -628,8 +628,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "feast_feature_freshness_seconds{job=\"feast-serve\"}",
-          "legendFormat": "{{feature_view}}",
+          "expr": "feast_feature_freshness_seconds{job=~\"$job\"}",
+          "legendFormat": "{{job}} {{feature_view}}",
           "refId": "A"
         }
       ],
@@ -663,8 +663,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "feast_materialization_result_total{job=\"feast-serve\"}",
-          "legendFormat": "{{feature_view}} [{{status}}]",
+          "expr": "feast_materialization_result_total{job=~\"$job\"}",
+          "legendFormat": "{{job}} {{feature_view}} [{{status}}]",
           "refId": "A"
         }
       ],
@@ -694,8 +694,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "feast_materialization_duration_seconds_sum{job=\"feast-serve\"}",
-          "legendFormat": "{{feature_view}}",
+          "expr": "feast_materialization_duration_seconds_sum{job=~\"$job\"}",
+          "legendFormat": "{{job}} {{feature_view}}",
           "refId": "A"
         }
       ],
@@ -729,8 +729,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "feast_push_request_total{job=\"feast-serve\"}",
-          "legendFormat": "{{push_source}} [{{mode}}]",
+          "expr": "feast_push_request_total{job=~\"$job\"}",
+          "legendFormat": "{{job}} {{push_source}} [{{mode}}]",
           "refId": "A"
         }
       ],
@@ -760,8 +760,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(feast_push_request_total{job=\"feast-serve\"}[1m])",
-          "legendFormat": "{{push_source}} [{{mode}}]",
+          "expr": "rate(feast_push_request_total{job=~\"$job\"}[1m])",
+          "legendFormat": "{{job}} {{push_source}} [{{mode}}]",
           "refId": "A"
         }
       ],
@@ -796,8 +796,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(feast_feature_server_write_transformation_duration_seconds_count{job=\"feast-serve\"}[1m])",
-          "legendFormat": "{{odfv_name}} ({{mode}})",
+          "expr": "rate(feast_feature_server_write_transformation_duration_seconds_count{job=~\"$job\"}[1m])",
+          "legendFormat": "{{job}} {{odfv_name}} ({{mode}})",
           "refId": "A"
         }
       ],
@@ -832,8 +832,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(feast_feature_server_write_transformation_duration_seconds_sum{job=\"feast-serve\"}[1m]) / rate(feast_feature_server_write_transformation_duration_seconds_count{job=\"feast-serve\"}[1m])",
-          "legendFormat": "avg {{odfv_name}}",
+          "expr": "rate(feast_feature_server_write_transformation_duration_seconds_sum{job=~\"$job\"}[1m]) / rate(feast_feature_server_write_transformation_duration_seconds_count{job=~\"$job\"}[1m])",
+          "legendFormat": "{{job}} avg {{odfv_name}}",
           "refId": "A"
         }
       ],
@@ -867,8 +867,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(feast_feature_server_request_latency_seconds_sum{job=\"feast-serve\"}[1m]) / rate(feast_feature_server_request_latency_seconds_count{job=\"feast-serve\"}[1m])",
-          "legendFormat": "avg total request",
+          "expr": "rate(feast_feature_server_request_latency_seconds_sum{job=~\"$job\"}[1m]) / rate(feast_feature_server_request_latency_seconds_count{job=~\"$job\"}[1m])",
+          "legendFormat": "{{job}} avg total request",
           "refId": "A"
         },
         {
@@ -876,8 +876,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(feast_feature_server_online_store_read_duration_seconds_sum{job=\"feast-serve\"}[1m]) / rate(feast_feature_server_online_store_read_duration_seconds_count{job=\"feast-serve\"}[1m])",
-          "legendFormat": "avg store read",
+          "expr": "rate(feast_feature_server_online_store_read_duration_seconds_sum{job=~\"$job\"}[1m]) / rate(feast_feature_server_online_store_read_duration_seconds_count{job=~\"$job\"}[1m])",
+          "legendFormat": "{{job}} avg store read",
           "refId": "B"
         },
         {
@@ -885,8 +885,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(feast_feature_server_transformation_duration_seconds_sum{job=\"feast-serve\"}[1m]) / rate(feast_feature_server_transformation_duration_seconds_count{job=\"feast-serve\"}[1m])",
-          "legendFormat": "avg read transform",
+          "expr": "rate(feast_feature_server_transformation_duration_seconds_sum{job=~\"$job\"}[1m]) / rate(feast_feature_server_transformation_duration_seconds_count{job=~\"$job\"}[1m])",
+          "legendFormat": "{{job}} avg read transform",
           "refId": "C"
         },
         {
@@ -894,8 +894,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(feast_feature_server_write_transformation_duration_seconds_sum{job=\"feast-serve\"}[1m]) / rate(feast_feature_server_write_transformation_duration_seconds_count{job=\"feast-serve\"}[1m])",
-          "legendFormat": "avg write transform",
+          "expr": "rate(feast_feature_server_write_transformation_duration_seconds_sum{job=~\"$job\"}[1m]) / rate(feast_feature_server_write_transformation_duration_seconds_count{job=~\"$job\"}[1m])",
+          "legendFormat": "{{job}} avg write transform",
           "refId": "D"
         }
       ],
@@ -910,5 +910,43 @@
       }
     }
   ],
-  "description": "Feast feature server metrics from `feast serve --metrics` (scrape job feast-serve). Source: github.com/ntkathole/feast-automated-setups feast-prometheus-metrics/grafana_dashboard.json at commit 09dac28f95671bdfb93c5b34fa50bab6af808644, linked from the Feast monitoring blog post; queries filtered to job feast-serve for odctl."
+  "description": "Feast feature server metrics from `feast serve --metrics` (scrape jobs feast-serve and feast-vector). Source: github.com/ntkathole/feast-automated-setups feast-prometheus-metrics/grafana_dashboard.json at commit 09dac28f95671bdfb93c5b34fa50bab6af808644, linked from the Feast monitoring blog post; queries filtered to the feature server chosen in the job variable, feast-serve, feast-vector or both, for odctl.",
+  "templating": {
+    "list": [
+      {
+        "name": "job",
+        "label": "Feature server",
+        "type": "custom",
+        "query": "feast-serve,feast-vector",
+        "multi": true,
+        "includeAll": true,
+        "allValue": "feast-serve|feast-vector",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": [
+          {
+            "text": "All",
+            "value": "$__all",
+            "selected": true
+          },
+          {
+            "text": "feast-serve",
+            "value": "feast-serve",
+            "selected": false
+          },
+          {
+            "text": "feast-vector",
+            "value": "feast-vector",
+            "selected": false
+          }
+        ]
+      }
+    ]
+  }
 }

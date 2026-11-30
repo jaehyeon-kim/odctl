@@ -33,9 +33,18 @@ def test_label_studio_keeps_its_data_in_the_labelstudio_database():
     assert env["POSTGRE_NAME"] == "labelstudio"
     assert env["POSTGRE_USER"] == "${POSTGRES_USER:-user}"
     assert env["POSTGRE_PASSWORD"] == "${POSTGRES_PASSWORD:-password}"
-    # Label Studio keeps no data in a volume and needs no Redis.
-    assert "volumes" not in _services()["label-studio"]
+    # Label Studio needs no Redis.
     assert not [k for k in env if "REDIS" in k]
+
+
+def test_label_studio_keeps_its_data_folder_in_a_named_volume():
+    # Uploads, exports and the SECRET_KEY behind personal access tokens live in
+    # /label-studio/data, so a recreate keeps them.
+    compose = yaml.safe_load((RESOURCES / "compose-mlops.yml").read_text())
+    assert compose["services"]["label-studio"]["volumes"] == [
+        "label-studio-data:/label-studio/data"
+    ]
+    assert compose["volumes"]["label-studio-data"] == {"name": "label-studio-data"}
 
 
 def test_odctl_starts_postgres_before_label_studio():
@@ -56,6 +65,14 @@ def test_label_studio_creates_the_documented_user_and_token():
 def test_label_studio_sends_no_usage_analytics():
     env = _services()["label-studio"]["environment"]
     assert env["LABEL_STUDIO_COLLECT_ANALYTICS"] == "false"
+
+
+def test_label_studio_sends_no_error_reports_and_does_not_ask_pypi():
+    env = _services()["label-studio"]["environment"]
+    # Both default to HumanSignal's Sentry; the analytics setting does not cover them.
+    assert env["SENTRY_DSN"] == ""
+    assert env["FRONTEND_SENTRY_DSN"] == ""
+    assert env["LATEST_VERSION_CHECK"] == "false"
 
 
 def test_label_studio_reaches_services_on_the_odctl_network():

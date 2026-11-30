@@ -6,7 +6,6 @@ import re
 import pytest
 
 from odctl.config import INTERNAL_RESOURCES_DIR
-from odctl.main import app
 
 from docs_helpers import FENCE, REPO, TAUGHT_PAGES, TITLE, load, section
 
@@ -67,12 +66,10 @@ def test_version_tags_are_shown_as_the_cli_version(pages):
 
 def test_cli_reference_covers_every_visible_command(gen_pages):
     reference = gen_pages.cli_reference()
-    visible = [
-        command.name or command.callback.__name__
-        for command in app.registered_commands
-        if not command.hidden
-    ]
+    visible = gen_pages.visible_commands()
     assert visible, "no commands found on the Typer app"
+    # A group's commands are listed with the group's name.
+    assert "check llm" in visible
     for name in visible:
         assert f"\n## odctl {name}\n" in reference
         assert f"Usage: odctl {name} " in reference
@@ -86,7 +83,7 @@ def test_cli_reference_covers_every_visible_command(gen_pages):
 def test_json_output_page_covers_every_json_command(gen_pages):
     page = gen_pages.json_output_page()
     commands = [c for c, flags, _ in gen_pages.command_options() if flags == "--json"]
-    assert sorted(commands) == ["explain", "info", "list", "ps"]
+    assert sorted(commands) == ["check llm", "explain", "info", "list", "ps"]
     for command in commands:
         assert f"\n## odctl {command}\n" in page, (
             f"{command} has no JSON Output section"
@@ -269,8 +266,8 @@ def test_client_versions_in_guides_match_the_stack():
     )
     feast = one(
         r"feastdev/feature-server:([\d.]+)",
-        (res / "compose-mlops.yml").read_text(),
-        "compose-mlops.yml",
+        (res / "docker" / "feast" / "Dockerfile").read_text(),
+        "feast Dockerfile",
     )
     dockerfile = (res / "docker" / "mlflow" / "Dockerfile").read_text()
     mlflow = one(r"mlflow/mlflow:v([\d.]+)", dockerfile, "mlflow Dockerfile")
@@ -467,11 +464,14 @@ def test_metadata_example_groups_are_selected_wherever_metadata_is():
         "select_profiles", REPO / ".github" / "scripts" / "select-profiles.py"
     )
     registry = INTERNAL_RESOURCES_DIR / "registry.yml"
-    groups = ["metadata", "metadata:deps", "metadata:autopilot"]
+    groups = ["metadata", "metadata:deps", "metadata:autopilot", "metadata:lineage"]
     # The two snippet folders the metadata cases read select exactly the metadata
     # groups whose smoke.sh case runs them; how-it-works also selects mlflow.
     for changed, runs_it in (
-        ("docs/snippets/openmetadata/commands.sh", {"metadata", "metadata:autopilot"}),
+        (
+            "docs/snippets/openmetadata/commands.sh",
+            {"metadata", "metadata:autopilot", "metadata:lineage"},
+        ),
         (
             "docs/snippets/how-it-works/commands.sh",
             {"metadata:deps", "metadata:autopilot", "mlflow"},
@@ -488,6 +488,10 @@ def test_metadata_example_groups_are_selected_wherever_metadata_is():
         assert group not in selector.select(
             ["src/odctl/resources/compose-orch.yml"], registry
         )
+    # metadata:lineage starts airflow, so an Airflow change runs it.
+    assert "metadata:lineage" in selector.select(
+        ["src/odctl/resources/compose-orch.yml"], registry
+    )
     # Without a case, smoke.sh falls through to its default and passes silently.
     smoke = (REPO / ".github" / "scripts" / "smoke.sh").read_text()
     for group in groups:

@@ -19,13 +19,13 @@ Exporting the diagrams also needs draw.io, Chrome and ffmpeg.
 
 | Path | Contents |
 |---|---|
-| `src/odctl/main.py` | the Typer CLI (`list`, `explain`, `ps`, `info`, `init`, `pull`, `up`, `down`, `logs`, `restart`, `recreate`, `mcp`) |
+| `src/odctl/main.py` | the Typer CLI (`list`, `explain`, `ps`, `info`, `init`, `pull`, `up`, `down`, `logs`, `restart`, `recreate`, `mcp`, and the `check` group with `check llm`, whose check is in `llm.py`) |
 | `src/odctl/mcp_server.py` | the MCP server of `odctl mcp`: each tool calls the command of the same name in `main.py` |
-| `src/odctl/models.py`, `reports.py` | the models of the `--json` output of `list`, `explain`, `ps` and `info`, and the functions that build them; `ui.py` renders the same models as tables and panels |
+| `src/odctl/models.py`, `reports.py` | the models of the `--json` output of `list`, `explain`, `ps`, `info` and `check llm`, and the functions that build them; `ui.py` renders the same models as tables and panels |
 | `src/odctl/registry.py`, `resources/registry.yml` | profiles, the services in each, dependencies, ports and usage text |
-| `src/odctl/planner.py`, `docker.py`, `projects.py`, `logs.py`, `workspace.py`, `config.py`, `ui.py` | startup order, Docker Compose calls, `restart` and `recreate`, and `logs`, each with one Compose project per file as `up` runs them, the `.odctl` workspace, settings, terminal output |
+| `src/odctl/planner.py`, `docker.py`, `projects.py`, `logs.py`, `workspace.py`, `config.py`, `ui.py` | startup order, Docker Compose calls with the host gateway override, `restart` and `recreate`, and `logs`, each with one Compose project per file as `up` runs them, the `.odctl` workspace, settings, terminal output |
 | `src/odctl/resources/compose-*.yml` | one compose file per area (kafka, flink, spark, store, analytics, mlops, orch, obsv, metadata, aieng, infra, deps) |
-| `src/odctl/resources/docker/` | odctl's own images (postgres, mlflow, airflow, spark), published to `ghcr.io/jaehyeon-kim/odctl/<name>:<version>` |
+| `src/odctl/resources/docker/` | odctl's own images (postgres, mlflow, airflow, spark, feast), published to `ghcr.io/jaehyeon-kim/odctl/<name>:<version>` |
 | `src/odctl/resources/deps/` | the `deps` image: connector and engine jars built or downloaded into the `odctl-shared-deps` volume; versions in `versions.env` |
 | `scripts/gen_pages.py` | builds a page per technology, the CLI reference and the JSON Output page at docs build time, from `registry.yml`, the compose files, `--help` and the models in `src/odctl/models.py`; run directly, it writes the folder `skills/odctl/` and the plugin's manifests and MCP files, which tests keep in step |
 | `scripts/local_links.py`, `scripts/llmstxt_sections.py`, `scripts/release_links.py` | MkDocs hooks: clickable local addresses, the `llms.txt` sections from the nav, and links to files on `main` pointed at the release tag `v<version>` |
@@ -74,8 +74,9 @@ To check a profile on your machine, do what the e2e job does:
 
 1. Install the CLI with `uv tool install ".[mcp]"`. `smoke.sh` ends by starting `odctl mcp`, which needs the extra.
 2. Run `odctl init`.
-3. Start the profile with `odctl up <profile>`. Run one `odctl up` at a time.
-4. Run `.github/scripts/smoke.sh <profile>`.
+3. Export `LLM_BASE_URL=http://host.docker.internal:18434/v1`, the port of the model server stub that `smoke.sh` starts, and on Docker Engine on Linux also `ODCTL_HOST_GATEWAY=true`, as the e2e job sets them. The host model checks need both before the profile starts.
+4. Start the profile with `odctl up <profile>`. Run one `odctl up` at a time.
+5. Run `.github/scripts/smoke.sh <profile>`.
 
 For a group name with a colon, such as `metadata:deps`, the e2e job starts the profile before the colon (`odctl up metadata`) and passes the whole name to `smoke.sh` (`smoke.sh metadata:deps`). When no image definition changed since the last release, you can give the last release's images the new version's tag for the test, and remove those tags afterwards.
 

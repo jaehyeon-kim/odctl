@@ -288,4 +288,22 @@ def test_init_writes_the_env_file_byte_for_byte(tmp_path, monkeypatch):
         "# runs:/<run-id>/<artifact-path>, or an s3:// path\n"
         '# MODEL_URI="models:/my-model@champion"\n'
         'MODEL_URI=""\n'
+        "\n"
+        "# MLflow webhook secret key: a Fernet key that encrypts each\n"
+        "# webhook's secret in the mlflow database. Local-only.\n"
+        'MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY="wZgbKtJxL3XIo5tLTQ6XJhSehg27c2vW7pJ7-c_fBxo="\n'
+        "\n"
+        "# Model server on the host, such as Ollama, LM Studio or llama.cpp's\n"
+        "# server, as the containers reach it: an OpenAI-compatible base URL.\n"
+        '# LLM_BASE_URL="http://host.docker.internal:1234/v1"\n'
+        'LLM_BASE_URL="http://host.docker.internal:11434/v1"\n'
+        "# The model the services call by default, such as Trino's ai\n"
+        "# catalog. `odctl check llm` lists the models the server has.\n"
+        '# LLM_MODEL="qwen3:4b"\n'
+        'LLM_MODEL="llama3.2"\n'
+        "# true on Docker Engine on Linux and inside WSL2, so that containers\n"
+        "# resolve host.docker.internal to the host. Docker Desktop and\n"
+        "# OrbStack resolve it with no setting.\n"
+        '# ODCTL_HOST_GATEWAY="true"\n'
+        'ODCTL_HOST_GATEWAY=""\n'
     )

@@ -1,6 +1,6 @@
 # Labelling Data with Label Studio
 
-The `label-studio` profile runs Label Studio, where people label data: a person reads each task and picks its label. A project holds the tasks and the labelling setup, and each label a person gives is an annotation. Label Studio keeps projects, tasks and annotations in the `labelstudio` database on odctl's PostgreSQL. The end-to-end tests run the commands below on every release.
+The `label-studio` profile runs Label Studio, where people label data: a person reads each task and picks its label. A project holds the tasks and the labelling setup, and each label a person gives is an annotation. Label Studio keeps projects, tasks and annotations in the `labelstudio` database on odctl's PostgreSQL, and uploaded files in a volume ([Keep Data Across a Recreate](#keep-data-across-a-recreate)). The end-to-end tests run the commands below on every release.
 
 This guide builds on [Getting Started](../getting-started.md). Its samples are requests to the driver model of the [MLflow guide](mlflow.md#serve-a-model-that-reads-online-features), which scores a driver 1 when the `conv_rate` feature is above 0.5. Run the commands in the folder that holds your `.odctl` workspace, and in one terminal, because later steps use the variables that earlier ones set. Start the profile:
 
@@ -205,6 +205,29 @@ Label Studio 1.23.1 and later refuse calls to private addresses, and every conta
 Give that container a network alias with a dot, such as `docker run --network odctl --network-alias my-backend.odctl ...`, and use `http://my-backend.odctl:9090`. Label Studio's URL check refuses a host name with no dot: a webhook at `http://my-backend:9090` is refused with "Enter a valid URL", and an ML backend at that address connects but gets no automatic webhook, so annotation events never reach it. The Start Training button still works, because it calls the backend's address directly.
 
 For S3 storage, start the `storage` profile with `odctl up storage`, which creates the `label-studio` bucket. odctl sets `LABEL_STUDIO_S3_ENDPOINT` to `http://seaweed:8333`, an address Label Studio trusts, so leave the endpoint field of a storage connection empty and give the bucket `label-studio` with the access key `user` and the secret `password`. Turn off pre-signed URLs (`presign=False` in the API) for files that a browser loads: a pre-signed URL names `seaweed:8333`, which the browser on your host cannot open. With them off, Label Studio sends each file itself.
+
+## Keep Data Across a Recreate
+
+Label Studio keeps its data folder, `/label-studio/data`, in the named volume `label-studio-data`. The folder holds the files you upload, the exports, and the `SECRET_KEY` that Label Studio generates on its first start and that signs personal access tokens. A recreate therefore keeps uploads and tokens, as the database keeps projects, tasks and annotations. `odctl down label-studio` and `odctl recreate label-studio` keep the volume, and `odctl down label-studio --volumes` removes it.
+
+To keep a copy outside Docker, write the folder to a file in the current folder:
+
+```bash title="docs/snippets/label-studio/commands.sh:backup"
+# Written to a new file first, so a failed backup leaves the last one as it was.
+# umask 077 lets only you read it, because it holds the key that signs tokens.
+rm -f label-studio-data.tgz.new
+(umask 077 && docker exec label-studio tar czf - -C /label-studio/data . > label-studio-data.tgz.new) \
+  && mv label-studio-data.tgz.new label-studio-data.tgz
+```
+
+To put it back, start from an empty folder, as after `odctl down label-studio --volumes`; unpacking over a folder keeps any file made after the backup. Start the profile, unpack the file into the folder and restart Label Studio, so that it reads the restored key:
+
+```bash title="docs/snippets/label-studio/commands.sh:restore"
+docker exec -i label-studio tar xzf - -C /label-studio/data < label-studio-data.tgz
+odctl restart label-studio
+```
+
+odctl also sets `SENTRY_DSN` and `FRONTEND_SENTRY_DSN` to empty values and `LATEST_VERSION_CHECK` to `false`, so Label Studio sends no error reports and does not ask PyPI for a newer version.
 
 ## Runnable Example
 

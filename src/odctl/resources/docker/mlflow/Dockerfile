@@ -24,6 +24,11 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     'xgboost~=3.2.0' \
     'lightgbm~=4.7.0'
 
+# The AI Gateway's budget store in Valkey (MLFLOW_GATEWAY_BUDGET_REDIS_URL) imports
+# redis, which the base image does not carry; without it every gateway call fails.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install 'redis~=7.4.0'
+
 # CPU torch from PyTorch's own index, since PyPI ships the CUDA build.
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install 'torch~=2.14.0' --index-url https://download.pytorch.org/whl/cpu

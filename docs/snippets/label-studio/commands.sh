@@ -64,3 +64,16 @@ docker run --rm --network odctl curlimages/curl:8.17.0 -s \
   -H "Authorization: Token odctl-label-studio-token" http://label-studio:8080/api/current-user/whoami \
   | python3 -c "import json, sys; print(json.load(sys.stdin)['email'])"
 # --8<-- [end:container]
+
+# --8<-- [start:backup]
+# Written to a new file first, so a failed backup leaves the last one as it was.
+# umask 077 lets only you read it, because it holds the key that signs tokens.
+rm -f label-studio-data.tgz.new
+(umask 077 && docker exec label-studio tar czf - -C /label-studio/data . > label-studio-data.tgz.new) \
+  && mv label-studio-data.tgz.new label-studio-data.tgz
+# --8<-- [end:backup]
+
+# --8<-- [start:restore]
+docker exec -i label-studio tar xzf - -C /label-studio/data < label-studio-data.tgz
+odctl restart label-studio
+# --8<-- [end:restore]

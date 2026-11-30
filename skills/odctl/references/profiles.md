@@ -240,6 +240,9 @@ Trino: Real-time OLAP database (ClickHouse), Federated SQL engine (Trino), and B
   kafka, clickhouse and valkey load without their backing services,
   so they appear in SHOW CATALOGS and then fail at query time unless
   catalog, storage, kafka-lite, ch-lite or valkey is also up.
+• AI functions: the ai catalog's functions, such as ai.ai.ai_gen, call
+  the model server at LLM_BASE_URL with the model in LLM_MODEL, both
+  from .env. Run `odctl check llm` first.
 ```
 
 | Service | Image | Host:container ports | Memory limit |
@@ -258,6 +261,8 @@ Metabase: Real-time OLAP database (ClickHouse), Federated SQL engine (Trino), an
 • Metabase Dashboard Engine:
   * External (host): http://127.0.0.1:3000
   * Internal (Docker): http://metabase:3000
+• AI features: a vLLM connection to the model server at LLM_BASE_URL
+  from .env. Metabot needs a model that calls tools.
 ```
 
 | Service | Image | Host:container ports | Memory limit |
@@ -289,7 +294,7 @@ Apache Airflow: Workflow orchestration and pipeline scheduling (Airflow), and du
 
 Health: `odctl up` and `odctl recreate` return once `airflow` (`curl -fs http://localhost:8080/api/v2/monitor/health`) passes its health check, so call what the check tests with no wait loop.
 
-DAGs: a new DAG starts paused (`AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION` in `compose-orch.yml`), and a run triggered on a paused DAG stays queued. After an upload, wait with a limit until Airflow lists the DAG, then unpause it (`airflow dags unpause <dag_id>`, or `PATCH /api/v2/dags/<dag_id>` with `{"is_paused": false}`) and trigger it. Unpausing a DAG that has a schedule also starts a scheduled run. On a stack where the DAG was uploaded before, Airflow lists the stored DAG before it parses the new file.
+DAGs: a new DAG starts paused (`AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION` in `compose-orch.yml`), and a run triggered on a paused DAG stays queued. After an upload, wait with a limit until Airflow lists the DAG, then unpause it (`airflow dags unpause <dag_id>`, or `PATCH /api/v2/dags/<dag_id>` with `{"is_paused": false}`) and trigger it. Unpausing a DAG that has a schedule also starts a scheduled run. On a stack where the DAG was uploaded before, Airflow lists the stored DAG before it parses the new file. To wait for the new file, note the UTC time once the upload has finished. Wait, with a limit, until `GET /api/v2/dagBundles/s3-dags` returns a `last_refreshed` later than that time. Then wait until `GET /api/v2/dags/<dag_id>` returns a `last_parsed_time` later than that `last_refreshed`, keep it, and wait for a later one. A refresh reads the bucket after the time it records. Airflow never parses a file while its previous parse is running, so the second parse started after the first was saved, and so after the refresh. The bundle refreshes every 15 seconds and each file is parsed every 30 seconds, so the wait takes about a minute.
 
 Data: `airflow` keeps its data in the `airflow` database of the `postgres` profile, so `odctl down airflow` and `odctl recreate airflow` keep it while `postgres` runs, and `odctl down postgres` loses it.
 
@@ -325,7 +330,7 @@ Data: Every service keeps its data inside its container, so `odctl recreate` and
 
 ### mlflow
 
-MLflow: Experiment tracking, model registry and model serving (MLflow), the feature store (Feast), ML monitoring (Evidently), and data labelling (Label Studio). `odctl up mlflow` also starts: `deps`, `postgres`, `storage`.
+MLflow: Experiment tracking, model registry and model serving (MLflow), the feature store (Feast), ML monitoring (Evidently), and data labelling (Label Studio). `odctl up mlflow` also starts: `deps`, `postgres`, `storage`, `valkey`.
 
 ```text
 • MLflow Tracking UI & Artifact Registry Server:
@@ -338,6 +343,11 @@ MLflow: Experiment tracking, model registry and model serving (MLflow), the feat
   * External (host): http://127.0.0.1:5003/invocations
   * Internal (Docker): http://mlflow-serve:5003/invocations
 • Liveness: http://127.0.0.1:5003/ping and http://127.0.0.1:5003/health
+• Webhooks reach http and private addresses, such as a receiver container
+  on the odctl network; secrets are encrypted with
+  MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY from .env.
+• AI Gateway budgets are counted in Valkey, shared by both server workers,
+  under keys that start with mlflow:budget:.
 ```
 
 | Service | Image | Host:container ports | Memory limit |
@@ -370,18 +380,33 @@ Feast: Experiment tracking, model registry and model serving (MLflow), the featu
 • MCP endpoint, for agents that list Feast's tools and read features:
   http://127.0.0.1:6566/mcp
 • Liveness: http://127.0.0.1:6566/health
+• Vector feature server, online store in PostgreSQL with pgvector:
+  * External (host): http://127.0.0.1:6568
+  * Internal (Docker): http://feast-vector:6566
+  Upload its repository to s3://feast/vector-repo. POST /search takes
+  a query vector your client computes; MCP is at /mcp.
+• An upload restarts Feast only when a file changes: the same files
+  again cause no restart. The feature servers cache the registry for
+  up to 60 seconds, so retry a read or search sent right after
+  `feast apply`, with a limit.
+• Registry server (gRPC), for a client with registry_type: remote and
+  no database login:
+  * External (host): 127.0.0.1:6571
+  * Internal (Docker): feast-registry:6570
 ```
 
 | Service | Image | Host:container ports | Memory limit |
 | --- | --- | --- | --- |
-| `feast-ui` | `quay.io/feastdev/feature-server` | `8890:8888` | `1g` |
-| `feast-serve` | `quay.io/feastdev/feature-server` | `6566:6566` | `1g` |
+| `feast-ui` | `ghcr.io/jaehyeon-kim/odctl/feast` | `8890:8888` | `1g` |
+| `feast-serve` | `ghcr.io/jaehyeon-kim/odctl/feast` | `6566:6566` | `1g` |
+| `feast-vector` | `ghcr.io/jaehyeon-kim/odctl/feast` | `6568:6566` | `1g` |
+| `feast-registry` | `ghcr.io/jaehyeon-kim/odctl/feast` | `6571:6570` | `512m` |
 
-Health: `odctl up` and `odctl recreate` return once `feast-ui` (`curl -f http://localhost:8888/api/v1/projects`) and `feast-serve` (`curl -f http://localhost:6566/health`) pass their health checks, so call what the check tests with no wait loop.
+Health: `odctl up` and `odctl recreate` return once `feast-ui` (`curl -f http://localhost:8888/api/v1/projects`), `feast-serve` (`curl -f http://localhost:6566/health`), `feast-vector` (`curl -f http://localhost:6566/health`) and `feast-registry` (`python -c import socket; socket.create_connection(('localhost', 6570), 2)`) pass their health checks, so call what the check tests with no wait loop.
 
-Registry: the bundled `feature_store.yaml` keeps Feast's SQL registry in the `feast` database of `postgres`: `postgresql+psycopg://user:password@postgres:5432/feast` from a container, and `127.0.0.1:5432` from the host. The online store is `valkey`.
+Registry: the bundled `feature_store.yaml` keeps Feast's SQL registry in the `feast` database of `postgres`: `postgresql+psycopg://user:password@postgres:5432/feast` from a container, and `127.0.0.1:5432` from the host. The online store is `valkey`, so the online values of `feast-serve` stay while `valkey` runs, which `odctl down feast` does not stop; `feast-vector`'s is the `vector` database of `postgres`, and its repository is bundled as `feast-vector/feature_store.yaml`.
 
-Data: `feast-ui` and `feast-serve` keep their data in the `feast` database of the `postgres` profile, so `odctl down feast` and `odctl recreate feast` keep it while `postgres` runs, and `odctl down postgres` loses it.
+Data: `feast-ui`, `feast-serve`, `feast-vector` and `feast-registry` keep their data in the `feast` and `vector` databases of the `postgres` profile, so `odctl down feast` and `odctl recreate feast` keep it while `postgres` runs, and `odctl down postgres` loses it.
 
 ### evidently
 
@@ -419,6 +444,9 @@ Label Studio: Experiment tracking, model registry and model serving (MLflow), th
 • API token: odctl-label-studio-token, sent as the header
   Authorization: Token odctl-label-studio-token
 • Projects, tasks and annotations: the labelstudio database on Postgres.
+• Uploads, exports and the key behind personal access tokens: the
+  label-studio-data volume, which `odctl down label-studio` keeps and
+  `odctl down label-studio --volumes` removes.
 • S3 storage: the label-studio bucket on SeaweedFS (start storage),
   with the endpoint field left empty and pre-signed URLs off.
 ```
@@ -429,7 +457,7 @@ Label Studio: Experiment tracking, model registry and model serving (MLflow), th
 
 Health: `odctl up` and `odctl recreate` return once `label-studio` (`curl -f http://localhost:8080/health/`) passes its health check, so call what the check tests with no wait loop.
 
-Data: `label-studio` keeps its data in the `labelstudio` database of the `postgres` profile, so `odctl down label-studio` and `odctl recreate label-studio` keep it while `postgres` runs, and `odctl down postgres` loses it.
+Data: `label-studio` keeps its data in the `labelstudio` database of the `postgres` profile, so `odctl down label-studio` and `odctl recreate label-studio` keep it while `postgres` runs, and `odctl down postgres` loses it. The named volume `label-studio-data` holds Label Studio's uploads, exports and the key that signs personal access tokens, so `odctl recreate label-studio` and `odctl down label-studio` keep them and `odctl down label-studio --volumes` removes them.
 
 ## Metadata and Lineage
 
@@ -562,6 +590,9 @@ SeaweedFS: SeaweedFS S3-compatible object storage. `odctl up storage` also start
   - External (host): http://127.0.0.1:8333
   - Internal (Docker): http://seaweed:8333
   - Default AWS Keys: user / password
+• seaweed's health check reads the filer on port 8888, not the S3 API
+  on 8333, so after `odctl up` check that S3 answers, with a limit,
+  before the first S3 call.
 ```
 
 | Service | Image | Host:container ports | Memory limit |

@@ -56,7 +56,7 @@ To use the extensions in another database, run `CREATE EXTENSION vector;` or `CR
 
 ## From Another Container
 
-Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), connect to `postgres:5432` with the same user and password, for example `postgresql://user:password@postgres:5432/vector`.
+Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), connect to `postgres:5432` with the same user and password, for example `postgresql://user:password@postgres:5432/vector`. The `feast-vector` feature server of the `feast` profile keeps its online store in the same database and searches it with pgvector, as [Serve Vectors from the Stack](feast-vector-retrieval.md#serve-vectors-from-the-stack) shows.
 
 ## Runnable Example
 

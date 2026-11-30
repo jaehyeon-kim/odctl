@@ -25,3 +25,44 @@ def test_job_workers_call_the_gateway_at_an_allowed_host():
     allowed = command.split("--allowed-hosts", 1)[1].split()[0].split(",")
     assert gateway == "http://127.0.0.1:5000"
     assert gateway.removeprefix("http://") in allowed
+
+
+def test_webhooks_reach_the_odctl_network_with_one_key_for_both_workers():
+    # Every container on the odctl network has a private address, which MLflow
+    # refuses by default, and each of the two workers would make its own key
+    # without a fixed one, so a secret saved by one fails in the other.
+    from odctl.workspace import ENV_FILE
+
+    env = _mlflow()["environment"]
+    assert env["MLFLOW_WEBHOOK_ALLOWED_SCHEMES"] == "http,https"
+    assert env["MLFLOW_WEBHOOK_ALLOW_PRIVATE_IPS"] == "true"
+    written = {key: value for group in ENV_FILE for _, key, value in group}
+    key = written["MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY"].strip('"')
+    assert env["MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY"] == (
+        "${MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY:-" + key + "}"
+    )
+    # A Fernet key is 32 bytes in URL-safe base64.
+    import base64
+
+    assert len(base64.urlsafe_b64decode(key)) == 32
+
+
+def test_gateway_budget_is_kept_in_valkey_which_the_profile_starts():
+    # Every gateway call reads the budget store, so with the URL set the
+    # profile must bring valkey, and the image must carry the redis client.
+    env = _mlflow()["environment"]
+    assert (
+        env["MLFLOW_GATEWAY_BUDGET_REDIS_URL"] == "redis://user:password@valkey:6379/0"
+    )
+    registry = yaml.safe_load((RESOURCES / "registry.yml").read_text())
+    assert "valkey" in registry["stacks"]["mlops"]["depends_on"]["mlflow"]
+    dockerfile = (RESOURCES / "docker" / "mlflow" / "Dockerfile").read_text()
+    assert "'redis~=" in dockerfile
+
+
+def test_gateway_endpoints_reach_a_model_server_on_the_host():
+    # LLM_BASE_URL is http on a private address, and the gateway refuses both by
+    # default, so an endpoint on a model server on the host needs both settings.
+    env = _mlflow()["environment"]
+    assert env["MLFLOW_GATEWAY_API_BASE_ALLOWED_SCHEMES"] == "http,https"
+    assert env["MLFLOW_GATEWAY_API_BASE_ALLOW_PRIVATE_IPS"] == "true"

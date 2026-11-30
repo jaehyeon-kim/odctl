@@ -32,25 +32,27 @@ x-feast-env: &feast-env
 
 # The Feast services' start-up: the feature repository comes from s3://feast/repo,
 # as DAGs come from s3://airflow/dags, or from the bundled repository when that
-# prefix is empty. The prefix is listed every 15 seconds, and a change reloads the
-# repository and restarts Feast. The arguments after the script go to `feast`.
+# prefix is empty. FEAST_REPO_PREFIX names another prefix, such as vector-repo/
+# for feast-vector. The prefix is listed every 15 seconds, and a change reloads
+# the repository and restarts Feast. The arguments after the script go to `feast`.
 x-feast-repo-sync: &feast-repo-sync |
   import os, shutil, signal, subprocess, sys, time
   import boto3
   REPO = "/tmp/feature_repo"
+  PREFIX = os.environ.get("FEAST_REPO_PREFIX", "repo/")
   s3 = boto3.client("s3", endpoint_url="http://seaweed:8333")
   def listing():
-      pages = s3.get_paginator("list_objects_v2").paginate(Bucket="feast", Prefix="repo/")
+      pages = s3.get_paginator("list_objects_v2").paginate(Bucket="feast", Prefix=PREFIX)
       return sorted((o["Key"], o["ETag"]) for p in pages for o in p.get("Contents", []) if not o["Key"].endswith("/"))
   def load(objects):
       shutil.rmtree(REPO, ignore_errors=True)
       if not objects:
           shutil.copytree("/bundled_repo", REPO)
       for key, _ in objects:
-          path = os.path.join(REPO, key.removeprefix("repo/"))
+          path = os.path.join(REPO, key.removeprefix(PREFIX))
           os.makedirs(os.path.dirname(path), exist_ok=True)
           s3.download_file("feast", key, path)
-      print("Feature repository:", "s3://feast/repo" if objects else "bundled", flush=True)
+      print("Feature repository:", "s3://feast/" + PREFIX if objects else "bundled", flush=True)
   def reload():
       # An object can vanish between the listing and its download when the
       # prefix changes during a load, so list again and retry until a load ends.
@@ -60,7 +62,7 @@ x-feast-repo-sync: &feast-repo-sync |
               load(objects)
               return objects
           except Exception as error:
-              print("Loading s3://feast/repo failed, trying again:", error, flush=True)
+              print("Loading s3://feast/" + PREFIX, "failed, trying again:", error, flush=True)
               time.sleep(5)
   def start():
       return subprocess.Popen(["feast", "-c", REPO, *sys.argv[1:]])
@@ -73,7 +75,7 @@ x-feast-repo-sync: &feast-repo-sync |
           try:
               latest = listing()
           except Exception as error:
-              print("Listing s3://feast/repo failed:", error, flush=True)
+              print("Listing s3://feast/" + PREFIX, "failed:", error, flush=True)
               continue
           if latest != objects:
               feast.terminate()
@@ -91,6 +93,8 @@ services:
   # MLflow: Experiment Tracking & Model Registry
   # ==========================================
   mlflow:
+    # odctl adds host.docker.internal:host-gateway here when ODCTL_HOST_GATEWAY is true.
+    x-odctl-host-gateway: true
     image: ghcr.io/jaehyeon-kim/odctl/mlflow:${TAG:-latest}
     container_name: mlflow
     profiles: ["mlflow"]
@@ -110,6 +114,32 @@ services:
       # gives them http://0.0.0.0:5000 from --host, which --allowed-hosts
       # refuses with "Invalid Host header".
       MLFLOW_GATEWAY_URI: http://127.0.0.1:5000
+      # MLflow sends webhooks only to public https addresses by default, and every
+      # container on the odctl network has a private address. These two let a
+      # webhook reach a receiver on that network. The UI is published on
+      # 127.0.0.1 only.
+      MLFLOW_WEBHOOK_ALLOWED_SCHEMES: http,https
+      MLFLOW_WEBHOOK_ALLOW_PRIVATE_IPS: "true"
+      # Encrypts each webhook's secret in the mlflow database. Unset, each of the
+      # two workers makes its own key at start, so a secret saved by one cannot
+      # be read by the other and the delivery fails with InvalidToken. A
+      # local-only value, as the other profiles' passwords are; odctl init writes
+      # the same one to .env.
+      MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY: ${MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY:-wZgbKtJxL3XIo5tLTQ6XJhSehg27c2vW7pJ7-c_fBxo=}
+      # The AI Gateway keeps budget spend in Valkey, so both workers count against
+      # one budget. Without it each worker keeps its own count in memory. Every
+      # gateway call reads this store, which is why the mlflow profile starts
+      # valkey.
+      MLFLOW_GATEWAY_BUDGET_REDIS_URL: redis://user:password@valkey:6379/0
+      # The AI Gateway calls a provider only on public https addresses by default.
+      # A model server on the host, such as Ollama at LLM_BASE_URL
+      # (http://host.docker.internal:11434/v1), is http on a private address, so a
+      # gateway endpoint needs both of these to reach it.
+      MLFLOW_GATEWAY_API_BASE_ALLOWED_SCHEMES: http,https
+      MLFLOW_GATEWAY_API_BASE_ALLOW_PRIVATE_IPS: "true"
+      # An OpenAI-compatible model server on the host, such as Ollama or LM Studio.
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LLM_MODEL: ${LLM_MODEL:-llama3.2}
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:5000/health || exit 1"]
       interval: 5s
@@ -157,6 +187,8 @@ services:
   # One model per container, because --model-uri is singular. To serve a second
   # model, copy this block, rename it, and give it another host port.
   mlflow-serve:
+    # odctl adds host.docker.internal:host-gateway here when ODCTL_HOST_GATEWAY is true.
+    x-odctl-host-gateway: true
     image: ghcr.io/jaehyeon-kim/odctl/mlflow:${TAG:-latest}
     container_name: mlflow-serve
     profiles: ["mlflow"]
@@ -170,6 +202,9 @@ services:
       MLFLOW_TRACKING_URI: http://mlflow:5000
       # Accepts models:/name@alias, runs:/<run-id>/<path>, or an s3:// path.
       MODEL_URI: ${MODEL_URI:-}
+      # An OpenAI-compatible model server on the host, such as Ollama or LM Studio.
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LLM_MODEL: ${LLM_MODEL:-llama3.2}
     command:
       - bash
       - -c
@@ -200,12 +235,13 @@ services:
   #
   # Upload your own feature repository to s3://feast/repo, as DAGs go to
   # s3://airflow/dags, and run `feast apply` yourself. Your environment needs
-  # feast[duckdb,iceberg,redis,postgres]; the image needs no extras because
-  # neither service reads Iceberg.
+  # feast[duckdb,iceberg,redis,postgres]. odctl's Feast image adds the Iceberg
+  # and MLflow extras to Feast's own image: /materialize reads Iceberg inside the
+  # container, and the UI's MLflow page imports mlflow.
   #
-  # The image sets no CMD, so both services name their own command.
+  # The image sets no CMD, so each service names its own command.
   feast-ui:
-    image: &feast-image quay.io/feastdev/feature-server:0.68.0
+    image: &feast-image ghcr.io/jaehyeon-kim/odctl/feast:${TAG:-latest}
     container_name: feast-ui
     profiles: ["feast"]
     networks:
@@ -248,6 +284,67 @@ services:
     command: ["python", "-c", *feast-repo-sync, "serve", "--host", "0.0.0.0", "--port", "6566", "--no-access-log", "--metrics"]
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:6566/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  # A second feature server for vector search. Its repository, from
+  # s3://feast/vector-repo or bundled in ./feast-vector, keeps its online store in
+  # PostgreSQL with pgvector, because Valkey has no vector search and feast-serve
+  # serves one project. It also serves MCP at /mcp.
+  feast-vector:
+    image: *feast-image
+    container_name: feast-vector
+    profiles: ["feast"]
+    networks:
+      - odctl
+    ports:
+      - "127.0.0.1:6568:6566"
+    mem_limit: 1g
+    environment:
+      <<: *feast-env
+      FEAST_REPO_PREFIX: vector-repo/
+    volumes:
+      - ./feast-vector:/bundled_repo:ro
+    # --metrics starts Feast's Prometheus endpoint on port 8000, as on feast-serve.
+    command: ["python", "-c", *feast-repo-sync, "serve", "--host", "0.0.0.0", "--port", "6566", "--no-access-log", "--metrics"]
+    # Waits for feast-serve, as feast-ui does: each Feast process creates the
+    # registry tables at start, and two at once make one exit.
+    depends_on:
+      feast-serve:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:6566/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  # Serves the registry over gRPC, so a client reads definitions with
+  # `registry_type: remote` and no database login. Host port 6571, because the
+  # Feast course runs host servers on 6567 and 6570.
+  feast-registry:
+    image: *feast-image
+    container_name: feast-registry
+    profiles: ["feast"]
+    networks:
+      - odctl
+    ports:
+      - "127.0.0.1:6571:6570"
+    mem_limit: 512m
+    environment:
+      <<: *feast-env
+    volumes:
+      - ./feast:/bundled_repo:ro
+    # No metrics: Feast 0.68.0's serve_registry has no --metrics option.
+    command: ["python", "-c", *feast-repo-sync, "serve_registry", "--port", "6570"]
+    depends_on:
+      feast-serve:
+        condition: service_healthy
+    # gRPC only, so the check opens a TCP connection rather than an HTTP request.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 6570), 2)"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -332,6 +429,12 @@ services:
       LABEL_STUDIO_ENABLE_LEGACY_API_TOKEN: "true"
       # Usage analytics to Label Studio are on unless this is set.
       LABEL_STUDIO_COLLECT_ANALYTICS: "false"
+      # Error reports go to HumanSignal's Sentry unless these are empty; the
+      # analytics setting above does not cover them.
+      SENTRY_DSN: ""
+      FRONTEND_SENTRY_DSN: ""
+      # Otherwise each start asks PyPI for the latest Label Studio version.
+      LATEST_VERSION_CHECK: "false"
       # Label Studio 1.23.1 and later refuse calls to private addresses, which
       # every container on the odctl network has. These two let it reach an ML
       # backend and a webhook receiver on that network, at a name with a dot,
@@ -343,6 +446,11 @@ services:
       # trusts, so leave the endpoint field of a storage connection empty. The
       # storage profile creates the label-studio bucket.
       LABEL_STUDIO_S3_ENDPOINT: http://seaweed:8333
+    # The data folder holds uploaded files, exports and the generated SECRET_KEY
+    # that signs personal access tokens, so a recreate keeps all three. Projects,
+    # tasks and annotations are in the labelstudio database.
+    volumes:
+      - label-studio-data:/label-studio/data
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8080/health/ || exit 1"]
       interval: 10s
@@ -354,3 +462,7 @@ networks:
   odctl:
     name: odctl
     external: true
+
+volumes:
+  label-studio-data:
+    name: label-studio-data

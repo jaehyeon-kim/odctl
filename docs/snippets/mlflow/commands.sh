@@ -21,6 +21,30 @@ curl -X POST http://127.0.0.1:5003/invocations \
   -H 'Content-Type: application/json' -d '{"inputs": [[0.0], [3.0]]}'
 # --8<-- [end:new-version]
 
+# --8<-- [start:webhook-key]
+grep '^MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY=' .odctl/.env
+# --8<-- [end:webhook-key]
+
+# --8<-- [start:webhook-receiver]
+docker run -d --name webhook-receiver --network odctl \
+  -e WEBHOOK_SECRET=odctl-webhook-secret \
+  -v "$PWD/webhook_receiver.py:/receiver.py:ro" \
+  python:3.12-slim python -u /receiver.py
+# --8<-- [end:webhook-receiver]
+
+# --8<-- [start:webhook-logs]
+docker logs webhook-receiver
+# --8<-- [end:webhook-logs]
+
+# --8<-- [start:webhook-stop]
+docker rm -f webhook-receiver
+# --8<-- [end:webhook-stop]
+
+# --8<-- [start:budget-keys]
+docker exec valkey valkey-cli --no-auth-warning -u redis://user:password@localhost:6379 \
+  --scan --pattern 'mlflow:budget:*'
+# --8<-- [end:budget-keys]
+
 # --8<-- [start:features-score]
 curl -X POST http://127.0.0.1:5003/invocations \
   -H 'Content-Type: application/json' \

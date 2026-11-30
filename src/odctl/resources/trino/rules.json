@@ -25,6 +25,15 @@
       ]
     }
   ],
+  "functions": [
+    {
+      "catalog": "ai",
+      "schema": "ai",
+      "privileges": [
+        "EXECUTE"
+      ]
+    }
+  ],
   "system_information": [
     {
       "user": "prometheus",

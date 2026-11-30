@@ -10,6 +10,8 @@ This guide builds on [Feast with Iceberg](feast-iceberg.md), which defines featu
 | PostgreSQL inside the `odctl` network | `postgres:5432` |
 | Database for the vectors | `vector` |
 | Registry | the `feast` database on PostgreSQL, project `vector_demo` |
+| Vector feature server `feast-vector` from the host | `http://127.0.0.1:6568` |
+| Vector feature server inside the `odctl` network | `http://feast-vector:6566` |
 
 The Feast client needs Python 3.11 or newer. Start PostgreSQL and install the client, with the extras that read DuckDB and PostgreSQL:
 
@@ -20,7 +22,7 @@ pip install "feast[duckdb,postgres]==0.68.0"
 
 ## Define a Second Repository
 
-A feature repository has one online store. The default repository of the `feast` profile uses Feast's Redis online store for Valkey, and that store has no document retrieval method. Vectors therefore go in a second repository whose online store is PostgreSQL.
+A feature repository has one online store. The default repository of the `feast` profile uses Feast's Redis online store for Valkey, and that store has no document retrieval method. Vectors therefore go in a second repository whose online store is PostgreSQL. The steps below run that repository from your environment; [Serve Vectors from the Stack](#serve-vectors-from-the-stack) runs one in the `feast-vector` container.
 
 The `valkey` profile also has a 512 MB memory limit, set by `mem_limit` of `valkey` in `.odctl/compose-store.yml`, so the vectors of a large corpus belong in PostgreSQL too.
 
@@ -115,9 +117,93 @@ print(result["title"])
 
 It prints `['Feast', 'Iceberg']`. The query is `[1, 0, 0]`, the same vector as `Feast`. `Iceberg` at `[0.9, 0.1, 0]` is the next nearest. `Flink` at `[0, 1, 0]` is the farthest, and `top_k=2` leaves it out.
 
+## Serve Vectors from the Stack
+
+`odctl up feast` also starts `feast-vector`, a second feature server whose repository keeps its online store in the `vector` database. It loads that repository from `s3://feast/vector-repo`, or uses the one bundled in `.odctl/feast-vector` while that prefix is empty. The bundled repository names project `odctl_vector`, the container addresses `postgres:5432`, and no feature views. Feast computes no embeddings here: your client computes the query vector and sends it.
+
+Copy the definitions from [Define a Second Repository](#define-a-second-repository) into the container and apply them there. `apply` creates the table for `docs` in the `vector` database:
+
+```bash title="docs/snippets/feast-vector-retrieval/commands.sh:serve-apply"
+docker cp vector_repo/definitions.py feast-vector:/tmp/feature_repo/definitions.py
+docker exec feast-vector feast -c /tmp/feature_repo apply --skip-source-validation
+```
+
+`apply` makes the project match the folder, so it removes any feature view whose file is not in `/tmp/feature_repo`. A restart of `feast-vector` loads the folder again, and the copied file is gone. Copy every definitions file of `odctl_vector` back before you run `apply` again, or upload them to `s3://feast/vector-repo`. A prefix that holds any file replaces the bundled repository, so upload a `feature_store.yaml` with them, such as a copy of `.odctl/feast-vector/feature_store.yaml`.
+
+Write the three documents over HTTP. Each field of `df` holds an array, one entry for each document:
+
+```bash title="docs/snippets/feast-vector-retrieval/commands.sh:serve-write"
+now=$(date -u +%Y-%m-%dT%H:%M:%S)
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:6568/write-to-online-store \
+  -H 'Content-Type: application/json' -d @- <<JSON
+{"feature_view_name": "docs", "allow_registry_cache": false,
+ "df": {"doc_id": [1, 2, 3], "title": ["Feast", "Flink", "Iceberg"],
+        "embedding": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.9, 0.1, 0.0]],
+        "event_timestamp": ["$now", "$now", "$now"]}}
+JSON
+```
+
+It prints `200`. Then search with the query vector. `api_version: 2` selects `retrieve_online_documents_v2`, the call in [Write and Retrieve](#write-and-retrieve):
+
+```bash title="docs/snippets/feast-vector-retrieval/commands.sh:serve-search"
+curl -s -X POST http://127.0.0.1:6568/search \
+  -H 'Content-Type: application/json' \
+  -d '{"features": ["docs:embedding", "docs:title"], "query": [1.0, 0.0, 0.0],
+       "top_k": 2, "api_version": 2, "distance_metric": "L2"}'
+```
+
+The answer lists `Feast` and `Iceberg` under `title`. The search uses the cached registry, which can lag up to a minute behind `apply`; until then the answer names the missing feature view.
+
+## Connect an MCP Client
+
+`feast-vector` serves MCP at `http://127.0.0.1:6568/mcp`, as `feast-serve` does at port 6566. Install the MCP client as [Connect an MCP Client](feast-iceberg.md#connect-an-mcp-client) in Feast with Iceberg shows. Save this code as `mcp_client.py` and run it with `python mcp_client.py`. It lists the tools, then calls the tool for `/search` with the query above:
+
+```python title="docs/snippets/feast-vector-retrieval/mcp_client.py"
+import asyncio
+import json
+
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+
+
+async def main():
+    """List feast-vector's tools and search through them.
+
+    Returns:
+        The error text when the tool call fails, otherwise None.
+    """
+    async with streamable_http_client("http://127.0.0.1:6568/mcp") as (read, write, _):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            for tool in (await session.list_tools()).tools:
+                print(tool.name)
+            result = await session.call_tool(
+                "search_search_post",
+                {
+                    "features": ["docs:embedding", "docs:title"],
+                    "query": [1.0, 0.0, 0.0],
+                    "top_k": 2,
+                    "api_version": 2,
+                    "distance_metric": "L2",
+                },
+            )
+            if result.isError:
+                return result.content[0].text
+            reply = json.loads(result.content[0].text)
+            names = reply["metadata"]["feature_names"]
+            print(reply["results"][names.index("title")]["values"])
+
+
+error = asyncio.run(main())
+if error:
+    raise SystemExit(error)
+```
+
+It prints the name of each tool, among them `search_search_post`, and then `['Feast', 'Iceberg']`.
+
 ## From Another Container
 
-Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), a repository for the services sets `host: postgres` in `online_store` and uses `postgres:5432` in the registry path, with the same user and password.
+Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), a repository for the services sets `host: postgres` in `online_store` and uses `postgres:5432` in the registry path, with the same user and password. The vector feature server is `http://feast-vector:6566`.
 
 ## Runnable Example
 

@@ -249,6 +249,10 @@ odctl info --json | python3 -m json.tool
             "local": true
         },
         {
+            "reference": "ghcr.io/jaehyeon-kim/odctl/feast:<CLI version>",
+            "local": false
+        },
+        {
             "reference": "ghcr.io/jaehyeon-kim/odctl/mlflow:<CLI version>",
             "local": false
         },

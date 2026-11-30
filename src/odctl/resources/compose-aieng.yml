@@ -41,6 +41,14 @@ x-langfuse-env: &langfuse-env
   ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
   # Langfuse sends usage statistics unless this is false.
   TELEMETRY_ENABLED: "false"
+  # Langfuse refuses an LLM connection whose base URL resolves to a private
+  # address, unless its host is listed here. A model server on the host, such
+  # as Ollama, is reached at host.docker.internal, which is private.
+  LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST: ${LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST:-host.docker.internal}
+  # The base URL to give an LLM connection in Langfuse. Langfuse does not read it;
+  # it is here so `docker exec langfuse-web printenv LLM_BASE_URL` shows the value.
+  LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+  LLM_MODEL: ${LLM_MODEL:-llama3.2}
   # Node's default heap limit is smaller than mem_limit. Three quarters of
   # mem_limit leaves the rest for memory outside the heap.
   NODE_OPTIONS: --max-old-space-size=1536
@@ -50,6 +58,8 @@ services:
   # [PROFILE: langfuse] Langfuse
   # ==========================================
   langfuse-web:
+    # odctl adds host.docker.internal:host-gateway here when ODCTL_HOST_GATEWAY is true.
+    x-odctl-host-gateway: true
     image: langfuse/langfuse:4.72.0
     container_name: langfuse-web
     ports:
@@ -82,6 +92,8 @@ services:
       start_period: 120s
 
   langfuse-worker:
+    # odctl adds host.docker.internal:host-gateway here when ODCTL_HOST_GATEWAY is true.
+    x-odctl-host-gateway: true
     image: langfuse/langfuse-worker:4.72.0
     container_name: langfuse-worker
     networks:

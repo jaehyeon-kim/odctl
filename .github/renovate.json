@@ -74,6 +74,14 @@
       "depNameTemplate": "timescale/pg_textsearch",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the MLflow client the odctl feast image installs. It must match the MLflow server image, so the two are grouped below.",
+      "managerFilePatterns": ["/^src/odctl/resources/docker/feast/Dockerfile$/"],
+      "matchStrings": ["ARG MLFLOW_V=(?<currentValue>\\S+)"],
+      "depNameTemplate": "mlflow",
+      "datasourceTemplate": "pypi"
     }
   ],
   "packageRules": [
@@ -131,6 +139,12 @@
       "description": "Group the Fluss server image with the FLUSS_V client, because the two must be the same version",
       "matchPackageNames": ["apache/fluss", "org.apache.fluss:{/,}**"],
       "groupName": "Fluss"
+    },
+    {
+      "description": "Group the MLflow server image with the MLflow client in the feast image, because the two must be the same version. This comes after the Python Packages group, so it wins for the client. minimumGroupSize holds the branch back until both have the new version, so no branch updates only one of them.",
+      "matchPackageNames": ["ghcr.io/mlflow/mlflow", "mlflow"],
+      "groupName": "MLflow",
+      "minimumGroupSize": 2
     },
     {
       "description": "Group Observability stack updates together",

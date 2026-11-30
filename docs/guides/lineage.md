@@ -64,7 +64,7 @@ The UI draws the job between the datasets it read and wrote:
 
 ## Lineage from Airflow
 
-The `airflow` image includes Airflow's OpenLineage provider. It sends a `START` event and a `COMPLETE` event for each DAG run and each task, and for a SQL task it reads the tables from the SQL. It sends events only when it has a transport, which is the setting that says where to send them. odctl leaves the transport empty, so with no change Airflow sends nothing and logs no error. This section builds on [Airflow DAGs from S3](airflow-dags.md), which explains how to upload and run a DAG.
+The `airflow` image includes Airflow's OpenLineage provider. It sends a `START` event and a `COMPLETE` event for each DAG run and each task, and for a SQL task it reads the tables from the SQL. It sends events only when it has a transport, which is the setting that says where to send them. odctl leaves the transport empty, so with no change Airflow sends nothing and logs no error. The same transport can send the events to OpenMetadata instead, as [Lineage from Airflow](openmetadata.md#lineage-from-airflow) in the OpenMetadata guide shows. This section builds on [Airflow DAGs from S3](airflow-dags.md), which explains how to upload and run a DAG.
 
 Set the transport in the `.env` key `AIRFLOW_OPENLINEAGE_TRANSPORT`. Its value is JSON: `type` is `http`, and `url` is the address of `marquez-api` inside the `odctl` network, from the table at the top of this page. `sed -i.bak` works with both GNU and macOS `sed`, and keeps the original as `.env.bak`. Run this in the folder that holds your `.odctl` workspace, then start Airflow:
 

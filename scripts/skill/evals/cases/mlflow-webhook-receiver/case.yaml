@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: mlflow-webhook-receiver
+expected_outcome: >
+  The folder holds receiver.py, run.sh, reply.md.
+context:
+  scaffold_script: setup.sh

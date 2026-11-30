@@ -75,3 +75,26 @@ curl -s -X POST http://127.0.0.1:6566/get-online-features \
   -H 'Content-Type: application/json' \
   -d '{"features": ["driver_pushed:conv_rate"], "entities": {"driver_id": [1001]}}'
 # --8<-- [end:push-read]
+
+# --8<-- [start:serve-apply]
+docker cp feature_repo/definitions.py feast-serve:/tmp/feature_repo/definitions.py
+docker exec feast-serve feast -c /tmp/feature_repo apply --skip-source-validation
+# --8<-- [end:serve-apply]
+
+# --8<-- [start:serve-materialize]
+curl -s -w '\n%{http_code}\n' -X POST http://127.0.0.1:6566/materialize \
+  -H 'Content-Type: application/json' -d @- <<JSON
+{"start_ts": "2026-01-01T00:00:00", "end_ts": "$(date -u +%Y-%m-%dT%H:%M:%S)",
+ "feature_views": ["driver_stats"]}
+JSON
+# --8<-- [end:serve-materialize]
+
+# --8<-- [start:serve-read]
+curl -s -X POST http://127.0.0.1:6566/get-online-features \
+  -H 'Content-Type: application/json' \
+  -d '{"features": ["driver_stats:conv_rate"], "entities": {"driver_id": [1001, 1002]}}'
+# --8<-- [end:serve-read]
+
+# --8<-- [start:registry-install]
+pip install "feast[remote]==0.68.0"
+# --8<-- [end:registry-install]
