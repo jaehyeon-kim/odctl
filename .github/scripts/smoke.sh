@@ -110,10 +110,11 @@ evidently_runner() {
     "$SNIPPETS/../../src/odctl/resources/compose-mlops.yml" | head -1 | cut -d: -f2)
   echo "uv run --no-project --quiet --python 3.12 --with evidently==$version --with pandas<3.1 python"
 }
-# The Feast client version the feature server image runs.
+# The Feast client version the feature server image runs: the base of odctl's
+# Feast image.
 feast_version() {
   grep -oE 'feastdev/feature-server:[0-9.]+' \
-    "$SNIPPETS/../../src/odctl/resources/compose-mlops.yml" | head -1 | cut -d: -f2
+    "$SNIPPETS/../../src/odctl/resources/docker/feast/Dockerfile" | head -1 | cut -d: -f2
 }
 
 # How It Works edits a workspace file and applies it with odctl recreate. Each
@@ -733,6 +734,9 @@ smoke_mlflow() {
   assert_metrics http://mlflow:5000/metrics
   smoke_model_server
   smoke_model_features
+  smoke_mlflow_webhook
+  smoke_mlflow_budget
+  smoke_mlflow_gateway_host
 }
 
 # The guide runs its Python on the host, with the client versions the server
@@ -838,8 +842,197 @@ smoke_model_features() {
     sleep 5
   done
   grep -Eq '"predictions": ?\[1\]' <<<"$got" || fail "the features model did not score driver 1001 as 1: ${got:-<empty>}"
+  # The Feast UI's MLflow page reads runs from mlflow, which needs the mlflow
+  # package in odctl's Feast image, and links them to the host address.
+  retry 30 5 http_ok "http://127.0.0.1:8890/api/v1/projects" || fail "no HTTP response from the feast UI on :8890"
+  local runs
+  runs=$(curl -fsS --max-time 30 http://127.0.0.1:8890/api/mlflow-runs 2>&1) \
+    || fail "GET /api/mlflow-runs on the Feast UI failed: $runs"
+  python3 -c '
+import json, sys
+reply = json.loads(sys.argv[1])
+sys.exit(0 if reply.get("mlflow_uri") == "http://127.0.0.1:5004" and "error" not in reply else 1)' "$runs" \
+    || fail "the Feast UI's MLflow page did not reach mlflow: $runs"
+  pass "the Feast UI's MLflow page read runs from mlflow and links to http://127.0.0.1:5004"
   odctl down feast >/dev/null 2>&1 || fail "could not stop feast after the features model"
   pass "mlflow-serve scored a driver with a feature read from feast-serve: $got"
+}
+
+# A webhook needs both settings for a receiver on the odctl network, where every
+# address is private, and one fixed key, because each worker made its own and a
+# secret saved by one could not be read by the other (InvalidToken). Six events
+# across two workers would hit that, so every one must arrive signed.
+smoke_mlflow_webhook() {
+  snippet_says mlflow/commands.sh webhook-key -E '^MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY=".+"$' \
+    || fail "odctl init wrote no MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY"
+  local dir log want
+  dir=$(mktemp -d)
+  cp "$SNIPPETS/mlflow/webhook_receiver.py" "$dir/"
+  docker rm -f webhook-receiver >/dev/null 2>&1
+  (cd "$dir" && run_snippet mlflow/commands.sh webhook-receiver) >/dev/null 2>&1 \
+    || fail "could not start the webhook receiver on the odctl network"
+  mlflow_snippet webhook >/dev/null 2>&1 || fail "could not register the webhook and cause its events"
+  # Deliveries leave from a background thread, so wait for all six.
+  for _ in $(seq 1 15); do
+    log=$(run_snippet mlflow/commands.sh webhook-logs 2>&1)
+    [ "$(grep -c 'signature ok' <<<"$log")" -ge 6 ] && break
+    sleep 2
+  done
+  mlflow_snippet webhook-delete >/dev/null 2>&1 || fail "could not delete the webhook"
+  run_snippet mlflow/commands.sh webhook-stop >/dev/null 2>&1
+  for want in registered_model.created model_version.created model_version_tag.set \
+    model_version_tag.deleted model_version_alias.created model_version_alias.deleted; do
+    grep -qx "$want signature ok" <<<"$log" || fail "no signed delivery of $want: ${log:-<empty>}"
+  done
+  pass "six webhook events reached a receiver on the odctl network, each signed with the secret"
+}
+
+# The budget is kept in Valkey so that both workers count against one spend. A
+# spend added once in Valkey must be what every worker reports for the window.
+smoke_mlflow_budget() {
+  local out id
+  out=$(mlflow_snippet budget 2>&1) || fail "could not create a budget policy: $out"
+  id=$(grep -E '^[0-9a-zA-Z_-]+$' <<<"$out" | head -1)
+  [ -n "$id" ] || fail "the budget step printed no policy ID: $out"
+  grep -q "$id" <<<"$(tail -1 <<<"$out")" || fail "the budget windows do not list policy $id: $out"
+  snippet_says mlflow/commands.sh budget-keys -Fx "mlflow:budget:window:$id" \
+    || fail "Valkey holds no budget window for policy $id"
+  docker exec valkey valkey-cli --no-auth-warning -u redis://user:password@localhost:6379 \
+    HINCRBYFLOAT "mlflow:budget:window:$id" cumulative_spend 0.25 >/dev/null \
+    || fail "could not add a spend to the window in Valkey"
+  for _ in $(seq 1 10); do
+    curl -fsS --max-time 10 http://127.0.0.1:5004/api/3.0/mlflow/gateway/budgets/windows \
+      | python3 -c '
+import json, sys
+w = [x for x in json.load(sys.stdin).get("windows", []) if x["budget_policy_id"] == sys.argv[1]]
+sys.exit(0 if w and abs(float(w[0].get("current_spend", 0)) - 0.25) < 1e-9 else 1)
+' "$id" || fail "a worker reported a spend other than the one in Valkey for policy $id"
+  done
+  pass "both MLflow workers report the budget spend held in Valkey"
+}
+
+# Start the e2e model server on the host for an LLM_BASE_URL such as
+# http://host.docker.internal:18434/v1, bound to 0.0.0.0 as the guide tells a
+# reader to bind theirs, unless a server already answers on that port (Ollama).
+llm_stub_up() {
+  local port
+  port=$(sed -E 's#^[a-z]+://[^:/]+:([0-9]+).*#\1#' <<<"$1")
+  [[ "$port" =~ ^[0-9]+$ ]] || fail "no port in LLM_BASE_URL $1"
+  http_ok "http://127.0.0.1:$port/v1/models" && return 0
+  nohup python3 "$(dirname "$0")/llm_stub.py" "$port" >/dev/null 2>&1 &
+  LLM_STUB_PID=$!
+  trap 'kill "$LLM_STUB_PID" 2>/dev/null' EXIT
+  retry 10 1 http_ok "http://127.0.0.1:$port/v1/models" || fail "the model server stub did not start on :$port"
+}
+
+# A gateway endpoint on a model server on the host needs http and private
+# addresses allowed, which MLflow refuses by default.
+smoke_mlflow_gateway_host() {
+  local base out
+  base=$(docker exec mlflow printenv LLM_BASE_URL 2>/dev/null)
+  [ -n "$base" ] || fail "the mlflow container has no LLM_BASE_URL"
+  llm_stub_up "$base"
+  out=$(LLM_BASE_URL="$base" LLM_MODEL="$(docker exec mlflow printenv LLM_MODEL)" mlflow_snippet gateway-host 2>&1) \
+    || fail "the gateway endpoint on $base failed: $(tail -5 <<<"$out")"
+  [ -n "$(tail -1 <<<"$out")" ] || fail "the gateway endpoint on $base gave an empty reply"
+  pass "a gateway endpoint on $base answered: $(tail -1 <<<"$out")"
+}
+
+# Run sections of the Host Model Access guide in one shell, from the current
+# folder, where the .odctl workspace is, so a later section sees the MODEL an
+# earlier one sets: local_models model task. llm_task.py is copied beside the
+# workspace for the task section, as a reader saves it, and removed after; a
+# file already there is kept aside and put back.
+local_models() {
+  local code="" s rc=0 kept=""
+  for s in "$@"; do
+    code+="$(snippet local-models/commands.sh "$s")"$'\n'
+  done
+  if [ -e llm_task.py ]; then
+    kept=$(mktemp)
+    cp llm_task.py "$kept"
+  fi
+  cp "$SNIPPETS/local-models/llm_task.py" .
+  bash -o pipefail -c "$code" || rc=$?
+  if [ -n "$kept" ]; then
+    mv "$kept" llm_task.py
+  else
+    rm -f llm_task.py
+  fi
+  return "$rc"
+}
+
+# Host model access (#109): each container that calls a model server on the host
+# reaches $LLM_BASE_URL/models, and so does `odctl check llm`. On the Linux runner
+# the e2e workflow sets ODCTL_HOST_GATEWAY=true, so this also proves the override
+# adds host.docker.internal to the marked services.
+smoke_host_llm() {
+  local base c out
+  base=$(docker exec "$1" printenv LLM_BASE_URL 2>/dev/null)
+  [ -n "$base" ] || fail "the $1 container has no LLM_BASE_URL"
+  llm_stub_up "$base"
+  for c in "$@"; do
+    # Each container is checked with its own LLM_BASE_URL, which must be the same.
+    [ "$(docker exec "$c" printenv LLM_BASE_URL 2>/dev/null)" = "$base" ] \
+      || fail "the $c container's LLM_BASE_URL is not $base"
+    if docker exec "$c" sh -c 'command -v curl' >/dev/null 2>&1; then
+      out=$(docker exec "$c" curl -sf --max-time 10 "$base/models") \
+        || fail "$c cannot reach $base/models"
+    else
+      out=$(docker exec "$c" wget -q -T 10 -O - "$base/models") \
+        || fail "$c cannot reach $base/models"
+    fi
+    grep -q '"data"' <<<"$out" || fail "$c got no model list from $base/models: $out"
+  done
+  out=$(local_models check 2>&1) || fail "odctl check llm failed: $(tail -3 <<<"$out")"
+  grep -q 'answered with' <<<"$out" || fail "odctl check llm did not list the models: $out"
+  pass "$* and odctl check llm reach $base"
+}
+
+# The guide's calls from Airflow: the address seen from the container, and a chat
+# completion from llm_task.py.
+smoke_host_llm_airflow() {
+  local out
+  out=$(local_models container) || fail "the container section failed"
+  grep -q '"data"' <<<"$out" || fail "the container section listed no models: $out"
+  out=$(local_models model task 2>&1) || fail "llm_task.py failed: $(tail -3 <<<"$out")"
+  [ -n "$(tail -1 <<<"$out")" ] || fail "llm_task.py printed no reply"
+  pass "llm_task.py in airflow answered: $(tail -1 <<<"$out")"
+}
+
+# Langfuse accepts an LLM connection whose base URL is the host's model server,
+# which it refuses without LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST.
+smoke_host_llm_langfuse() {
+  local code
+  code=$(local_models model langfuse) || fail "the langfuse section failed"
+  [[ "$code" =~ ^20[01]$ ]] || fail "Langfuse answered $code to the LLM connection on the host"
+  pass "Langfuse accepted an LLM connection to the host ($code)"
+}
+
+# Trino's ai catalog calls the host's model server: the guide names the model in
+# ai.properties, restarts Trino, and ai_gen answers through the server.
+smoke_host_llm_trino() {
+  local out
+  local_models model trino-model >/dev/null 2>&1 || fail "the trino-model section failed"
+  retry 60 5 http_ok http://127.0.0.1:8080/v1/info || fail "trino did not answer after the restart"
+  out=$(retry_out 24 5 local_models trino) || fail "ai.ai.ai_gen gave no reply from the model server"
+  pass "ai.ai.ai_gen in Trino answered: $(tail -1 <<<"$out")"
+}
+
+# Metabase's vLLM connection comes from MB_LLM_VLLM_API_BASE_URL, and listing its
+# models proves Metabase's own client reaches the host under its network policy.
+smoke_host_llm_metabase() {
+  local sid out
+  sid=$(retry_out 12 5 mb_session) || fail "could not obtain a Metabase session"
+  out=$(curl -fsS --max-time 30 http://127.0.0.1:3000/api/llm/models -H "X-Metabase-Session: $sid") \
+    || fail "Metabase did not list the models of its LLM connections"
+  python3 -c '
+import json, sys
+conns = json.load(sys.stdin)
+ok = any(m.get("id") for c in conns if not c.get("error") for m in c.get("models", []))
+sys.exit(0 if ok else 1)
+' <<<"$out" || fail "Metabase listed no model from the host's server: $out"
+  pass "Metabase's vLLM connection lists the host server's models"
 }
 
 # Airflow: a healthy api-server proves nothing. On Airflow 3 the profile shipped
@@ -1804,6 +1997,84 @@ om_token() {
   om_step login 'echo "$TOKEN"' 2>/dev/null | tail -1
 }
 
+# The MCP server is on with no compose change: the guide's tools/list returns
+# OpenMetadata's tools. Usage: smoke_metadata_mcp <token>
+smoke_metadata_mcp() {
+  local out
+  out=$(TOKEN="$1" om_step mcp-tools 2>&1) || { echo "$out" | tail -20; fail "the guide's MCP tools/list failed"; }
+  { grep -qx search_metadata <<<"$out" && grep -qx get_entity_lineage <<<"$out"; } \
+    || { echo "$out" | tail -20; fail "the MCP server did not list search_metadata and get_entity_lineage"; }
+  pass "the MCP server listed $(wc -l <<<"$out" | tr -d ' ') tools with the API token"
+}
+
+# Whether the guide's lineage-read step prints <want>. Usage: om_lineage_upstream_is <token> <want>
+om_lineage_upstream_is() {
+  [ "$(TOKEN="$1" om_step lineage-read 2>/dev/null | tail -1)" = "$2" ]
+}
+
+# Airflow sends its lineage to OpenMetadata over OpenLineage, with the ingestion
+# bot's token, once the odctl database is catalogued. The guide's steps: catalogue
+# odctl, read the bot token, start airflow with the transport, run the lineage
+# guide's DAG, and read raw_orders upstream of daily_orders.
+smoke_metadata_lineage() {
+  local token out svc pipe bot state="" _
+  # As in smoke_metadata, the API answers before the login is tried.
+  retry 90 5 http_ok "http://127.0.0.1:8585/api/v1/system/version" \
+    || fail "no HTTP response from :8585"
+  token=$(om_token)
+  [ -n "$token" ] || fail "admin@odctl.io could not log in"
+  run_snippet openmetadata/commands.sh lineage-tables >/dev/null 2>&1 \
+    || fail "could not create the DAG's two tables before the catalogue"
+  # shellcheck disable=SC2016 # om_step expands them after the guide's step
+  out=$(TOKEN="$token" om_step lineage-service 'echo; echo "$PIPE"' 2>/dev/null)
+  pipe=$(tail -1 <<<"$out")
+  [ -n "$pipe" ] || { echo "$out" | tail -20; fail "could not create the odctl_pg service and its agent"; }
+  grep -q 'has been triggered' <<<"$out" || om_trigger "$token" "$pipe" || fail "the odctl_pg agent never triggered"
+  for _ in $(seq 1 30); do
+    state=$(curl -fsS -H "Authorization: Bearer $token" \
+      "http://127.0.0.1:8585/api/v1/services/ingestionPipelines/name/odctl_pg.odctl_pg_metadata?fields=pipelineStatuses" 2>/dev/null \
+      | python3 -c 'import json,sys; print((json.load(sys.stdin).get("pipelineStatuses") or [{}])[0].get("pipelineState", ""))' 2>/dev/null)
+    case "$state" in success|failed|partialSuccess) break ;; esac
+    sleep 10
+  done
+  [ "$state" = "success" ] || fail "the odctl_pg ingestion finished in state ${state:-none}, not success"
+  pass "the odctl database is catalogued as odctl_pg"
+
+  # shellcheck disable=SC2016
+  bot=$(TOKEN="$token" om_step lineage-token 'echo "$BOT_TOKEN"' 2>/dev/null | tail -1)
+  [ -n "$bot" ] || fail "could not read the ingestion bot's token"
+  # The transport in the shell, as smoke_lineage_airflow does, rather than in .env.
+  AIRFLOW_OPENLINEAGE_TRANSPORT="{\"type\": \"transform\", \"transformer_class\": \"odctl_openlineage.UtcEventTime\", \"transport\": {\"type\": \"http\", \"url\": \"http://openmetadata-server:8585\", \"endpoint\": \"api/v1/openlineage/lineage\", \"auth\": {\"type\": \"api_key\", \"apiKey\": \"$bot\"}}}" \
+    odctl up airflow >/dev/null 2>&1 || fail "could not start airflow with the OpenMetadata transport"
+  retry 60 5 http_ok "http://127.0.0.1:8085/api/v2/monitor/health" || fail "airflow never answered on :8085"
+  docker exec airflow airflow connections delete odctl_postgres >/dev/null 2>&1 || true
+  (cd "$SNIPPETS/lineage" && run_snippet lineage/commands.sh airflow-connection >/dev/null 2>&1) \
+    || fail "could not add the odctl_postgres connection"
+  (cd "$SNIPPETS/lineage" && run_snippet lineage/commands.sh airflow-upload >/dev/null 2>&1) \
+    || fail "could not upload the lineage DAG to s3://airflow/dags"
+  retry 30 10 bash -c "docker exec airflow airflow dags list 2>/dev/null | grep -q lineage_orders" \
+    || fail "Airflow never listed the lineage DAG"
+  run_snippet lineage/commands.sh airflow-run >/dev/null 2>&1 || fail "could not unpause and trigger the lineage DAG"
+  state=""
+  for _ in $(seq 1 30); do
+    state=$(docker exec airflow airflow dags list-runs lineage_orders -o plain 2>/dev/null \
+      | grep -E "^lineage_orders" | head -1 | tr -s ' ' | cut -d' ' -f3)
+    case "$state" in success|failed) break ;; esac
+    sleep 10
+  done
+  [ "$state" = "success" ] || fail "the lineage DAG run finished in state ${state:-none}, not success"
+
+  retry 24 5 om_lineage_upstream_is "$token" "['odctl_pg.odctl.dev.raw_orders']" \
+    || { TOKEN="$token" om_step lineage-read 2>&1 | tail -10; fail "OpenMetadata has no lineage from raw_orders to daily_orders"; }
+  pass "Airflow's lineage reached OpenMetadata: raw_orders is upstream of daily_orders"
+
+  docker exec airflow python -c '
+import boto3
+boto3.client("s3", endpoint_url="http://seaweed:8333").delete_object(
+    Bucket="airflow", Key="dags/lineage_orders.py")' >/dev/null 2>&1 || true
+  om_delete_service "$token" odctl_pg
+}
+
 # The OpenMetadata guide's steps share shell variables: login sets TOKEN, the
 # service step sets SVC from AUTH, and so on. Run one section with the
 # variables earlier steps set, passed in the environment, then any extra
@@ -1832,8 +2103,8 @@ smoke_feast() {
   local work="${TMPDIR:-/tmp}/odctl-feast-smoke"
   rm -rf "$work"; mkdir -p "$work/feature_repo"
 
-  # The offline half runs in the caller's environment, not in the container:
-  # the published image carries feast[minimal], which has no iceberg or duckdb.
+  # The guide's client steps run their offline half in the caller's environment,
+  # so the client gets the same extras the guide installs.
   uv venv --python 3.12 "$work/.venv" >/dev/null 2>&1 || fail "could not create a venv for the feast client"
   VIRTUAL_ENV="$work/.venv" uv pip install -q \
     "feast[duckdb,iceberg,redis,postgres]==$(feast_version)" "pyarrow" "mcp>=1.24,<2" >/dev/null 2>&1 \
@@ -1964,6 +2235,80 @@ smoke_feast_push_and_mcp() {
   grep -qxF '[0.699999988079071]' <<<"$out" \
     || { echo "$out" | tail -20; fail "the MCP tool did not return the pushed value"; }
   pass "an MCP client listed Feast's tools and read the pushed value"
+}
+
+# odctl's Feast image reads Iceberg inside feast-serve, so /materialize copies
+# the guide's table into Valkey with no client on the host. It runs after the
+# guide's Runnable Example, which leaves demo.driver_stats with its two rows.
+smoke_feast_materialize() {
+  local work="${TMPDIR:-/tmp}/odctl-feast-smoke" out
+  out=$(cd "$work" && run_snippet feast-iceberg/commands.sh serve-apply 2>&1) \
+    || { echo "$out" | tail -20; fail "feast apply of the Iceberg view inside feast-serve failed"; }
+  # The server caches its registry for up to a minute after apply.
+  retry 24 5 snippet_says feast-iceberg/commands.sh serve-materialize -Fx 200 \
+    || fail "POST /materialize on feast-serve did not answer 200"
+  out=$(run_snippet feast-iceberg/commands.sh serve-read 2>&1)
+  python3 -c '
+import json, sys
+reply = json.loads(sys.argv[1])
+names = reply["metadata"]["feature_names"]
+got = [round(v, 2) for v in reply["results"][names.index("conv_rate")]["values"]]
+sys.exit(0 if got == [0.5, 0.75] else f"read {got}")' "$out" \
+    || { echo "$out" | tail -20; fail "the values materialised by feast-serve were not read back"; }
+  pass "feast-serve materialised the Iceberg table into Valkey and served the values"
+}
+
+# feast-vector serves its own project on PostgreSQL with pgvector: apply the
+# vector page's definitions inside it, write three documents over HTTP, search
+# with a query vector, then search again through its MCP endpoint.
+smoke_feast_vector_server() {
+  local work="${TMPDIR:-/tmp}/odctl-feast-smoke" out titles
+  retry 30 5 http_ok "http://127.0.0.1:6568/health" || fail "no HTTP response from feast-vector on :6568"
+  pass "feast-vector answering"
+  assert_metrics http://feast-vector:8000/metrics
+  mkdir -p "$work/vector_repo"
+  cp "$SNIPPETS/feast-vector-retrieval/vector_repo/definitions.py" "$work/vector_repo/"
+  out=$(cd "$work" && run_snippet feast-vector-retrieval/commands.sh serve-apply 2>&1) \
+    || { echo "$out" | tail -20; fail "feast apply inside feast-vector failed"; }
+  retry 24 5 snippet_says feast-vector-retrieval/commands.sh serve-write -Fx 200 \
+    || fail "POST /write-to-online-store on feast-vector did not answer 200"
+  titles='import json, sys
+reply = json.loads(sys.stdin.read())
+names = reply["metadata"]["feature_names"]
+print(reply["results"][names.index("title")]["values"])'
+  for _ in $(seq 1 24); do
+    out=$(run_snippet feast-vector-retrieval/commands.sh serve-search 2>&1)
+    [ "$(python3 -c "$titles" <<<"$out" 2>/dev/null)" = "['Feast', 'Iceberg']" ] && break
+    sleep 5
+  done
+  [ "$(python3 -c "$titles" <<<"$out" 2>/dev/null)" = "['Feast', 'Iceberg']" ] \
+    || { echo "$out" | tail -20; fail "POST /search on feast-vector did not return the two nearest documents"; }
+  pass "feast-vector returned the two nearest documents for a query vector"
+
+  cp "$SNIPPETS/feast-vector-retrieval/mcp_client.py" "$work/vector_mcp_client.py"
+  out=$(cd "$work" && "$work/.venv/bin/python" vector_mcp_client.py 2>&1) \
+    || { echo "$out" | tail -20; fail "the MCP client on feast-vector failed"; }
+  { grep -qx 'search_search_post' <<<"$out" && grep -qxF "['Feast', 'Iceberg']" <<<"$out"; } \
+    || { echo "$out" | tail -20; fail "feast-vector's MCP endpoint did not list and run its search tool"; }
+  pass "an MCP client listed feast-vector's tools and searched through them"
+}
+
+# feast-registry serves the registry over gRPC. A client with registry_type:
+# remote and no database login lists the views applied in feast-serve's project.
+smoke_feast_registry() {
+  local work="${TMPDIR:-/tmp}/odctl-feast-smoke" out
+  VIRTUAL_ENV="$work/.venv" uv pip install -q "feast[remote]==$(feast_version)" >/dev/null 2>&1 \
+    || fail "could not install feast[remote]"
+  cp "$SNIPPETS/feast-iceberg/registry_client.py" "$work/"
+  # The registry server caches the registry for up to a minute.
+  for _ in $(seq 1 24); do
+    out=$(cd "$work" && "$work/.venv/bin/python" registry_client.py 2>&1)
+    grep -qx driver_stats <<<"$out" && grep -qx driver_pushed <<<"$out" && break
+    sleep 5
+  done
+  { grep -qx driver_stats <<<"$out" && grep -qx driver_pushed <<<"$out"; } \
+    || { echo "$out" | tail -20; fail "the remote registry client did not list driver_stats and driver_pushed"; }
+  pass "a client with registry_type: remote listed the views through feast-registry"
 }
 
 # Temporal: a healthy server proves only that it answers. Workflows run in the
@@ -2295,6 +2640,63 @@ smoke_label_studio() {
   pass "a container on the odctl network reaches the API with the token"
 }
 
+# The data folder is in the label-studio-data volume: an uploaded file and a
+# personal access token, which the generated SECRET_KEY in that folder signs,
+# must survive a recreate, and the guide's backup must bring both back after
+# the volume is removed. Error reports and the PyPI check are off.
+smoke_label_studio_recreate() {
+  local url=http://127.0.0.1:8088 auth="Authorization: Token odctl-label-studio-token"
+  local work project file pat token
+  [ -z "$(docker exec label-studio printenv SENTRY_DSN)" ] && [ -z "$(docker exec label-studio printenv FRONTEND_SENTRY_DSN)" ] \
+    || fail "label-studio has a Sentry DSN set"
+  [ "$(docker exec label-studio printenv LATEST_VERSION_CHECK)" = "false" ] \
+    || fail "label-studio still checks PyPI for its latest version"
+  pass "label-studio sends no error reports and does not ask PyPI for its version"
+
+  work=$(mktemp -d)
+  # $text is Label Studio's name for the task's text field, not a shell variable.
+  # shellcheck disable=SC2016
+  project=$(curl -fsS -X POST "$url/api/projects" -H "$auth" -H "Content-Type: application/json" \
+    -d '{"title": "Recreate check", "label_config": "<View><Text name=\"text\" value=\"$text\"/></View>"}' \
+    | python3 -c "import json, sys; print(json.load(sys.stdin)['id'])") || fail "could not create a project"
+  printf 'text\nThe kettle matches the photo.\n' >"$work/recreate.csv"
+  curl -fsS -o /dev/null -X POST "$url/api/projects/$project/import" -H "$auth" -F "file=@$work/recreate.csv" \
+    || fail "could not upload a file to the project"
+  file=$(curl -fsS "$url/api/projects/$project/file-uploads?all=true" -H "$auth" \
+    | python3 -c "import json, sys; print(json.load(sys.stdin)[0]['file'])") || fail "the project lists no uploaded file"
+  # One personal access token per user: revoke any left, then create one.
+  for token in $(curl -fsS "$url/api/token/" -H "$auth" | python3 -c "import json, sys; print(*[t['token'] for t in json.load(sys.stdin)])"); do
+    curl -fsS -o /dev/null -X POST "$url/api/token/blacklist/" -H "$auth" -H "Content-Type: application/json" \
+      -d "{\"refresh\": \"$token\"}" || fail "could not revoke an old personal access token"
+  done
+  pat=$(curl -fsS -X POST "$url/api/token/" -H "$auth" | python3 -c "import json, sys; print(json.load(sys.stdin)['token'])") \
+    || fail "could not create a personal access token"
+
+  ls_data_kept() {
+    [ "$(curl -s -o /dev/null -w '%{http_code}' "$url/data/$file" -H "$auth")" = "200" ] \
+      && [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$url/api/token/refresh/" \
+        -H "Content-Type: application/json" -d "{\"refresh\": \"$pat\"}")" = "200" ]
+  }
+  ls_data_kept || fail "the upload or the personal access token did not work before the recreate"
+
+  odctl recreate label-studio >/dev/null 2>&1 || fail "odctl recreate label-studio failed"
+  retry 60 5 http_ok "$url/health/" || fail "label-studio did not answer after the recreate"
+  retry 6 5 ls_data_kept || fail "the upload or the personal access token was lost in the recreate"
+  pass "an uploaded file and a personal access token survived odctl recreate label-studio"
+
+  (cd "$work" && run_snippet label-studio/commands.sh backup) || fail "the guide's backup failed"
+  [ -s "$work/label-studio-data.tgz" ] || fail "the guide's backup wrote an empty file"
+  odctl down label-studio --volumes --yes >/dev/null 2>&1 || fail "odctl down label-studio --volumes failed"
+  docker volume inspect label-studio-data >/dev/null 2>&1 && fail "odctl down label-studio --volumes left label-studio-data"
+  odctl up label-studio >/dev/null 2>&1 || fail "could not start label-studio again"
+  retry 60 5 http_ok "$url/health/" || fail "label-studio did not answer on a new volume"
+  (cd "$work" && run_snippet label-studio/commands.sh restore) >/dev/null 2>&1 || fail "the guide's restore failed"
+  retry 60 5 http_ok "$url/health/" || fail "label-studio did not answer after the restore"
+  retry 6 5 ls_data_kept || fail "the restored volume did not bring back the upload and the personal access token"
+  pass "the guide's backup and restore brought back the upload and the token after the volume was removed"
+  rm -rf "$work"
+}
+
 # A profile with no functional assertion yet still has to expose its endpoint.
 smoke_http_only() {
   local url="$1"
@@ -2327,35 +2729,51 @@ case "$PROFILE" in
     assert_metrics http://jobmanager:9249/metrics http://taskmanager-a:9249/metrics
     run_example flink-sql 'b +\| +1 +\| +7\.5'
     run_example rolling-windows '20 +\| +20'
-    run_example iceberg-ingestion 'records written by the Kafka Connect sink' ;;
+    run_example iceberg-ingestion 'records written by the Kafka Connect sink'
+    smoke_host_llm flink-jobmanager flink-taskmanager-a ;;
   flink-full)
     smoke_flink
-    assert_metrics http://jobmanager:9249/metrics http://taskmanager-{a,b,c}:9249/metrics ;;
+    assert_metrics http://jobmanager:9249/metrics http://taskmanager-{a,b,c}:9249/metrics
+    smoke_host_llm flink-jobmanager flink-taskmanager-{a,b,c} ;;
   spark-lite)
     smoke_spark
     assert_metrics "$SPARK_MASTER" http://spark-worker-1:8081/metrics/prometheus/
-    run_example spark '"n":3' ;;
+    run_example spark '"n":3'
+    smoke_host_llm spark-master spark-worker-1 ;;
   spark-full)
     smoke_spark
-    assert_metrics "$SPARK_MASTER" http://spark-worker-{1,2,3}:8081/metrics/prometheus/ ;;
+    assert_metrics "$SPARK_MASTER" http://spark-worker-{1,2,3}:8081/metrics/prometheus/
+    smoke_host_llm spark-master spark-worker-{1,2,3} ;;
   ch-lite)               smoke_ch_lite; run_example clickhouse 'ch-12 holds 50 rows' ;;
   ch-full)               smoke_ch_full ;;
-  trino)                 smoke_trino; how_it_works_trino ;;
+  trino)
+    smoke_trino; how_it_works_trino
+    smoke_host_llm trino; smoke_host_llm_trino ;;
   deps)       smoke_deps ;;
   postgres|storage|catalog|valkey) smoke_infra ;;
-  metabase)   smoke_metabase; run_example trino-metabase '"status":"ok"' ;;
-  airflow)    smoke_airflow; run_example airflow-dags 'success'; how_it_works_airflow ;;
+  metabase)
+    smoke_metabase; run_example trino-metabase '"status":"ok"'
+    smoke_host_llm metabase; smoke_host_llm_metabase ;;
+  airflow)
+    smoke_airflow; run_example airflow-dags 'success'; how_it_works_airflow
+    smoke_host_llm airflow; smoke_host_llm_airflow ;;
   temporal)   smoke_temporal ;;
   mlflow)
     smoke_mlflow
     how_it_works_edit mlops-deps .odctl/.env mlflow '^0\.9\.0$'
     how_it_works_edit timezone .odctl/.env mlflow '^AE[DS]T$'
-    run_example mlflow '"predictions": \[0, 0\]' "$(mlflow_runner) bash" ;;
+    run_example mlflow '"predictions": \[0, 0\]' "$(mlflow_runner) bash"
+    smoke_host_llm mlflow mlflow-serve ;;
   lineage)    smoke_lineage; run_example lineage 'COMPLETED' ;;
   telemetry)  smoke_telemetry; run_example telemetry '"42"' ;;
   metadata)
     smoke_metadata
+    smoke_metadata_mcp "$(om_token)"
     smoke_metadata_example ;;
+  # Airflow's lineage to OpenMetadata starts airflow beside metadata, so it runs
+  # in a group of its own.
+  metadata:lineage)
+    smoke_metadata_lineage ;;
   # Two How It Works examples that recreate metadata, each in a group of its own
   # so that they run in parallel with the checks above and with each other. Each
   # recreates metadata twice, once for the example and once to restore it.
@@ -2370,13 +2788,18 @@ case "$PROFILE" in
     smoke_feast
     run_example feast-iceberg '0.8999999761581421' "env PATH=${TMPDIR:-/tmp}/odctl-feast-smoke/.venv/bin:$PATH bash"
     smoke_feast_push_and_mcp
+    smoke_feast_materialize
+    smoke_feast_vector_server
+    smoke_feast_registry
     run_example feast-vector-retrieval "\['Feast', 'Iceberg'\]" "env PATH=${TMPDIR:-/tmp}/odctl-feast-smoke/.venv/bin:$PATH bash"
     # The two examples write their repositories into the current folder, as a reader's would.
     rm -rf feature_repo vector_repo push_definitions.py
     rm -rf "${TMPDIR:-/tmp}/odctl-feast-smoke" ;;
   evidently)  smoke_evidently; run_example evidently-reports 'report pushed to project' "$(evidently_runner)" ;;
-  label-studio) smoke_label_studio; run_example label-studio 'e-2 +\| 0 +\| label-studio' python3 ;;
-  langfuse)   smoke_langfuse; run_example langfuse 'has 2 observations' "$(langfuse_runner)" ;;
+  label-studio) smoke_label_studio; run_example label-studio 'e-2 +\| 0 +\| label-studio' python3; smoke_label_studio_recreate ;;
+  langfuse)
+    smoke_langfuse; run_example langfuse 'has 2 observations' "$(langfuse_runner)"
+    smoke_host_llm langfuse-web langfuse-worker; smoke_host_llm_langfuse ;;
   *)
     echo "ℹ️  $PROFILE: no functional assertion defined, checking containers only"
     [ "$(docker ps -q | wc -l)" -ge 1 ] || fail "no containers running"

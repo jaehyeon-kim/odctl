@@ -174,8 +174,24 @@ services:
     ports:
       - "127.0.0.1:8080:8080" # Trino UI & JDBC connection port
     mem_limit: 4g
+    # The ai catalog calls a model server on the host at host.docker.internal.
+    # ODCTL_HOST_GATEWAY=true makes that name resolve on Docker Engine.
+    x-odctl-host-gateway: true
+    # Trino appends /v1/chat/completions to the ai catalog's endpoint, so the
+    # start-up passes LLM_BASE_URL without its /v1 as LLM_ENDPOINT, then runs
+    # the image's own command.
+    command:
+      - sh
+      - -c
+      - >-
+        base="$${LLM_BASE_URL%/}";
+        export LLM_ENDPOINT="$${base%/v1}";
+        exec /usr/lib/trino/bin/launcher run --etc-dir /etc/trino
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx3G"
+      # An OpenAI-compatible model server on the host, such as Ollama or LM Studio.
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LLM_MODEL: ${LLM_MODEL:-llama3.2}
     volumes:
       # Mount the static catalogs
       - ./trino/catalog:/etc/trino/catalog:ro
@@ -205,8 +221,21 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     mem_limit: 1500m
+    # Metabase's AI features can call a model server on the host at
+    # host.docker.internal. ODCTL_HOST_GATEWAY=true makes that name resolve on
+    # Docker Engine.
+    x-odctl-host-gateway: true
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx1G"
+      # An OpenAI-compatible model server on the host, such as Ollama or LM Studio.
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      # The server as Metabase's vLLM connection, which takes any OpenAI-compatible
+      # API and offers the models the server lists.
+      MB_LLM_VLLM_API_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      # Metabase connects an LLM only to public addresses by default. allow-all,
+      # because OrbStack's host.docker.internal, 0.250.250.254, is neither public
+      # nor private in Metabase's check.
+      MB_LLM_ALLOWED_NETWORKS: allow-all
       # Map Metabase's internal state to our unified Postgres instance
       MB_DB_TYPE: postgres
       MB_DB_DBNAME: metabase

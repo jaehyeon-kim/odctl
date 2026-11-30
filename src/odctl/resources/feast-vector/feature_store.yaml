@@ -1,0 +1,39 @@
+# Default repository for feast-vector, so `odctl up feast` starts it without you
+# writing one. It carries configuration and no feature definitions.
+#
+# For your own vector features, upload a directory holding this file plus your
+# definitions to s3://feast/vector-repo, then run `feast apply` from your own
+# environment, which needs feast[duckdb,postgres]. The vector database already
+# has the pgvector extension, and `feast apply` creates the tables. Feast does
+# not compute embeddings here: a client sends the query vector to /search.
+project: odctl_vector
+provider: local
+
+# The same registry as feast-serve, under its own project.
+registry:
+  registry_type: sql
+  path: postgresql+psycopg://user:password@postgres:5432/feast
+  cache_ttl_seconds: 60
+
+offline_store:
+  type: duckdb
+
+# PostgreSQL with pgvector, because Valkey has no vector search. sslmode is
+# disable because Feast's default, require, fails against the stack's postgres.
+online_store:
+  type: postgres
+  host: postgres
+  port: 5432
+  database: vector
+  user: user
+  password: password
+  sslmode: disable
+  vector_enabled: true
+
+# MCP endpoint at /mcp, as on feast-serve.
+feature_server:
+  type: mcp
+  mcp_enabled: true
+  mcp_transport: http
+
+entity_key_serialization_version: 3

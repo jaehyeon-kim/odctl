@@ -19,10 +19,15 @@ x-spark-base: &spark-base
     AWS_ACCESS_KEY_ID: user
     AWS_SECRET_ACCESS_KEY: password
     SPARK_WORKER_MEMORY: "1500m"
+    # An OpenAI-compatible model server on the host, such as Ollama or LM Studio.
+    LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+    LLM_MODEL: ${LLM_MODEL:-llama3.2}
 
 services:
   spark-master:
     <<: *spark-base
+    # odctl adds host.docker.internal:host-gateway here when ODCTL_HOST_GATEWAY is true.
+    x-odctl-host-gateway: true
     container_name: spark-master
     profiles: ["spark-lite", "spark-full"]
     command: /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master --host spark-master
@@ -38,6 +43,8 @@ services:
 
   spark-worker-1:
     <<: *spark-base
+    # odctl adds host.docker.internal:host-gateway here when ODCTL_HOST_GATEWAY is true.
+    x-odctl-host-gateway: true
     container_name: spark-worker-1
     profiles: ["spark-lite", "spark-full"]
     command: /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077
@@ -50,6 +57,8 @@ services:
 
   spark-worker-2:
     <<: *spark-base
+    # odctl adds host.docker.internal:host-gateway here when ODCTL_HOST_GATEWAY is true.
+    x-odctl-host-gateway: true
     container_name: spark-worker-2
     profiles: ["spark-full"]
     command: /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077
@@ -62,6 +71,8 @@ services:
 
   spark-worker-3:
     <<: *spark-base
+    # odctl adds host.docker.internal:host-gateway here when ODCTL_HOST_GATEWAY is true.
+    x-odctl-host-gateway: true
     container_name: spark-worker-3
     profiles: ["spark-full"]
     command: /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077

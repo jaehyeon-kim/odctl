@@ -13,8 +13,8 @@ dashboards:
     changes: ClickHouse Cloud panels removed, filesystem and page cache panels removed, CPU from cgroup time
   feast.json:
     source: https://github.com/ntkathole/feast-automated-setups/blob/09dac28f95671bdfb93c5b34fa50bab6af808644/feast-prometheus-metrics/grafana_dashboard.json
-    jobs: [feast-serve]
-    changes: queries filtered to the feast-serve job
+    jobs: [feast-serve, feast-vector]
+    changes: queries filtered by a job variable, feast-serve, feast-vector or both
   flink.json:
     source: grafana.com
     id: 14911

@@ -45,6 +45,22 @@ def test_feast_serve_enables_its_metrics_server():
     assert "--metrics" in _services("compose-mlops.yml")["feast-serve"]["command"]
 
 
+def test_feast_vector_is_scraped_and_on_the_feast_dashboard():
+    """feast-vector serves the same metrics as feast-serve; feast-registry has none,
+    because Feast 0.68.0's serve_registry has no --metrics option (cli/serve.py)."""
+    assert "--metrics" in _services("compose-mlops.yml")["feast-vector"]["command"]
+    config = yaml.safe_load((RESOURCES / "prometheus" / "prometheus.yml").read_text())
+    jobs = {job["job_name"]: job for job in config["scrape_configs"]}
+    assert jobs["feast-vector"]["static_configs"] == [
+        {"targets": ["feast-vector:8000"]}
+    ]
+    assert "feast-registry" not in jobs
+    dashboard = (RESOURCES / "grafana" / "dashboards" / "feast.json").read_text()
+    assert 'job=\\"feast-serve\\"' not in dashboard
+    assert 'job=~\\"$job\\"' in dashboard
+    assert '"allValue": "feast-serve|feast-vector"' in dashboard
+
+
 def test_airflow_pushes_otlp_to_the_telemetry_collector():
     env = _services("compose-orch.yml")["airflow"]["environment"]
     assert env["AIRFLOW__METRICS__OTEL_ON"] == "True"

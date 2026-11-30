@@ -103,7 +103,7 @@ Workflow history is in the database file inside the container. It survives `odct
 
 ## From Another Container
 
-Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), a worker connects to `temporal:7233` with the namespace `default`.
+Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), a worker connects to `temporal:7233` with the namespace `default`. odctl does not run the worker, so it sets no `LLM_BASE_URL` for it: a worker on your machine calls a model server there at `127.0.0.1`, and a worker in a container reaches it at `host.docker.internal`, as [Host Model Access](local-models.md) explains for each platform.
 
 ## Runnable Example
 

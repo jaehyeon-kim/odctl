@@ -1145,7 +1145,7 @@ def recreate(
     plan = expand_plan_dependencies(build_execution_plan(profiles, resolve_deps=False))
     ui.print_step("Recreating containers...")
     ui.print_info(
-        "Recreating replaces the containers. Data inside them is lost; PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper keep their volumes.",
+        "Recreating replaces the containers. Data inside them is lost; PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper keep their volumes, and Label Studio keeps its files in label-studio-data.",
         style="yellow",
     )
     for file, profs in plan.items():
@@ -1158,6 +1158,66 @@ def recreate(
             )
             raise typer.Exit(1)
     ui.print_success("Recreate complete.")
+
+
+check_app = typer.Typer(
+    help="Check that the stack's containers reach what they depend on.",
+    no_args_is_help=True,
+)
+app.add_typer(check_app, name="check", rich_help_panel="Inspection & Info")
+
+
+@check_app.command(
+    name="llm",
+    epilog="""
+[bold underline]Examples:[/bold underline]\n
+  [dim]# Check the model server at LLM_BASE_URL from a container[/dim]\n
+  $ [bold cyan]odctl check llm[/bold cyan]
+""",
+)
+def check_llm(
+    json_output: bool = typer.Option(False, "--json", help=_JSON_HELP),
+):
+    """
+    Check that containers reach the model server at LLM_BASE_URL, and list its models.
+    \f
+
+    A short-lived `alpine:3.24` container on the `odctl` network requests
+    `<LLM_BASE_URL>/models`, with `host.docker.internal:host-gateway` when
+    ODCTL_HOST_GATEWAY is true, as the services that call the server get it.
+
+    Args:
+        json_output (bool): Print the URL, the result, the cause and the models as JSON.
+
+    Raises:
+        typer.Exit: With code 1 when Docker is not reachable, cannot start the
+            container, or the server cannot be reached.
+    """
+    from python_on_whales.exceptions import DockerException
+
+    from odctl.llm import check_llm as run_check
+
+    _require_docker()
+    try:
+        report = run_check()
+    except DockerException as e:
+        ui.print_error(
+            "Docker could not pull the check image or start its container.",
+            details=ui.format_docker_error(e),
+        )
+        raise typer.Exit(1)
+    if json_output:
+        ui.print_json(report)
+    elif report.ok:
+        ui.print_success(
+            f"{escape(report.url)} answered with {len(report.models)} models: "
+            f"{escape(', '.join(report.models)) or 'none'}"
+        )
+    else:
+        ui.print_error(f"{report.url} cannot be reached from a container.")
+        ui.print_info(escape(report.cause or ""), style="yellow")
+    if not report.ok:
+        raise typer.Exit(1)
 
 
 @app.command(name="mcp", rich_help_panel="Management")

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: feast-vector-mcp
+expected_outcome: >
+  The folder holds definitions.py, load.sh, mcp_search.py, reply.md.
+context:
+  scaffold_script: setup.sh

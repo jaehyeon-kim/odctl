@@ -97,6 +97,11 @@ scrape_configs:
     static_configs:
       - targets: ["feast-serve:8000"]
 
+  - job_name: "feast-vector"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["feast-vector:8000"]
+
   - job_name: "temporal"
     metrics_path: "/metrics"
     static_configs:

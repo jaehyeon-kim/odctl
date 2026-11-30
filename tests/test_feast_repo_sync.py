@@ -98,3 +98,44 @@ def test_a_failed_listing_during_a_load_does_not_stop_the_service(
     assert stopped.value.code == 0
     assert len(listings) == 2
     assert (tmp_path / "repo" / "feature_store.yaml").exists()
+
+
+@pytest.mark.parametrize("prefix", [None, "vector-repo/"])
+def test_the_prefix_comes_from_feast_repo_prefix(monkeypatch, tmp_path, prefix):
+    # feast-vector sets FEAST_REPO_PREFIX to vector-repo/; the others keep repo/.
+    want = prefix or "repo/"
+    listed, downloaded = [], []
+
+    class Client:
+        def get_paginator(self, _name):
+            return self
+
+        def paginate(self, **kwargs):
+            listed.append(kwargs["Prefix"])
+            return [{"Contents": [{"Key": want + "feature_store.yaml", "ETag": "1"}]}]
+
+        def download_file(self, _bucket, key, path):
+            downloaded.append(key)
+            open(path, "w").close()
+
+    class Feast:
+        returncode = 0
+
+        def poll(self):
+            return 0
+
+    if prefix is None:
+        monkeypatch.delenv("FEAST_REPO_PREFIX", raising=False)
+    else:
+        monkeypatch.setenv("FEAST_REPO_PREFIX", prefix)
+    monkeypatch.setitem(
+        sys.modules, "boto3", types.SimpleNamespace(client=lambda *a, **k: Client())
+    )
+    monkeypatch.setattr("subprocess.Popen", lambda *a, **k: Feast())
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+    script = _script().replace('"/tmp/feature_repo"', repr(str(tmp_path / "repo")))
+    with pytest.raises(SystemExit):
+        exec(compile(script, "feast-repo-sync", "exec"), {"__name__": "__main__"})
+    assert set(listed) == {want}
+    assert downloaded == [want + "feature_store.yaml"]
+    assert (tmp_path / "repo" / "feature_store.yaml").exists()

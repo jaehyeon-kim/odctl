@@ -48,6 +48,9 @@ stacks:
         - External (host): http://127.0.0.1:8333
         - Internal (Docker): http://seaweed:8333
         - Default AWS Keys: user / password
+      • seaweed's health check reads the filer on port 8888, not the S3 API
+        on 8333, so after `odctl up` check that S3 answers, with a limit,
+        before the first S3 call.
 
   catalog:
     file: "compose-infra.yml"
@@ -198,10 +201,15 @@ stacks:
           kafka, clickhouse and valkey load without their backing services,
           so they appear in SHOW CATALOGS and then fail at query time unless
           catalog, storage, kafka-lite, ch-lite or valkey is also up.
+        • AI functions: the ai catalog's functions, such as ai.ai.ai_gen, call
+          the model server at LLM_BASE_URL with the model in LLM_MODEL, both
+          from .env. Run `odctl check llm` first.
       metabase: |
         • Metabase Dashboard Engine:
           * External (host): http://127.0.0.1:3000
           * Internal (Docker): http://metabase:3000
+        • AI features: a vLLM connection to the model server at LLM_BASE_URL
+          from .env. Metabot needs a model that calls tools.
 
   orch:
     file: "compose-orch.yml"
@@ -239,7 +247,7 @@ stacks:
     description: "Experiment tracking, model registry and model serving (MLflow), the feature store (Feast), ML monitoring (Evidently), and data labelling (Label Studio)."
     profiles: ["mlflow", "feast", "evidently", "label-studio"]
     depends_on:
-      mlflow: ["postgres", "storage"]
+      mlflow: ["postgres", "storage", "valkey"]
       feast: ["catalog", "valkey"]
       evidently: ["postgres"]
       label-studio: ["postgres"]
@@ -256,6 +264,11 @@ stacks:
           * External (host): http://127.0.0.1:5003/invocations
           * Internal (Docker): http://mlflow-serve:5003/invocations
         • Liveness: http://127.0.0.1:5003/ping and http://127.0.0.1:5003/health
+        • Webhooks reach http and private addresses, such as a receiver container
+          on the odctl network; secrets are encrypted with
+          MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY from .env.
+        • AI Gateway budgets are counted in Valkey, shared by both server workers,
+          under keys that start with mlflow:budget:.
       feast: |
         • Feast UI (registry browser, not data):
           * External (host): http://127.0.0.1:8890
@@ -273,6 +286,19 @@ stacks:
         • MCP endpoint, for agents that list Feast's tools and read features:
           http://127.0.0.1:6566/mcp
         • Liveness: http://127.0.0.1:6566/health
+        • Vector feature server, online store in PostgreSQL with pgvector:
+          * External (host): http://127.0.0.1:6568
+          * Internal (Docker): http://feast-vector:6566
+          Upload its repository to s3://feast/vector-repo. POST /search takes
+          a query vector your client computes; MCP is at /mcp.
+        • An upload restarts Feast only when a file changes: the same files
+          again cause no restart. The feature servers cache the registry for
+          up to 60 seconds, so retry a read or search sent right after
+          `feast apply`, with a limit.
+        • Registry server (gRPC), for a client with registry_type: remote and
+          no database login:
+          * External (host): 127.0.0.1:6571
+          * Internal (Docker): feast-registry:6570
       evidently: |
         • Evidently UI & API (no login, and writes are open):
           * External (host): http://127.0.0.1:8089
@@ -291,6 +317,9 @@ stacks:
         • API token: odctl-label-studio-token, sent as the header
           Authorization: Token odctl-label-studio-token
         • Projects, tasks and annotations: the labelstudio database on Postgres.
+        • Uploads, exports and the key behind personal access tokens: the
+          label-studio-data volume, which `odctl down label-studio` keeps and
+          `odctl down label-studio --volumes` removes.
         • S3 storage: the label-studio bucket on SeaweedFS (start storage),
           with the endpoint field left empty and pre-signed URLs off.
 

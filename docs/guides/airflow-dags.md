@@ -64,7 +64,7 @@ The first command prints the `hello` line of the list. The last lists the run wi
 
 Plugins are copied from `s3://airflow/plugins` when the container starts, because Airflow loads plugins only once. Run `odctl restart airflow` after changing one.
 
-Tasks already have the MLflow and Feast clients, and `MLFLOW_TRACKING_URI` points at the `mlflow` profile. [How It Works](../how-it-works.md#examples) shows how to install extra Python packages with `_AIRFLOW_PIP_DEPS`.
+Tasks already have the MLflow and Feast clients, and `MLFLOW_TRACKING_URI` points at the `mlflow` profile. `LLM_BASE_URL` and `LLM_MODEL` give a task the address of a model server on your machine and the model to call, as [Host Model Access](local-models.md#call-the-model-from-a-container) shows. [How It Works](../how-it-works.md#examples) shows how to install extra Python packages with `_AIRFLOW_PIP_DEPS`.
 
 ## From Another Container
 

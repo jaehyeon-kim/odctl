@@ -74,3 +74,64 @@ boto3.client("s3", endpoint_url="http://seaweed:8333").delete_object(
     Bucket="openmetadata", Key="connectors/demo_connector.py")
 '
 # --8<-- [end:remove]
+
+# --8<-- [start:lineage-tables]
+# The DAG's two tables, made empty so that the catalogue lists them. The DAG
+# replaces them, and OpenMetadata matches the new ones by name.
+docker exec postgres psql -U user -d odctl -c "
+CREATE SCHEMA IF NOT EXISTS dev;
+CREATE TABLE IF NOT EXISTS dev.raw_orders (supplier text, price numeric);
+CREATE TABLE IF NOT EXISTS dev.daily_orders (supplier text, total numeric);"
+# --8<-- [end:lineage-tables]
+
+# --8<-- [start:lineage-service]
+SVC=$(curl -s -X PUT -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"name":"odctl_pg","serviceType":"Postgres","connection":{"config":{"type":"Postgres","scheme":"postgresql+psycopg2","username":"user","authType":{"password":"password"},"hostPort":"postgres:5432","database":"odctl"}}}' \
+  http://127.0.0.1:8585/api/v1/services/databaseServices \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+PIPE=$(curl -s -X POST -H "$AUTH" -H 'Content-Type: application/json' \
+  -d "{\"name\":\"odctl_pg_metadata\",\"pipelineType\":\"metadata\",\"service\":{\"id\":\"$SVC\",\"type\":\"databaseService\"},\"sourceConfig\":{\"config\":{\"type\":\"DatabaseMetadata\"}},\"airflowConfig\":{\"startDate\":\"2026-01-01T00:00:00.000Z\"}}" \
+  http://127.0.0.1:8585/api/v1/services/ingestionPipelines \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+curl -s -X POST -H "$AUTH" http://127.0.0.1:8585/api/v1/services/ingestionPipelines/deploy/"$PIPE"
+curl -s -X POST -H "$AUTH" http://127.0.0.1:8585/api/v1/services/ingestionPipelines/trigger/"$PIPE"
+# --8<-- [end:lineage-service]
+
+# --8<-- [start:lineage-token]
+BOT=$(curl -s -H "$AUTH" http://127.0.0.1:8585/api/v1/users/name/ingestion-bot \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+BOT_TOKEN=$(curl -s -H "$AUTH" "http://127.0.0.1:8585/api/v1/users/auth-mechanism/$BOT" \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["config"]["JWTToken"])')
+# --8<-- [end:lineage-token]
+
+# smoke.sh does not run lineage-transport: it sets AIRFLOW_OPENLINEAGE_TRANSPORT in
+# its shell rather than editing .env.
+# --8<-- [start:lineage-transport]
+sed -i.bak "s|^AIRFLOW_OPENLINEAGE_TRANSPORT=.*|AIRFLOW_OPENLINEAGE_TRANSPORT='{\"type\": \"transform\", \"transformer_class\": \"odctl_openlineage.UtcEventTime\", \"transport\": {\"type\": \"http\", \"url\": \"http://openmetadata-server:8585\", \"endpoint\": \"api/v1/openlineage/lineage\", \"auth\": {\"type\": \"api_key\", \"apiKey\": \"$BOT_TOKEN\"}}}'|" .odctl/.env
+odctl up airflow
+# --8<-- [end:lineage-transport]
+
+# --8<-- [start:lineage-read]
+# The tables directly upstream of daily_orders.
+curl -s -H "$AUTH" \
+  "http://127.0.0.1:8585/api/v1/lineage/table/name/odctl_pg.odctl.dev.daily_orders?upstreamDepth=1&downstreamDepth=0" \
+  | python3 -c '
+import json, sys
+lineage = json.load(sys.stdin)
+names = {n["id"]: n["fullyQualifiedName"] for n in lineage.get("nodes", [])}
+print([names.get(e["fromEntity"]) for e in lineage.get("upstreamEdges", [])])'
+# --8<-- [end:lineage-read]
+
+# --8<-- [start:mcp-tools]
+# The server answers each MCP request on its own, so tools/list needs no session.
+# A reply can come as JSON or as one server-sent event; both are read.
+curl -s -X POST http://127.0.0.1:8585/mcp -H "$AUTH" \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}' \
+  | python3 -c '
+import json, sys
+body = sys.stdin.read()
+body = next((line[5:] for line in body.splitlines() if line.startswith("data:")), body)
+for tool in json.loads(body)["result"]["tools"]:
+    print(tool["name"])'
+# --8<-- [end:mcp-tools]

@@ -86,7 +86,7 @@ The two `INSERT` statements run as two batch jobs, listed under Completed Jobs.
 
 ## From Another Container
 
-Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), Flink's REST API is `http://jobmanager:8081` and the SQL Gateway is `http://flink-sql-gateway:8083`. In Flink SQL, Kafka is `broker-1:19092`, Karapace is `http://karapace:8081` and PostgreSQL is `jdbc:postgresql://postgres:5432/odctl`.
+Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), Flink's REST API is `http://jobmanager:8081` and the SQL Gateway is `http://flink-sql-gateway:8083`. In Flink SQL, Kafka is `broker-1:19092`, Karapace is `http://karapace:8081` and PostgreSQL is `jdbc:postgresql://postgres:5432/odctl`. A user-defined function that calls a model server on your machine reads its address from `LLM_BASE_URL` and the model from `LLM_MODEL`, which every Flink container has, as [Host Model Access](local-models.md) explains.
 
 ## Runnable Example
 

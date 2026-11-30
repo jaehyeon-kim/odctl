@@ -42,13 +42,14 @@ Each guide starts the profiles one task needs, then shows how to use their servi
 | Guide | What it shows |
 |---|---|
 | [Feast with Iceberg](feast-iceberg.md) | a feature store with its offline store on Iceberg and its online store on Valkey |
-| [Feast Vector Retrieval](feast-vector-retrieval.md) | the stored rows whose embeddings are nearest to a query embedding |
+| [Feast Vector Retrieval](feast-vector-retrieval.md) | the stored rows whose embeddings are nearest to a query embedding, served by `feast-vector` over HTTP and MCP |
 | [MLflow](mlflow.md) | runs and models in the tracking server, and a registered model scored over HTTP |
 | [Evidently Reports](evidently-reports.md) | data drift and data quality reports pushed to the Evidently UI |
 | [Label Studio](label-studio.md) | a labelling project, its tasks and labels, and the labels loaded into PostgreSQL |
 | [Hybrid Search](hybrid-search.md) | vector search and BM25 keyword ranking in PostgreSQL, and their rankings combined |
 | [Valkey](valkey.md) | the Valkey Bundle, with its modules for JSON documents, Bloom filters and vector search |
 | [Langfuse](langfuse.md) | traces and evaluations of an application built on an LLM |
+| [Host Model Access](local-models.md) | Airflow, Spark, Flink, MLflow, Langfuse, Trino and Metabase calling a model server on your machine, such as Ollama |
 
 ## Metadata and Operations
 

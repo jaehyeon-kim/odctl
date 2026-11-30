@@ -56,7 +56,7 @@ CONTAINER_ROLES: Dict[str, str] = {
     "metabase": "BI Dashboard",
     "langfuse/langfuse-worker": "Langfuse Background Worker",
     "langfuse/langfuse": "LLM Tracing (Langfuse Web and API)",
-    "feastdev/feature-server": "Feast Feature Server and UI",
+    "odctl/feast": "Feast Feature Servers, Registry Server and UI",
     "label-studio": "Data Labelling (Label Studio)",
     "zookeeper": "Fluss Coordination (ZooKeeper)",
     "alpine": "Placeholder for the missing ClickHouse shard 2",

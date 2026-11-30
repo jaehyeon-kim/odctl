@@ -54,6 +54,9 @@ GROUPS = [
     # recreates metadata twice, which is why each runs alone, in parallel with the others.
     "metadata:deps",
     "metadata:autopilot",
+    # metadata:lineage starts metadata, then airflow beside it, to check Airflow's
+    # lineage in OpenMetadata.
+    "metadata:lineage",
     "airflow",
     "temporal",
     "postgres",
@@ -67,6 +70,7 @@ RUN_EVERYTHING = (
     "src/odctl/",
     ".github/scripts/smoke.sh",
     ".github/scripts/spark_avro_producer.py",
+    ".github/scripts/llm_stub.py",
     ".github/scripts/select-profiles.py",
     ".github/workflows/",
 )
@@ -81,7 +85,7 @@ REGISTRY = Path("src/odctl/resources/registry.yml")
 # catalog, the flink case starts kafka-lite and feast, the spark case starts
 # kafka-lite, the fluss and feast cases start flink-lite, the airflow case starts
 # feast, the langfuse case starts telemetry, the lineage case starts airflow and
-# spark-lite, and the telemetry case starts airflow and installs the Evidently
+# spark-lite, the metadata:lineage case starts airflow, and the telemetry case starts airflow and installs the Evidently
 # version that compose-mlops.yml sets. A change to that compose file needs these
 # groups as well as the ones the registry maps to it.
 ALSO_RUNS = {
@@ -90,7 +94,7 @@ ALSO_RUNS = {
     "compose-flink.yml": ["fluss", "feast"],
     "compose-mlops.yml": ["flink-lite flink-full", "airflow", "telemetry"],
     "compose-obsv.yml": ["langfuse"],
-    "compose-orch.yml": ["lineage", "telemetry"],
+    "compose-orch.yml": ["lineage", "telemetry", "metadata:lineage"],
     "compose-spark.yml": ["lineage"],
 }
 
@@ -130,10 +134,22 @@ SNIPPET_GROUPS = {
     "feast-vector-retrieval": ["feast"],
     "evidently-reports": ["evidently"],
     "label-studio": ["label-studio"],
-    "lineage": ["lineage"],
-    "openmetadata": ["metadata", "metadata:autopilot"],
+    "lineage": ["lineage", "metadata:lineage"],
+    "openmetadata": ["metadata", "metadata:autopilot", "metadata:lineage"],
     "telemetry": ["telemetry"],
     "langfuse": ["langfuse"],
+    # smoke_host_llm runs the check section in every group that calls the host's
+    # model server; airflow runs the container and task sections, langfuse the
+    # langfuse section.
+    "local-models": [
+        "airflow",
+        "mlflow",
+        "langfuse",
+        "trino",
+        "metabase",
+        "flink-lite flink-full",
+        "spark-lite spark-full",
+    ],
 }
 
 

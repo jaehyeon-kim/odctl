@@ -196,10 +196,9 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:-password}
       AIRFLOW_DB: omt
       DB_SCHEME: postgresql+psycopg2
-      # Lineage Configuration
-      AIRFLOW__LINEAGE__BACKEND: airflow_provider_openmetadata.lineage.backend.OpenMetadataLineageBackend
-      AIRFLOW__LINEAGE__AIRFLOW_SERVICE_NAME: local_airflow
-      AIRFLOW__LINEAGE__OPENMETADATA_API_ENDPOINT: http://openmetadata-server:8585/api
+      # No AIRFLOW__LINEAGE__* settings: Airflow 3 has no lineage backend, so
+      # they did nothing. Send the airflow profile's lineage to OpenMetadata with
+      # AIRFLOW_OPENLINEAGE_TRANSPORT, as the OpenMetadata guide shows.
     mem_limit: 1500m
     # Waiting for openmetadata-init to complete is what lets `docker compose up --wait`
     # accept that a one-shot service exits.

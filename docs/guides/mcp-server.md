@@ -24,6 +24,8 @@ Results and errors:
 
 The server offers the tools `up` and `down` only when you start it with `--allow-changes`, as [Allow Up and Down](#allow-up-and-down) explains. The [plugin](../ai/plugin.md) starts the server without that option, so an assistant that uses the plugin gets the five tools that only read. The tool names and their parameter names stay the same in every 1.x release, as [What Stays Stable in 1.x](../how-it-works.md#what-stays-stable-in-1x) says.
 
+Two services of the stack serve MCP of their own, over HTTP, with tools for their data rather than for the stack. `feast-vector` serves its vector search at `http://127.0.0.1:6568/mcp`, as [Connect an MCP Client](feast-vector-retrieval.md#connect-an-mcp-client) shows. OpenMetadata serves its catalogue at `http://127.0.0.1:8585/mcp`, as [Features That Need No Setting](openmetadata.md#features-that-need-no-setting) shows.
+
 This guide builds on [Getting Started](../getting-started.md) and [JSON Output](../json-output.md).
 
 ## Install
@@ -203,6 +205,10 @@ It prints the result of each tool under a line with the tool's name. The output 
     {
       "reference": "ghcr.io/jaehyeon-kim/odctl/deps:<CLI version>",
       "local": true
+    },
+    {
+      "reference": "ghcr.io/jaehyeon-kim/odctl/feast:<CLI version>",
+      "local": false
     },
     {
       "reference": "ghcr.io/jaehyeon-kim/odctl/mlflow:<CLI version>",

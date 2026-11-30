@@ -1,4 +1,5 @@
 import pytest
+import yaml
 from unittest.mock import MagicMock
 
 from python_on_whales.client_config import ClientNotFoundError
@@ -739,3 +740,166 @@ def test_stack_details_skip_an_unpublished_port_and_a_long_form_bind(
 
     assert details.services == [docker.ServiceDetails("api", "x", ["8080:80/udp"])]
     assert details.volumes == []
+
+
+_MARKED_COMPOSE = (
+    "name: odctl-test\n"
+    "services:\n"
+    "  calls:\n    image: x:1\n    x-odctl-host-gateway: true\n"
+    "  also:\n    image: x:1\n    x-odctl-host-gateway: true\n"
+    "  plain:\n    image: x:1\n"
+)
+
+
+def _marked_compose(tmp_path, monkeypatch, text=_MARKED_COMPOSE):
+    compose_path = tmp_path / "compose-test.yml"
+    compose_path.write_text(text)
+    monkeypatch.setattr(docker, "get_compose_path", lambda x: compose_path)
+    monkeypatch.setattr(docker, "get_active_dir", lambda: tmp_path)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.delenv("ODCTL_HOST_GATEWAY", raising=False)
+    return compose_path
+
+
+def _compose_file_args(client) -> list:
+    command = list(client.client_config.docker_compose_cmd)
+    return [command[i + 1] for i, arg in enumerate(command) if arg == "--file"]
+
+
+@pytest.mark.parametrize("value", ["true", "TRUE", " true "])
+def test_the_host_gateway_flag_is_read_from_the_shell(tmp_path, monkeypatch, value):
+    _marked_compose(tmp_path, monkeypatch)
+    monkeypatch.setenv("ODCTL_HOST_GATEWAY", value)
+
+    assert docker.host_gateway_enabled()
+
+
+def test_the_host_gateway_flag_is_read_from_the_env_file(tmp_path, monkeypatch):
+    _marked_compose(tmp_path, monkeypatch)
+    (tmp_path / ".env").write_text('ODCTL_HOST_GATEWAY="true"\n')
+
+    assert docker.host_gateway_enabled()
+
+
+def test_the_shell_turns_the_host_gateway_off_over_the_env_file(tmp_path, monkeypatch):
+    _marked_compose(tmp_path, monkeypatch)
+    (tmp_path / ".env").write_text('ODCTL_HOST_GATEWAY="true"\n')
+    monkeypatch.setenv("ODCTL_HOST_GATEWAY", "")
+
+    assert not docker.host_gateway_enabled()
+
+
+@pytest.mark.parametrize(
+    "env_text", ["", 'ODCTL_HOST_GATEWAY=""\n', "ODCTL_HOST_GATEWAY=1\n"]
+)
+def test_the_host_gateway_is_off_unless_the_flag_is_true(
+    tmp_path, monkeypatch, env_text
+):
+    """`odctl init` writes the key empty, and only `true` turns it on."""
+    _marked_compose(tmp_path, monkeypatch)
+    (tmp_path / ".env").write_text(env_text)
+
+    assert not docker.host_gateway_enabled()
+    assert docker.host_gateway_override("compose-test.yml") is None
+    client = docker.create_client("compose-test.yml", ["p"])
+    assert _compose_file_args(client) == [str(tmp_path / "compose-test.yml")]
+
+
+def test_the_override_maps_the_host_for_the_marked_services_only(tmp_path, monkeypatch):
+    _marked_compose(tmp_path, monkeypatch)
+    monkeypatch.setenv("ODCTL_HOST_GATEWAY", "true")
+
+    override = docker.host_gateway_override("compose-test.yml")
+
+    assert override is not None
+    assert override.name == "compose-test.yml"
+    assert yaml.safe_load(override.read_text()) == {
+        "services": {
+            "also": {"extra_hosts": ["host.docker.internal:host-gateway"]},
+            "calls": {"extra_hosts": ["host.docker.internal:host-gateway"]},
+        }
+    }
+
+
+def test_every_client_of_the_file_gets_the_override(tmp_path, monkeypatch):
+    """`up`, `down`, `ps`, `restart` and `recreate` all build their client with
+    `create_client`, so they see the same services."""
+    compose_path = _marked_compose(tmp_path, monkeypatch)
+    monkeypatch.setenv("ODCTL_HOST_GATEWAY", "true")
+
+    client = docker.create_client("compose-test.yml", ["p"])
+
+    files = _compose_file_args(client)
+    assert files[0] == str(compose_path)
+    assert len(files) == 2
+    assert files[1] == str(docker.host_gateway_override("compose-test.yml"))
+
+
+def test_a_file_with_no_marked_service_gets_no_override(tmp_path, monkeypatch):
+    _marked_compose(tmp_path, monkeypatch, "services:\n  plain:\n    image: x:1\n")
+    monkeypatch.setenv("ODCTL_HOST_GATEWAY", "true")
+
+    assert docker.host_gateway_override("compose-test.yml") is None
+
+
+def test_two_workspaces_never_share_an_override(tmp_path, monkeypatch):
+    paths = []
+    for name in ("one", "two"):
+        folder = tmp_path / name
+        folder.mkdir()
+        _marked_compose(folder, monkeypatch)
+        monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+        monkeypatch.setenv("ODCTL_HOST_GATEWAY", "true")
+        paths.append(docker.host_gateway_override("compose-test.yml"))
+
+    assert paths[0] != paths[1]
+
+
+def test_the_override_takes_only_the_compose_file_name(tmp_path, monkeypatch):
+    """A registry may name a compose file by an absolute path; the override must
+    never be written over that file."""
+    compose_path = _marked_compose(tmp_path, monkeypatch)
+    monkeypatch.setenv("ODCTL_HOST_GATEWAY", "true")
+
+    override = docker.host_gateway_override(str(compose_path))
+
+    assert override is not None
+    assert override.name == "compose-test.yml"
+    assert override.is_relative_to(tmp_path / "cache" / "odctl" / "host-gateway")
+    assert "x-odctl-host-gateway" in compose_path.read_text()
+    assert not list(override.parent.glob(".override-*"))
+
+
+def test_a_relative_cache_home_is_ignored(tmp_path, monkeypatch):
+    """The XDG Base Directory spec says to ignore a relative XDG_CACHE_HOME, so the
+    override never lands in the folder odctl runs in."""
+    _marked_compose(tmp_path, monkeypatch)
+    monkeypatch.setenv("ODCTL_HOST_GATEWAY", "true")
+    monkeypatch.setenv("XDG_CACHE_HOME", "relative-cache")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.chdir(tmp_path)
+
+    override = docker.host_gateway_override("compose-test.yml")
+
+    assert override is not None
+    assert override.is_relative_to(tmp_path / "home" / ".cache" / "odctl")
+    assert not (tmp_path / "relative-cache").exists()
+
+
+def test_a_cache_that_cannot_be_written_is_a_readable_error(tmp_path, monkeypatch):
+    """Every command builds its client with the override, so a failed write must
+    name the file, not end in a traceback, and must leave no temporary file."""
+    _marked_compose(tmp_path, monkeypatch)
+    monkeypatch.setenv("ODCTL_HOST_GATEWAY", "true")
+
+    def refuse(src, dst):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(docker.os, "replace", refuse)
+
+    with pytest.raises(
+        docker.UnreadableFileError,
+        match="Cannot write .*compose-test.yml: Permission denied",
+    ):
+        docker.host_gateway_override("compose-test.yml")
+    assert not list((tmp_path / "cache").rglob(".override-*"))

@@ -42,6 +42,10 @@ x-airflow-common: &airflow-common
     # variables, as the feast services in compose-mlops.yml do; ODCTL must match
     # the catalog_name passed to IcebergSource.
     MLFLOW_TRACKING_URI: http://mlflow:5000
+    # An OpenAI-compatible model server on the host, such as Ollama or LM Studio.
+    # ODCTL_HOST_GATEWAY=true makes host.docker.internal resolve on Docker Engine.
+    LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+    LLM_MODEL: ${LLM_MODEL:-llama3.2}
     # Feast's SQL registry, for tasks that build a FeatureStore from their own config.
     FEAST_REGISTRY: postgresql+psycopg://${POSTGRES_USER:-user}:${POSTGRES_PASSWORD:-password}@postgres:5432/feast
     # Scheduler, DAG processor and task metrics pushed over OTLP/HTTP to the
@@ -77,6 +81,8 @@ x-airflow-common: &airflow-common
   volumes:
     # Airflow adds $AIRFLOW_HOME/config to sys.path, which is where it finds this.
     - ./airflow/odctl_log_config.py:/opt/airflow/config/odctl_log_config.py:ro
+    # The OpenLineage transformer that the OpenMetadata guide's transport names.
+    - ./airflow/odctl_openlineage.py:/opt/airflow/config/odctl_openlineage.py:ro
 
 services:
   # ==========================================
@@ -87,6 +93,9 @@ services:
   # standalone for local use, which is what odctl is for.
   airflow:
     <<: *airflow-common
+    # odctl adds host.docker.internal:host-gateway to the services marked so when
+    # ODCTL_HOST_GATEWAY is true (docker.host_gateway_override).
+    x-odctl-host-gateway: true
     container_name: airflow
     mem_limit: 3g
     ports:

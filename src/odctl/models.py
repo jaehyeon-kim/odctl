@@ -168,3 +168,21 @@ class Info(_JsonModel):
     images: List[ImageInfo] = Field(
         description="odctl's own images at `tag` for every profile, sorted by reference."
     )
+
+
+class LlmCheck(_JsonModel):
+    """What `odctl check llm` finds."""
+
+    url: str = Field(
+        description="`LLM_BASE_URL` as the containers get it: from the shell, then `.env`, then the default `http://host.docker.internal:11434/v1`."
+    )
+    ok: bool = Field(
+        description="Whether a container reached `<url>/models` and read a list of models."
+    )
+    cause: Optional[str] = Field(
+        default=None,
+        description="Why the check failed and what to change. `null` when `ok` is `true`.",
+    )
+    models: List[str] = Field(
+        description="The model IDs the server lists, in its order. Empty when `ok` is `false`."
+    )
