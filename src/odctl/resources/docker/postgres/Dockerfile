@@ -11,7 +11,7 @@ LABEL org.opencontainers.image.description="PostgreSQL 18 for the Open Data Stac
 # with a newer pgvector cannot be moved back to an older one.
 ARG PGVECTOR_V=0.8.7
 # pg_textsearch publishes a .deb for each PostgreSQL major and architecture.
-ARG PG_TEXTSEARCH_V=1.5.1
+ARG PG_TEXTSEARCH_V=1.6.1
 # Set by BuildKit to amd64 or arm64.
 ARG TARGETARCH
 
