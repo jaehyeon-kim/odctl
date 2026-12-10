@@ -501,7 +501,7 @@ odctl down --all --volumes --yes
 
 ## Code in the Guides
 
-Every command and file in these pages is kept in the repository under [`docs/snippets`](https://github.com/jaehyeon-kim/odctl/tree/v1.12.0/docs/snippets), one folder per page, and the end-to-end tests run it on every release. A code block whose title names a file is a copy of that file, or of the section after the colon. The links on the published site point at the release that the docs describe.
+Every command and file in these pages is kept in the repository under [`docs/snippets`](https://github.com/jaehyeon-kim/odctl/tree/v1.13.0/docs/snippets), one folder per page, and the end-to-end tests run it on every release. A code block whose title names a file is a copy of that file, or of the section after the colon. The links on the published site point at the release that the docs describe.
 
 ## Use It with an AI Assistant
 
@@ -687,6 +687,22 @@ docker inspect seaweed --format '{{.HostConfig.Memory}}'
 ```
 
 The last command prints `2147483648`, which is 2 GB in bytes.
+
+Raise the memory limit of a running container with `docker update`, for example when a large ingestion runs out of memory in `openmetadata-ingestion` at its `mem_limit` of `1500m`:
+
+```bash
+docker update --memory 3g --memory-swap 6g openmetadata-ingestion
+docker inspect openmetadata-ingestion --format '{{.HostConfig.Memory}}'
+```
+
+The last command prints `3221225472`, which is 3 GB in bytes. `docker update` works differently from the edits above:
+
+- It sets `HostConfig.Memory`, the same field that `mem_limit` sets.
+- It applies at once, with no recreate, so the container keeps its data.
+- The new limit stays after `docker restart`.
+- It lasts until the container is recreated: `odctl recreate`, or `odctl down` and then `odctl up`, makes a new container with the limit of the compose file.
+- It changes only resource limits, such as memory, swap and CPU, and the restart policy. It does not change environment variables or ports, so it does not fit SeaweedFS, whose `GOMEMLIMIT` must change with `mem_limit`.
+- The compose file sets no swap limit, so Docker gives the container a limit on memory and swap together of twice `mem_limit`. Docker refuses a memory limit above that, so `--memory-swap` raises it at the same time.
 
 Publish Trino on port 8180 instead of 8080, when another program already uses 8080:
 
@@ -1054,13 +1070,11 @@ Depends on: `postgres`, `storage`. `odctl up metadata` also starts: `deps`, `pos
 • OpenMetadata UI & REST API:
   - External (host): http://127.0.0.1:8585
   - Internal (Docker): http://openmetadata-server:8585
-• OpenMetadata users, each with the password password:
+• OpenMetadata users, each with the password Passw0rd!:
   - Admins: admin@odctl.io and user@odctl.io
   - Steward, who edits metadata such as descriptions, owners and tags:
     steward@odctl.io
   - Viewer, who can only read: viewer@odctl.io
-  A database from an earlier release keeps its own logins, as the
-  OpenMetadata guide lists.
 • Ingestion Pipeline UI (Credentials: user / password):
   - External (host): http://127.0.0.1:8087
   - Internal (Docker): http://openmetadata-ingestion:8080
@@ -1073,10 +1087,10 @@ Depends on: `postgres`, `storage`. `odctl up metadata` also starts: `deps`, `pos
 | Service                  | Image                                                 | Host:container ports     | Memory limit |
 | ------------------------ | ----------------------------------------------------- | ------------------------ | ------------ |
 | `openmetadata-es`        | `docker.elastic.co/elasticsearch/elasticsearch:9.3.0` | `9200:9200`, `9300:9300` | `2g`         |
-| `openmetadata-migrate`   | `docker.getcollate.io/openmetadata/server:2.0.8`      | none                     | `1g`         |
-| `openmetadata-server`    | `docker.getcollate.io/openmetadata/server:2.0.8`      | `8585:8585`, `8586:8586` | `2g`         |
-| `openmetadata-ingestion` | `docker.getcollate.io/openmetadata/ingestion:2.0.8`   | `8087:8080`              | `1500m`      |
-| `openmetadata-init`      | `docker.getcollate.io/openmetadata/ingestion:2.0.8`   | none                     | `64m`        |
+| `openmetadata-migrate`   | `docker.getcollate.io/openmetadata/server:2.1.1`      | none                     | `1g`         |
+| `openmetadata-server`    | `docker.getcollate.io/openmetadata/server:2.1.1`      | `8585:8585`, `8586:8586` | `2g`         |
+| `openmetadata-ingestion` | `docker.getcollate.io/openmetadata/ingestion:2.1.1`   | `8087:8080`              | `1500m`      |
+| `openmetadata-init`      | `docker.getcollate.io/openmetadata/ingestion:2.1.1`   | none                     | `64m`        |
 
 ## Marquez
 
@@ -1260,7 +1274,7 @@ Depends on: `deps`. `odctl up telemetry` also starts: `deps`.
 
 | Service     | Image                      | Host:container ports                                | Memory limit |
 | ----------- | -------------------------- | --------------------------------------------------- | ------------ |
-| `otel-lgtm` | `grafana/otel-lgtm:0.40.0` | `19090:9090`, `3004:3000`, `4317:4317`, `4318:4318` | `2g`         |
+| `otel-lgtm` | `grafana/otel-lgtm:0.42.0` | `19090:9090`, `3004:3000`, `4317:4317`, `4318:4318` | `2g`         |
 
 # Orchestration
 
@@ -1362,8 +1376,8 @@ Depends on: `deps`. `odctl up storage` also starts: `deps`.
 
 | Service        | Image                      | Host:container ports                  | Memory limit |
 | -------------- | -------------------------- | ------------------------------------- | ------------ |
-| `seaweed`      | `chrislusf/seaweedfs:4.55` | `8333:8333`, `8889:8888`, `9333:9333` | `1024m`      |
-| `seaweed-init` | `chrislusf/seaweedfs:4.55` | none                                  | not set      |
+| `seaweed`      | `chrislusf/seaweedfs:4.56` | `8333:8333`, `8889:8888`, `9333:9333` | `1024m`      |
+| `seaweed-init` | `chrislusf/seaweedfs:4.56` | none                                  | not set      |
 
 ## Iceberg REST Catalog
 
@@ -5863,7 +5877,7 @@ odctl up metadata
 
 The server reads its settings only from the keys in the `environment` list of `openmetadata-server` in `.odctl/compose-metadata.yml`. A key that you add to `.odctl/.env` and that the list does not name never reaches the container, so add such a setting to that list and run `odctl recreate metadata`.
 
-Four users can log in, each with the password `password`:
+Four users can log in, each with the password `Passw0rd!`:
 
 | Login                             | What it may do                                                                                                                                                         |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -5871,21 +5885,20 @@ Four users can log in, each with the password `password`:
 | `steward@odctl.io`                | View everything; edit descriptions, display names, owners, tags, tier, lineage, glossary terms and certification; and trigger agents (OpenMetadata's DataSteward role) |
 | `viewer@odctl.io`                 | View everything and change nothing (a Viewer role that odctl creates)                                                                                                  |
 
-A user's password is set when the database creates the user, so a database from an earlier release keeps its own logins. A database from before 1.11.0 gets `steward@odctl.io` and `viewer@odctl.io` at its next start with the 1.11.0 compose files. From 1.3.0 to 1.6.0, `admin@odctl.io` has the password `admin`. Before 1.3.0, the users are `admin@open-data.local` and `user@open-data.local`, both with the password `admin`. A wrong domain fails with an invalid username or password error. The ingestion Airflow takes `user` and `password`.
+All four use the password `Passw0rd!`. The ingestion Airflow takes `user` and `password`.
 
 ## Get a Token
 
-The login API takes the password base64-encoded and returns a JWT, a signed token that later requests send in the `Authorization` header. This sets `TOKEN` and `AUTH` for the next steps, and prints nothing:
+The login API takes the password base64-encoded and returns a JWT, a signed token that later requests send in the `Authorization` header. The password is encoded outside the double quotes, because `!` inside double quotes starts a history expansion in an interactive shell. This sets `TOKEN` and `AUTH` for the next steps, and prints nothing:
 
 ```bash
+PASSWORD=$(printf '%s' 'Passw0rd!' | base64)
 TOKEN=$(curl -s -H 'Content-Type: application/json' \
-  -d "{\"email\":\"admin@odctl.io\",\"password\":\"$(printf password | base64)\"}" \
+  -d "{\"email\":\"admin@odctl.io\",\"password\":\"$PASSWORD\"}" \
   http://127.0.0.1:8585/api/v1/users/login \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["accessToken"])')
 AUTH="Authorization: Bearer $TOKEN"
 ```
-
-On a database from 1.3.0 to 1.6.0, encode `admin` instead of `password`. On a database from before 1.3.0, also use `admin@open-data.local` instead of `admin@odctl.io`.
 
 ## Register PostgreSQL as a Database Service
 
@@ -5908,7 +5921,7 @@ curl -s -H "$AUTH" \
 
 It prints `False`. To turn AutoPilot on, set `METADATA_AUTOPILOT="true"` in `.odctl/.env` and run `odctl recreate metadata`. The command then prints `True`.
 
-`openmetadata-init` also gives `steward@odctl.io` and `viewer@odctl.io` their roles, as [Sign In as the Viewer](#sign-in-as-the-viewer) shows. It tries the admin login of a new database first, then the admin logins of earlier releases. When all of them fail, `docker logs openmetadata-init` shows `AutoPilot could not be set` and `The users' roles could not be set`.
+`openmetadata-init` also gives `steward@odctl.io` and `viewer@odctl.io` their roles, as [Sign In as the Viewer](#sign-in-as-the-viewer) shows. It tries the admin login of a new database first, then the admin logins of earlier releases. When all of them fail, `docker logs openmetadata-init` shows `AutoPilot could not be set` and `The users' roles could not be set`. Its log also shows, for each admin, whether it `changed` the password, left it `unchanged`, or found no login that works (`not found`).
 
 ## Run a Metadata Ingestion
 
@@ -5949,8 +5962,9 @@ The search reply is JSON, and `hits.total.value` counts the searchable tables. T
 `viewer@odctl.io` can read every table but change none. This signs in as the viewer, reads one table of the `omt` database, and tries to change its description:
 
 ```bash
+PASSWORD=$(printf '%s' 'Passw0rd!' | base64)
 VIEWER=$(curl -s -H 'Content-Type: application/json' \
-  -d "{\"email\":\"viewer@odctl.io\",\"password\":\"$(printf password | base64)\"}" \
+  -d "{\"email\":\"viewer@odctl.io\",\"password\":\"$PASSWORD\"}" \
   http://127.0.0.1:8585/api/v1/users/login \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["accessToken"])')
 TABLE=$(curl -s -H "Authorization: Bearer $VIEWER" \
@@ -6154,7 +6168,7 @@ BOT_TOKEN=$(curl -s -H "$AUTH" "http://127.0.0.1:8585/api/v1/users/auth-mechanis
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["config"]["JWTToken"])')
 ```
 
-Set Airflow's transport to the server, with that token, and start Airflow. `endpoint` names OpenMetadata's route, and `auth` sends the token as `Authorization: Bearer <token>`. OpenMetadata 2.0.8 refuses an event whose time ends in an offset such as `+00:00`, which is how Airflow writes it, with 400 `Invalid request format`. The `transform` transport therefore passes each event through `UtcEventTime` in `odctl_openlineage.py`, which rewrites the time to end in `Z`; `.odctl/compose-orch.yml` mounts that file from `.odctl/airflow/` into `/opt/airflow/config`, which is on Airflow's Python path. Use `odctl recreate airflow` instead if Airflow is running:
+Set Airflow's transport to the server, with that token, and start Airflow. `endpoint` names OpenMetadata's route, and `auth` sends the token as `Authorization: Bearer <token>`. OpenMetadata 2.1.1 refuses an event whose time ends in an offset such as `+00:00`, which is how Airflow writes it, with 400 `Invalid request format`. The `transform` transport therefore passes each event through `UtcEventTime` in `odctl_openlineage.py`, which rewrites the time to end in `Z`; `.odctl/compose-orch.yml` mounts that file from `.odctl/airflow/` into `/opt/airflow/config`, which is on Airflow's Python path. Use `odctl recreate airflow` instead if Airflow is running:
 
 ```bash
 sed -i.bak "s|^AIRFLOW_OPENLINEAGE_TRANSPORT=.*|AIRFLOW_OPENLINEAGE_TRANSPORT='{\"type\": \"transform\", \"transformer_class\": \"odctl_openlineage.UtcEventTime\", \"transport\": {\"type\": \"http\", \"url\": \"http://openmetadata-server:8585\", \"endpoint\": \"api/v1/openlineage/lineage\", \"auth\": {\"type\": \"api_key\", \"apiKey\": \"$BOT_TOKEN\"}}}'|" .odctl/.env
@@ -6178,7 +6192,7 @@ It prints `['odctl_pg.odctl.dev.raw_orders']`. To remove the example, delete the
 
 ## Features That Need No Setting
 
-Inside the [`odctl` network](https://jaehyeon.me/odctl/latest/how-it-works/#how-you-reach-a-service), the API is `http://openmetadata-server:8585`. These features of OpenMetadata 2.0 work on this profile with no change to its compose file.
+Inside the [`odctl` network](https://jaehyeon.me/odctl/latest/how-it-works/#how-you-reach-a-service), the API is `http://openmetadata-server:8585`. These features of OpenMetadata 2.1 work on this profile with no change to its compose file.
 
 The MCP server is on by default, at `http://127.0.0.1:8585/mcp`, and takes the same token as the API ([MCP Server](https://docs.open-metadata.org/v2.0.x/how-to-guides/mcp.md)). This lists its tools:
 
@@ -6240,8 +6254,9 @@ odctl up metadata
 om=http://127.0.0.1:8585/api/v1
 json() { python3 -c "import json, sys; print($1)"; }
 
+PASSWORD=$(printf '%s' 'Passw0rd!' | base64)
 TOKEN=$(curl -s -H 'Content-Type: application/json' \
-  -d "{\"email\":\"admin@odctl.io\",\"password\":\"$(printf password | base64)\"}" \
+  -d "{\"email\":\"admin@odctl.io\",\"password\":\"$PASSWORD\"}" \
   "$om/users/login" | json 'json.load(sys.stdin)["accessToken"]')
 AUTH="Authorization: Bearer $TOKEN"
 
@@ -6359,7 +6374,7 @@ The collector answers `{"partialSuccess":{}}`. The collector passes metrics on i
 
 An alert rule is a query that Grafana runs against Prometheus every minute, and a limit it compares the result with. The rule fires when the result passes the limit. Grafana then shows one alert for each DAG, or other label set, that the query returns. odctl ships one rule, which fires when an Airflow DAG run fails. This section builds on [Airflow DAGs from S3](https://jaehyeon.me/odctl/latest/guides/airflow-dags/index.md), which explains how to upload and run a DAG, and on [Evidently Reports](https://jaehyeon.me/odctl/latest/guides/evidently-reports/index.md), which explains drift.
 
-The shipped rule is [`airflow.yaml`](https://github.com/jaehyeon-kim/odctl/blob/v1.12.0/src/odctl/resources/grafana/alerting/airflow.yaml) in `.odctl/grafana/alerting/`. Grafana loads every file in that folder when it starts, so restart `telemetry` after you add or edit a file. Grafana marks these rules Provisioned and does not let you edit them in its UI. This lists the rules that Grafana loaded:
+The shipped rule is [`airflow.yaml`](https://github.com/jaehyeon-kim/odctl/blob/v1.13.0/src/odctl/resources/grafana/alerting/airflow.yaml) in `.odctl/grafana/alerting/`. Grafana loads every file in that folder when it starts, so restart `telemetry` after you add or edit a file. Grafana marks these rules Provisioned and does not let you edit them in its UI. This lists the rules that Grafana loaded:
 
 ```bash
 # Title of each alert rule that Grafana loaded.
@@ -8156,7 +8171,7 @@ Usage: odctl check llm [OPTIONS]
 
 ## Containers Exit or Docker Runs Out of Memory
 
-Each service has a memory limit, listed on its [profile page](https://jaehyeon.me/odctl/latest/profiles/index.md). The limits of everything you start add up, and Docker needs that much memory available. Give Docker the memory that [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/#requirements) names, start fewer profiles at once, or choose a lite profile over a full one. To lower a limit, edit `mem_limit` in the compose file in `.odctl` and run `odctl recreate <profile>`, as [How It Works](https://jaehyeon.me/odctl/latest/how-it-works/#examples) shows for SeaweedFS.
+Each service has a memory limit, listed on its [profile page](https://jaehyeon.me/odctl/latest/profiles/index.md). The limits of everything you start add up, and Docker needs that much memory available. Give Docker the memory that [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/#requirements) names, start fewer profiles at once, or choose a lite profile over a full one. To lower a limit, edit `mem_limit` in the compose file in `.odctl` and run `odctl recreate <profile>`, as [How It Works](https://jaehyeon.me/odctl/latest/how-it-works/#examples) shows for SeaweedFS. To raise the limit of one running container at once, until it is next recreated, use `docker update`, as the same section shows for the OpenMetadata ingestion container.
 
 ## Uploads Fail with HTTP 500 and Seaweed Exited with Code 137
 
@@ -8242,6 +8257,10 @@ Nothing is being built now. The next item comes from Planned.
 
 Newest first.
 
+1.13.0: OpenMetadata 2.1.1
+
+OpenMetadata is 2.1.1, its Domains filter lists each domain once, and its four logins have the password `Passw0rd!` ([Changelog](https://jaehyeon.me/odctl/latest/about/changelog/index.md)). SeaweedFS is 4.56, `pg_textsearch` is 1.6.1 and `otel-lgtm` is 0.42.0, and How It Works shows how to raise a running container's memory limit with `docker update`. [#210](https://github.com/jaehyeon-kim/odctl/issues/210), [#205](https://github.com/jaehyeon-kim/odctl/issues/205)
+
 1.12.0: MLOps services and host model access
 
 MLflow delivers webhooks and keeps its gateway budget in Valkey; the Feast services run odctl's own image, with a vector feature server and a registry server; Label Studio keeps its data in a named volume; and Airflow sends its lineage to OpenMetadata ([Changelog](https://jaehyeon.me/odctl/latest/about/changelog/index.md)). The services that run your code reach a model server on your machine, such as Ollama, and `odctl check llm` checks the connection ([Host Model Access](https://jaehyeon.me/odctl/latest/guides/local-models/index.md)). [#203](https://github.com/jaehyeon-kim/odctl/issues/203), [#109](https://github.com/jaehyeon-kim/odctl/issues/109)
@@ -8317,6 +8336,22 @@ What each release changed is in the [Changelog](https://jaehyeon.me/odctl/latest
 # Changelog
 
 Each release, newest first: what changed, then under Upgrading what to change in commands, workspaces or clients that use the previous release. Releases up to 1.0.2 are described on [GitHub Releases](https://github.com/jaehyeon-kim/odctl/releases).
+
+## Version 1.13.0
+
+OpenMetadata 2.1.1 with a new password for its four logins, updated SeaweedFS, PostgreSQL and Grafana images, and an example that raises a running container's memory limit.
+
+- OpenMetadata is 2.1.1. The Domains filter of the Explore page lists each domain once. On 2.0.8 it listed a domain once for each spelling of its name, such as `Sales` and `sales`.
+- The four OpenMetadata logins, `admin@odctl.io`, `user@odctl.io`, `steward@odctl.io` and `viewer@odctl.io`, have the password `Passw0rd!` ([OpenMetadata](https://jaehyeon.me/odctl/latest/guides/openmetadata/index.md)). `openmetadata-init` sets the two admins' password, and its log says for each admin whether it changed it.
+- SeaweedFS is 4.56, `pg_textsearch` in the PostgreSQL image is 1.6.1, and `otel-lgtm` is 0.42.0.
+- How It Works shows how to raise a running container's memory limit with `docker update`, for example for the OpenMetadata ingestion container, until the next recreate ([Examples](https://jaehyeon.me/odctl/latest/how-it-works/#examples)).
+- Renovate opens every due update's pull request in its Monday run. Its default limit of two pull requests an hour had left OpenMetadata 2.0.9 to 2.1.1 and other updates waiting.
+
+### Upgrading
+
+- OpenMetadata moves to 2.1.1. Its first start migrates the `omt` database in PostgreSQL, and a migrated database cannot go back to 2.0.8. If you may need to go back, back up that database while the 1.12.0 stack runs: `docker exec postgres pg_dump -U user omt > omt.sql`.
+- The four OpenMetadata logins now use the password `Passw0rd!`.
+- A workspace made by `odctl init` before 1.13.0 keeps its old compose files. Run `odctl init --force` to copy the new files; it replaces your edits. A running profile gets the new files when it is next started with `odctl up`, or at once with `odctl recreate <profile>`.
 
 ## Version 1.12.0
 
