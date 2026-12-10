@@ -1,7 +1,14 @@
-"""Sets OpenMetadata's AutoPilot and the roles of the two users who are not admins.
+"""Sets the admins' password, OpenMetadata's AutoPilot and the roles of the two users
+who are not admins.
 
 The `openmetadata-init` service runs this once on every start of the `metadata`
-profile. AutoPilot is the app that creates and runs default agents for a service
+profile. The server creates `admin` and `user` from AUTHORIZER_ADMIN_PRINCIPALS with
+the password `admin`, and the script changes each to PASSWORD. An admin whose
+password is already PASSWORD, or `password` from 1.7.0 to 1.12.0, is left as it is.
+On a database from 1.3.0 to 1.6.0, `admin` still has the password `admin`, so the
+script changes it to PASSWORD too.
+
+AutoPilot is the app that creates and runs default agents for a service
 added in the UI. It does nothing while its `appConfiguration.active` is false, and
 the UI does not change that value. The script logs in as `admin`, writes the
 value from METADATA_AUTOPILOT, asks the server to apply it, reads it back and
@@ -33,10 +40,20 @@ class Login(NamedTuple):
 
 SERVER = "http://openmetadata-server:8585/api/v1"
 APP = "AutoPilotApplication"
-# A new database from 1.7.0 on; a database from 1.3.0 to 1.6.0; one from before 1.3.0.
+PASSWORD = "Passw0rd!"
+# The password OpenMetadata gives each admin of AUTHORIZER_ADMIN_PRINCIPALS.
+FIRST_PASSWORD = "admin"
+# The admins whose first password the script changes to PASSWORD.
+ADMINS = ("admin", "user")
+# An admin's passwords, in the order they are tried: PASSWORD, the first password,
+# and the password of a database from 1.7.0 to 1.12.0. The server locks a user out
+# for 10 minutes after 3 refused logins in a row, and a login it accepts starts the
+# count again, so the last password must stay the one an earlier database has.
+ADMIN_PASSWORDS = (PASSWORD, FIRST_PASSWORD, "password")
+# The admin logins: those of ADMIN_PASSWORDS, then the admin of a database from
+# before 1.3.0.
 LOGINS = (
-    Login("admin@odctl.io", "password"),
-    Login("admin@odctl.io", "admin"),
+    *(Login("admin@odctl.io", password) for password in ADMIN_PASSWORDS),
     Login("admin@open-data.local", "admin"),
 )
 # Each user that is not an admin, and the role it gets.
@@ -86,7 +103,7 @@ VIEWER_ROLE = {
 }
 TRIES = 12
 RETRY_SECONDS = 5
-# 2.0.8: an unknown email gives 400 (BasicAuthenticator.lookUserInProvider); a wrong
+# 2.1.1: an unknown email gives 400 (BasicAuthenticator.lookUserInProvider); a wrong
 # password or a blocked login gives 401 (AuthenticationException).
 REFUSED = (400, 401)
 
@@ -155,6 +172,86 @@ def _login(call: Callable[..., Any]) -> Optional[str]:
                 f" HTTP {error.code}",
                 flush=True,
             )
+    return None
+
+
+def _token(call: Callable[..., Any], email: str, password: str) -> Optional[str]:
+    """Log in as one user.
+
+    Args:
+        call (Callable[..., Any]): Sends one API request.
+        email (str): The user's email.
+        password (str): The password, in plain text.
+
+    Returns:
+        Optional[str]: The JWT, or None when the server refused the login.
+
+    Raises:
+        urllib.error.URLError: When the server is not ready, so the caller tries again.
+    """
+    encoded = base64.b64encode(password.encode()).decode()
+    try:
+        return call("POST", "/users/login", {"email": email, "password": encoded})[
+            "accessToken"
+        ]
+    except urllib.error.HTTPError as error:
+        if error.code not in REFUSED:
+            raise
+        return None
+
+
+def _set_password(call: Callable[..., Any], name: str) -> str:
+    """Change one admin's first password to PASSWORD.
+
+    Args:
+        call (Callable[..., Any]): Sends one API request.
+        name (str): The admin's user name.
+
+    Returns:
+        str: `changed`, `unchanged` when the admin has another password that
+        ADMIN_PASSWORDS names, or `not found` when the server refused each of them.
+    """
+    for password in ADMIN_PASSWORDS:
+        token = _token(call, f"{name}@odctl.io", password)
+        if token is None:
+            continue
+        if password != FIRST_PASSWORD:
+            return "unchanged"
+        # A change of one's own password takes both passwords in plain text.
+        request = {
+            "username": name,
+            "oldPassword": FIRST_PASSWORD,
+            "newPassword": PASSWORD,
+            "confirmPassword": PASSWORD,
+            "requestType": "SELF",
+        }
+        call("PUT", "/users/changePassword", request, token)
+        return "changed"
+    return "not found"
+
+
+def set_passwords(
+    call: Callable[..., Any] = _call,
+    sleep: Callable[[float], None] = time.sleep,
+) -> Optional[dict[str, str]]:
+    """Change each admin of ADMINS from its first password to PASSWORD, trying again
+    while the server is not ready.
+
+    Args:
+        call (Callable[..., Any]): Sends one API request.
+        sleep (Callable[[float], None]): Waits between tries.
+
+    Returns:
+        Optional[dict[str, str]]: What happened to each admin's password, as
+        `_set_password` names it, or None when no try worked.
+    """
+    for attempt in range(TRIES):
+        try:
+            return {name: _set_password(call, name) for name in ADMINS}
+        except Exception as error:
+            print("Setting the admins' passwords failed:", error, flush=True)
+            if attempt < TRIES - 1:
+                sleep(RETRY_SECONDS)
     return None
 
 
@@ -265,11 +362,18 @@ def set_roles(
 
 
 def main() -> None:
-    """Apply METADATA_AUTOPILOT, set the users' roles and print the results.
+    """Set the admins' passwords, apply METADATA_AUTOPILOT, set the users' roles and
+    print the results.
 
     It exits 0 even when a value could not be set, because the ingestion container
     waits for this service to complete, and a wrong admin password must not stop it.
     """
+    passwords = set_passwords()
+    if passwords is None:
+        print("The admins' passwords could not be set", flush=True)
+    else:
+        for name, state in passwords.items():
+            print(f"{name} password: {state}", flush=True)
     active = wanted(os.environ.get("METADATA_AUTOPILOT", "false"))
     result = apply(active)
     if result is None:

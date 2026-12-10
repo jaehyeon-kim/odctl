@@ -85,32 +85,133 @@ def test_main_prints_the_state_and_exits_normally_even_when_it_cannot_set_it(
     monkeypatch, capsys
 ):
     monkeypatch.setenv("METADATA_AUTOPILOT", "false")
+    monkeypatch.setattr(
+        init, "set_passwords", lambda: {"admin": "changed", "user": "unchanged"}
+    )
     monkeypatch.setattr(init, "apply", lambda active: False)
     monkeypatch.setattr(
         init, "set_roles", lambda: {"steward": ["DataSteward"], "viewer": ["Viewer"]}
     )
     init.main()
     assert capsys.readouterr().out.splitlines() == [
+        "admin password: changed",
+        "user password: unchanged",
         "AutoPilot active: false",
         "steward roles: DataSteward",
         "viewer roles: Viewer",
     ]
 
+    monkeypatch.setattr(init, "set_passwords", lambda: None)
     monkeypatch.setattr(init, "apply", lambda active: None)
     monkeypatch.setattr(init, "set_roles", lambda: None)
     init.main()
     out = capsys.readouterr().out
+    assert "The admins' passwords could not be set" in out
     assert "AutoPilot could not be set" in out
     assert "The users' roles could not be set" in out
 
 
+def _refused(*passwords):
+    """Each admin of ADMINS with each of the passwords, as FakeApi's refused logins."""
+    return tuple((f"{n}@odctl.io", p) for n in init.ADMINS for p in passwords)
+
+
+def _logins(api):
+    return [
+        (b["email"], base64.b64decode(b["password"]).decode())
+        for _, p, b in api.calls
+        if p == "/users/login"
+    ]
+
+
+def test_a_new_database_changes_each_admin_from_admin_to_the_odctl_password():
+    """adminPrincipals gives admin and user the password admin; each logs in with it
+    and changes its own password, in plain text, to Passw0rd!."""
+    api = FakeApi(refused=_refused("Passw0rd!"))
+    assert init.set_passwords(api, lambda _: None) == {
+        "admin": "changed",
+        "user": "changed",
+    }
+    changes = [b for m, p, b in api.calls if p == "/users/changePassword"]
+    assert [c["username"] for c in changes] == ["admin", "user"]
+    for change in changes:
+        assert change == {
+            "username": change["username"],
+            "oldPassword": "admin",
+            "newPassword": "Passw0rd!",
+            "confirmPassword": "Passw0rd!",
+            "requestType": "SELF",
+        }
+
+
+def test_a_restart_after_the_change_changes_nothing():
+    api = FakeApi()
+    assert init.set_passwords(api, lambda _: None) == {
+        "admin": "unchanged",
+        "user": "unchanged",
+    }
+    assert _logins(api) == [
+        ("admin@odctl.io", "Passw0rd!"),
+        ("user@odctl.io", "Passw0rd!"),
+    ]
+    assert "/users/changePassword" not in [p for _, p, _ in api.calls]
+
+
+def test_a_database_from_1_7_to_1_12_keeps_its_admin_passwords_and_is_never_locked():
+    """The server locks a user out after 3 refused logins in a row, so each admin is
+    refused at most twice before the login of 1.7.0 to 1.12.0 is accepted."""
+    api = FakeApi(refused=_refused("Passw0rd!", "admin"))
+    assert init.set_passwords(api, lambda _: None) == {
+        "admin": "unchanged",
+        "user": "unchanged",
+    }
+    assert _logins(api)[:3] == [
+        ("admin@odctl.io", "Passw0rd!"),
+        ("admin@odctl.io", "admin"),
+        ("admin@odctl.io", "password"),
+    ]
+    assert "/users/changePassword" not in [p for _, p, _ in api.calls]
+
+
+def test_a_database_from_1_3_to_1_6_changes_only_the_admin_that_has_admin():
+    """From 1.3.0 to 1.6.0, admin has the password admin and user has password."""
+    api = FakeApi(
+        refused=(
+            ("admin@odctl.io", "Passw0rd!"),
+            ("user@odctl.io", "Passw0rd!"),
+            ("user@odctl.io", "admin"),
+        )
+    )
+    assert init.set_passwords(api, lambda _: None) == {
+        "admin": "changed",
+        "user": "unchanged",
+    }
+    changes = [b for m, p, b in api.calls if p == "/users/changePassword"]
+    assert [c["username"] for c in changes] == ["admin"]
+
+
+def test_an_admin_with_none_of_the_passwords_is_not_found():
+    api = FakeApi(refused=_refused(*init.ADMIN_PASSWORDS))
+    assert init.set_passwords(api, lambda _: None) == {
+        "admin": "not found",
+        "user": "not found",
+    }
+
+
+def test_the_admin_logins_try_the_odctl_password_first():
+    assert init.LOGINS[0] == ("admin@odctl.io", "Passw0rd!")
+    api = FakeApi(refused=tuple(init.LOGINS[1:]))
+    assert init.apply(False, api, lambda _: None) is False
+    assert [p for _, p, _ in api.calls].count("/users/login") == 1
+
+
 @pytest.mark.parametrize("status", [400, 401])
 def test_a_database_from_an_earlier_release_logs_in_with_its_own_admin(status):
-    refused = tuple(init.LOGINS[:2])
+    refused = tuple(init.LOGINS[:3])
     api = FakeApi(refused=refused, status=status)
     assert init.apply(False, api, lambda _: None) is False
     emails = [b["email"] for m, p, b in api.calls if p == "/users/login"]
-    assert emails == ["admin@odctl.io", "admin@odctl.io", "admin@open-data.local"]
+    assert emails == ["admin@odctl.io"] * 3 + ["admin@open-data.local"]
     assert ("PATCH", "/apps/name/AutoPilotApplication") in [
         (m, p) for m, p, _ in api.calls
     ]

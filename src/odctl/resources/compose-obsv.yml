@@ -67,7 +67,7 @@ services:
   # Alertmanager did no work. The aliases keep http://prometheus:9090 and
   # http://grafana:3000 resolving on the network.
   otel-lgtm:
-    image: grafana/otel-lgtm:0.40.0
+    image: grafana/otel-lgtm:0.42.0
     container_name: otel-lgtm
     profiles:
       - telemetry

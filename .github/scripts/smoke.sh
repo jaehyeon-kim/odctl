@@ -1643,14 +1643,16 @@ smoke_metadata() {
   pass "admin logged in and received a JWT"
   local auth="Authorization: Bearer $token"
 
-  # user is the second admin. Its entry in AUTHORIZER_ADMIN_PRINCIPALS,
-  # user:password, sets its first password.
-  local code
-  code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
-    -d "{\"email\":\"user@odctl.io\",\"password\":\"$(printf password | base64)\"}" \
-    http://127.0.0.1:8585/api/v1/users/login)
-  [ "$code" = "200" ] || fail "user@odctl.io could not log in with the password password (HTTP $code)"
-  pass "user@odctl.io logged in with the password password"
+  # The admins who are not bots are admin and user, and openmetadata-init changed
+  # user's first password too. OpenMetadata 2.1 takes each AUTHORIZER_ADMIN_PRINCIPALS
+  # entry whole as a name, so an entry such as admin:password would add an admin
+  # of that name.
+  local code admins
+  admins=$(curl -fsS -H "$auth" 'http://127.0.0.1:8585/api/v1/users?isAdmin=true&isBot=false&limit=100' \
+    | python3 -c 'import json,sys; print(" ".join(sorted(u["name"] for u in json.load(sys.stdin)["data"])))')
+  [ "$admins" = "admin user" ] || fail "the admins who are not bots are '${admins:-none}', not admin and user"
+  om_login user@odctl.io >/dev/null || fail "user@odctl.io could not log in with the password Passw0rd!"
+  pass "admin and user are the only admins, and user logged in with the password Passw0rd!"
 
   # Airflow 3 moved this path. The old /health returns 404 with a message saying so.
   retry 60 5 http_ok "http://127.0.0.1:8087/api/v2/monitor/health" \
@@ -1734,6 +1736,7 @@ smoke_metadata() {
   done
   pass "Context Center pages and memories both answer"
 
+  smoke_metadata_domains "$token"
   smoke_metadata_users "$token"
   smoke_metadata_connector "$token"
   smoke_metadata_autopilot "$token" "$ui_added"
@@ -1745,6 +1748,46 @@ smoke_metadata() {
   retry 12 5 bash -c '! docker exec openmetadata-ingestion test -e /opt/airflow/connectors/demo_connector.py' \
     || fail "the ingestion container kept the connector after the remove step deleted it from S3"
   pass "the guide's remove step deleted both services, their pipelines and the uploaded connector"
+}
+
+# The Explore page's Domains filter lists the buckets of the search API's aggregation
+# on domains.displayName.keyword. On 2.0.x the Context Center index had no domains
+# mapping, so a domain with an article and a table showed twice, in two letter cases.
+# This puts an article and a table in one domain and checks the filter has one entry.
+# Usage: smoke_metadata_domains <token>
+smoke_metadata_domains() {
+  local auth="Authorization: Bearer $1" om=http://127.0.0.1:8585/api/v1 buckets="" _
+  om_put() {
+    curl -fsS -o /dev/null -X PUT -H "$auth" -H 'Content-Type: application/json' -d "$1" "$om/$2" \
+      || fail "could not create $2 for the Domains filter check"
+  }
+  om_put '{"name":"SmokeDomain","displayName":"Smoke Domain","description":"Smoke test domain","domainType":"Aggregate"}' domains
+  om_put '{"name":"smoke_article","pageType":"Article","page":{},"domains":["SmokeDomain"]}' contextCenter/pages
+  om_put '{"name":"smoke_domain_svc","serviceType":"CustomDatabase","connection":{"config":{"type":"CustomDatabase","sourcePythonClass":"demo_connector.DemoSource"}}}' services/databaseServices
+  om_put '{"name":"db","service":"smoke_domain_svc"}' databases
+  om_put '{"name":"sch","database":"smoke_domain_svc.db"}' databaseSchemas
+  om_put '{"name":"orders","databaseSchema":"smoke_domain_svc.db.sch","columns":[{"name":"id","dataType":"INT"}],"domains":["SmokeDomain"]}' tables
+  # The buckets whose key is the domain in any letter case, once the table and the
+  # article are both indexed: as "<key>:<count>" lines.
+  for _ in $(seq 1 12); do
+    buckets=$(curl -fsS -H "$auth" \
+      "$om/search/aggregate?index=dataAsset&field=domains.displayName.keyword&value=.*&q=&deleted=false" 2>/dev/null \
+      | python3 -c '
+import json, sys
+for agg in json.load(sys.stdin).get("aggregations", {}).values():
+    for b in agg.get("buckets", []):
+        if b["key"].lower() == "smoke domain":
+            print(b["key"] + ":" + str(b["doc_count"]))' 2>/dev/null)
+    [ "$(grep -c . <<<"$buckets")" -ge 2 ] && break
+    [ "${buckets##*:}" -ge 2 ] 2>/dev/null && break
+    sleep 5
+  done
+  curl -s -o /dev/null -X DELETE -H "$auth" "$om/contextCenter/pages/name/smoke_article?hardDelete=true"
+  om_delete_service "$1" smoke_domain_svc
+  curl -s -o /dev/null -X DELETE -H "$auth" "$om/domains/name/SmokeDomain?hardDelete=true&recursive=true"
+  [ "$(grep -c . <<<"$buckets")" = "1" ] && [ "${buckets##*:}" -ge 2 ] 2>/dev/null \
+    || fail "the Domains filter does not show Smoke Domain once for its table and article: ${buckets:-none}"
+  pass "the Domains filter shows a domain once for its table and its Context Center article"
 }
 
 # Trigger an ingestion pipeline until the server accepts it: Airflow has to parse
@@ -1828,11 +1871,13 @@ smoke_metadata_autopilot() {
   pass "a service added the way the UI adds one, with its AutoPilot trigger, got no agent"
 }
 
-# Log in as a user with the password password and print its JWT.
+# Log in as a user with the password Passw0rd! and print its JWT.
 # Usage: om_login <email>
 om_login() {
+  local password
+  password=$(printf '%s' 'Passw0rd!' | base64)
   curl -fsS -H 'Content-Type: application/json' \
-    -d "{\"email\":\"$1\",\"password\":\"$(printf password | base64)\"}" \
+    -d "{\"email\":\"$1\",\"password\":\"$password\"}" \
     http://127.0.0.1:8585/api/v1/users/login \
     | python3 -c 'import json,sys; print(json.load(sys.stdin)["accessToken"])'
 }
@@ -1851,7 +1896,7 @@ om_set_description() {
 # edit of it; steward edits the same table and puts its description back.
 smoke_metadata_users() {
   local steward out id code original undo
-  steward=$(om_login steward@odctl.io) || fail "steward@odctl.io could not log in with the password password"
+  steward=$(om_login steward@odctl.io) || fail "steward@odctl.io could not log in with the password Passw0rd!"
   # shellcheck disable=SC2016 # om_step expands it after the guide's viewer step
   out=$(om_step viewer 'echo "$TABLE"' 2>/dev/null)
   id=$(tail -1 <<<"$out")
@@ -1903,6 +1948,19 @@ how_it_works_autopilot() {
   retry 24 5 om_autopilot_is "$(om_token)" False \
     || fail "AutoPilot is not off again after the key was put back"
   pass "AutoPilot is off again after the key was put back"
+}
+
+# How It Works raises the running ingestion container's memory with docker update.
+# A recreate puts back the limit of the compose file.
+how_it_works_ingestion_memory() {
+  local out
+  out=$(run_snippet how-it-works/commands.sh ingestion-memory 2>&1) || { echo "$out"; fail "the ingestion-memory example failed"; }
+  [ "$(tail -1 <<<"$out")" = "3221225472" ] || { echo "$out"; fail "the ingestion-memory example did not print 3221225472"; }
+  pass "How It Works' ingestion-memory example raised openmetadata-ingestion to 3221225472 bytes"
+  odctl recreate metadata >/dev/null 2>&1 || fail "could not recreate metadata after the ingestion-memory example"
+  [ "$(docker inspect openmetadata-ingestion --format '{{.HostConfig.Memory}}')" = "1572864000" ] \
+    || fail "odctl recreate metadata did not put back the ingestion container's limit of 1500m"
+  pass "odctl recreate metadata put back the ingestion container's limit of 1500m"
 }
 
 # Run a connector section until its output has <text>. Usage: om_connector_says <section> <text>
@@ -2769,7 +2827,8 @@ case "$PROFILE" in
   metadata)
     smoke_metadata
     smoke_metadata_mcp "$(om_token)"
-    smoke_metadata_example ;;
+    smoke_metadata_example
+    how_it_works_ingestion_memory ;;
   # Airflow's lineage to OpenMetadata starts airflow beside metadata, so it runs
   # in a group of its own.
   metadata:lineage)

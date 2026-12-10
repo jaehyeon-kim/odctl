@@ -2,6 +2,22 @@
 
 Each release, newest first: what changed, then under Upgrading what to change in commands, workspaces or clients that use the previous release. Releases up to 1.0.2 are described on [GitHub Releases](https://github.com/jaehyeon-kim/odctl/releases).
 
+## Version 1.13.0
+
+OpenMetadata 2.1.1 with a new password for its four logins, updated SeaweedFS, PostgreSQL and Grafana images, and an example that raises a running container's memory limit.
+
+- OpenMetadata is 2.1.1. The Domains filter of the Explore page lists each domain once. On 2.0.8 it listed a domain once for each spelling of its name, such as `Sales` and `sales`.
+- The four OpenMetadata logins, `admin@odctl.io`, `user@odctl.io`, `steward@odctl.io` and `viewer@odctl.io`, have the password `Passw0rd!` ([OpenMetadata](../guides/openmetadata.md)). `openmetadata-init` sets the two admins' password, and its log says for each admin whether it changed it.
+- SeaweedFS is 4.56, `pg_textsearch` in the PostgreSQL image is 1.6.1, and `otel-lgtm` is 0.42.0.
+- How It Works shows how to raise a running container's memory limit with `docker update`, for example for the OpenMetadata ingestion container, until the next recreate ([Examples](../how-it-works.md#examples)).
+- Renovate opens every due update's pull request in its Monday run. Its default limit of two pull requests an hour had left OpenMetadata 2.0.9 to 2.1.1 and other updates waiting.
+
+### Upgrading
+
+- OpenMetadata moves to 2.1.1. Its first start migrates the `omt` database in PostgreSQL, and a migrated database cannot go back to 2.0.8. If you may need to go back, back up that database while the 1.12.0 stack runs: `docker exec postgres pg_dump -U user omt > omt.sql`.
+- The four OpenMetadata logins now use the password `Passw0rd!`.
+- A workspace made by `odctl init` before 1.13.0 keeps its old compose files. Run `odctl init --force` to copy the new files; it replaces your edits. A running profile gets the new files when it is next started with `odctl up`, or at once with `odctl recreate <profile>`.
+
 ## Version 1.12.0
 
 MLflow webhooks and a shared gateway budget, an odctl Feast image with a vector feature server and a registry server, Label Studio data that lasts across a recreate, Airflow lineage in OpenMetadata, and containers that call a model server on your machine.

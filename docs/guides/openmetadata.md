@@ -19,7 +19,7 @@ odctl up metadata
 
 The server reads its settings only from the keys in the `environment` list of `openmetadata-server` in `.odctl/compose-metadata.yml`. A key that you add to `.odctl/.env` and that the list does not name never reaches the container, so add such a setting to that list and run `odctl recreate metadata`.
 
-Four users can log in, each with the password `password`:
+Four users can log in, each with the password `Passw0rd!`:
 
 | Login | What it may do |
 | --- | --- |
@@ -27,21 +27,20 @@ Four users can log in, each with the password `password`:
 | `steward@odctl.io` | View everything; edit descriptions, display names, owners, tags, tier, lineage, glossary terms and certification; and trigger agents (OpenMetadata's DataSteward role) |
 | `viewer@odctl.io` | View everything and change nothing (a Viewer role that odctl creates) |
 
-A user's password is set when the database creates the user, so a database from an earlier release keeps its own logins. A database from before 1.11.0 gets `steward@odctl.io` and `viewer@odctl.io` at its next start with the 1.11.0 compose files. From 1.3.0 to 1.6.0, `admin@odctl.io` has the password `admin`. Before 1.3.0, the users are `admin@open-data.local` and `user@open-data.local`, both with the password `admin`. A wrong domain fails with an invalid username or password error. The ingestion Airflow takes `user` and `password`.
+All four use the password `Passw0rd!`. The ingestion Airflow takes `user` and `password`.
 
 ## Get a Token
 
-The login API takes the password base64-encoded and returns a JWT, a signed token that later requests send in the `Authorization` header. This sets `TOKEN` and `AUTH` for the next steps, and prints nothing:
+The login API takes the password base64-encoded and returns a JWT, a signed token that later requests send in the `Authorization` header. The password is encoded outside the double quotes, because `!` inside double quotes starts a history expansion in an interactive shell. This sets `TOKEN` and `AUTH` for the next steps, and prints nothing:
 
 ```bash title="docs/snippets/openmetadata/commands.sh:login"
+PASSWORD=$(printf '%s' 'Passw0rd!' | base64)
 TOKEN=$(curl -s -H 'Content-Type: application/json' \
-  -d "{\"email\":\"admin@odctl.io\",\"password\":\"$(printf password | base64)\"}" \
+  -d "{\"email\":\"admin@odctl.io\",\"password\":\"$PASSWORD\"}" \
   http://127.0.0.1:8585/api/v1/users/login \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["accessToken"])')
 AUTH="Authorization: Bearer $TOKEN"
 ```
-
-On a database from 1.3.0 to 1.6.0, encode `admin` instead of `password`. On a database from before 1.3.0, also use `admin@open-data.local` instead of `admin@odctl.io`.
 
 ## Register PostgreSQL as a Database Service
 
@@ -64,7 +63,7 @@ curl -s -H "$AUTH" \
 
 It prints `False`. To turn AutoPilot on, set `METADATA_AUTOPILOT="true"` in `.odctl/.env` and run `odctl recreate metadata`. The command then prints `True`.
 
-`openmetadata-init` also gives `steward@odctl.io` and `viewer@odctl.io` their roles, as [Sign In as the Viewer](#sign-in-as-the-viewer) shows. It tries the admin login of a new database first, then the admin logins of earlier releases. When all of them fail, `docker logs openmetadata-init` shows `AutoPilot could not be set` and `The users' roles could not be set`.
+`openmetadata-init` also gives `steward@odctl.io` and `viewer@odctl.io` their roles, as [Sign In as the Viewer](#sign-in-as-the-viewer) shows. It tries the admin login of a new database first, then the admin logins of earlier releases. When all of them fail, `docker logs openmetadata-init` shows `AutoPilot could not be set` and `The users' roles could not be set`. Its log also shows, for each admin, whether it `changed` the password, left it `unchanged`, or found no login that works (`not found`).
 
 ## Run a Metadata Ingestion
 
@@ -107,8 +106,9 @@ The search reply is JSON, and `hits.total.value` counts the searchable tables. T
 `viewer@odctl.io` can read every table but change none. This signs in as the viewer, reads one table of the `omt` database, and tries to change its description:
 
 ```bash title="docs/snippets/openmetadata/commands.sh:viewer"
+PASSWORD=$(printf '%s' 'Passw0rd!' | base64)
 VIEWER=$(curl -s -H 'Content-Type: application/json' \
-  -d "{\"email\":\"viewer@odctl.io\",\"password\":\"$(printf password | base64)\"}" \
+  -d "{\"email\":\"viewer@odctl.io\",\"password\":\"$PASSWORD\"}" \
   http://127.0.0.1:8585/api/v1/users/login \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["accessToken"])')
 TABLE=$(curl -s -H "Authorization: Bearer $VIEWER" \
@@ -314,7 +314,7 @@ BOT_TOKEN=$(curl -s -H "$AUTH" "http://127.0.0.1:8585/api/v1/users/auth-mechanis
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["config"]["JWTToken"])')
 ```
 
-Set Airflow's transport to the server, with that token, and start Airflow. `endpoint` names OpenMetadata's route, and `auth` sends the token as `Authorization: Bearer <token>`. OpenMetadata 2.0.8 refuses an event whose time ends in an offset such as `+00:00`, which is how Airflow writes it, with 400 `Invalid request format`. The `transform` transport therefore passes each event through `UtcEventTime` in `odctl_openlineage.py`, which rewrites the time to end in `Z`; `.odctl/compose-orch.yml` mounts that file from `.odctl/airflow/` into `/opt/airflow/config`, which is on Airflow's Python path. Use `odctl recreate airflow` instead if Airflow is running:
+Set Airflow's transport to the server, with that token, and start Airflow. `endpoint` names OpenMetadata's route, and `auth` sends the token as `Authorization: Bearer <token>`. OpenMetadata 2.1.1 refuses an event whose time ends in an offset such as `+00:00`, which is how Airflow writes it, with 400 `Invalid request format`. The `transform` transport therefore passes each event through `UtcEventTime` in `odctl_openlineage.py`, which rewrites the time to end in `Z`; `.odctl/compose-orch.yml` mounts that file from `.odctl/airflow/` into `/opt/airflow/config`, which is on Airflow's Python path. Use `odctl recreate airflow` instead if Airflow is running:
 
 ```bash title="docs/snippets/openmetadata/commands.sh:lineage-transport"
 sed -i.bak "s|^AIRFLOW_OPENLINEAGE_TRANSPORT=.*|AIRFLOW_OPENLINEAGE_TRANSPORT='{\"type\": \"transform\", \"transformer_class\": \"odctl_openlineage.UtcEventTime\", \"transport\": {\"type\": \"http\", \"url\": \"http://openmetadata-server:8585\", \"endpoint\": \"api/v1/openlineage/lineage\", \"auth\": {\"type\": \"api_key\", \"apiKey\": \"$BOT_TOKEN\"}}}'|" .odctl/.env
@@ -338,7 +338,7 @@ It prints `['odctl_pg.odctl.dev.raw_orders']`. To remove the example, delete the
 
 ## Features That Need No Setting
 
-Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), the API is `http://openmetadata-server:8585`. These features of OpenMetadata 2.0 work on this profile with no change to its compose file.
+Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), the API is `http://openmetadata-server:8585`. These features of OpenMetadata 2.1 work on this profile with no change to its compose file.
 
 The MCP server is on by default, at `http://127.0.0.1:8585/mcp`, and takes the same token as the API ([MCP Server](https://docs.open-metadata.org/v2.0.x/how-to-guides/mcp.md)). This lists its tools:
 
@@ -400,8 +400,9 @@ odctl up metadata
 om=http://127.0.0.1:8585/api/v1
 json() { python3 -c "import json, sys; print($1)"; }
 
+PASSWORD=$(printf '%s' 'Passw0rd!' | base64)
 TOKEN=$(curl -s -H 'Content-Type: application/json' \
-  -d "{\"email\":\"admin@odctl.io\",\"password\":\"$(printf password | base64)\"}" \
+  -d "{\"email\":\"admin@odctl.io\",\"password\":\"$PASSWORD\"}" \
   "$om/users/login" | json 'json.load(sys.stdin)["accessToken"]')
 AUTH="Authorization: Bearer $TOKEN"
 
