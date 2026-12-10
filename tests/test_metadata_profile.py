@@ -31,6 +31,18 @@ def test_the_server_and_ingestion_images_run_the_same_release():
     assert len(tags) == 1, tags
 
 
+# The Elasticsearch image of docker/docker-compose-quickstart/docker-compose.yml in
+# open-metadata/OpenMetadata at tag 2.1.1-release. Renovate does not update
+# Elasticsearch, so a new OpenMetadata release is checked against its quickstart.
+QUICKSTART_ELASTICSEARCH = "docker.elastic.co/elasticsearch/elasticsearch:9.3.0"
+
+
+def test_elasticsearch_is_the_version_the_openmetadata_quickstart_runs():
+    services = _compose("compose-metadata.yml")["services"]
+    assert services["openmetadata-server"]["image"].endswith(":2.1.1")
+    assert services["openmetadata-es"]["image"] == QUICKSTART_ELASTICSEARCH
+
+
 def test_no_metadata_service_sets_the_airflow_lineage_backend():
     """Airflow 3, which the ingestion image runs, has no lineage backend, so the
     AIRFLOW__LINEAGE__* settings did nothing. Lineage goes over OpenLineage."""
@@ -144,16 +156,32 @@ def test_ingestion_waits_for_the_one_shot_service_to_complete():
 
 
 def test_the_server_adds_the_users_who_are_not_admins_once_then_starts():
+    """The 2.1 server image runs as user 65532, who cannot write to conf/, so an
+    edit in place (`sed -i`) fails there and the two users are never created."""
     server = _compose("compose-metadata.yml")["services"]["openmetadata-server"]
     flag, script = server["command"]
     assert flag == "-c"
-    # The image's entrypoint is /bin/bash and its command /openmetadata-start.sh.
-    assert script.endswith("exec /openmetadata-start.sh")
-    check, add = script.split(";")[0].split(" || ")
-    assert check == "grep -q '^  testPrincipals:' conf/openmetadata.yaml"
+    assert "sed -i" not in script
+    # The image's entrypoint is /bin/bash. The copy is made from the image's file on
+    # every start, so the line is added once, and the server starts with the copy.
+    add, start = script.split(" && ")
     # $$ is a literal $ for Compose, so the server reads the variable itself.
-    assert "a\\  testPrincipals: $${AUTHORIZER_TEST_PRINCIPALS:-[]}'" in add
-    assert add.startswith("sed -i '/^  adminPrincipals:/")
-    assert server["environment"]["AUTHORIZER_TEST_PRINCIPALS"] == (
-        "[steward:password,viewer:password]"
+    assert add == (
+        "sed '/^  adminPrincipals:/a\\  testPrincipals: $${AUTHORIZER_TEST_PRINCIPALS:-[]}'"
+        " conf/openmetadata.yaml > /tmp/openmetadata.yaml"
     )
+    assert start == "exec ./bin/openmetadata-server-start.sh /tmp/openmetadata.yaml"
+
+
+def test_the_four_logins_are_two_admins_and_two_users_who_are_not_admins():
+    """OpenMetadata 2.1 takes each adminPrincipals entry whole as a user name, so
+    "admin:password" created a user named "admin:password", and admin@odctl.io could
+    not log in. A bare name gets the password "admin", which openmetadata-init
+    changes to Passw0rd!. testPrincipals still reads name:password."""
+    env = _compose("compose-metadata.yml")["services"]["openmetadata-server"][
+        "environment"
+    ]
+    admins = env["AUTHORIZER_ADMIN_PRINCIPALS"]
+    assert ":" not in admins
+    assert admins == "[admin,user]"
+    assert env["AUTHORIZER_TEST_PRINCIPALS"] == "[steward:Passw0rd!,viewer:Passw0rd!]"

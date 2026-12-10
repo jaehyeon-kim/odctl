@@ -28,6 +28,10 @@ Nothing is being built now. The next item comes from Planned.
 
 Newest first.
 
+??? note "1.13.0: OpenMetadata 2.1.1"
+
+    OpenMetadata is 2.1.1, its Domains filter lists each domain once, and its four logins have the password `Passw0rd!` ([Changelog](changelog.md)). SeaweedFS is 4.56, `pg_textsearch` is 1.6.1 and `otel-lgtm` is 0.42.0, and How It Works shows how to raise a running container's memory limit with `docker update`. [#210](https://github.com/jaehyeon-kim/odctl/issues/210), [#205](https://github.com/jaehyeon-kim/odctl/issues/205)
+
 ??? note "1.12.0: MLOps services and host model access"
 
     MLflow delivers webhooks and keeps its gateway budget in Valkey; the Feast services run odctl's own image, with a vector feature server and a registry server; Label Studio keeps its data in a named volume; and Airflow sends its lineage to OpenMetadata ([Changelog](changelog.md)). The services that run your code reach a model server on your machine, such as Ollama, and `odctl check llm` checks the connection ([Host Model Access](../guides/local-models.md)). [#203](https://github.com/jaehyeon-kim/odctl/issues/203), [#109](https://github.com/jaehyeon-kim/odctl/issues/109)

@@ -469,13 +469,11 @@ OpenMetadata: Data catalog, discovery, and governance platform. `odctl up metada
 • OpenMetadata UI & REST API:
   - External (host): http://127.0.0.1:8585
   - Internal (Docker): http://openmetadata-server:8585
-• OpenMetadata users, each with the password password:
+• OpenMetadata users, each with the password Passw0rd!:
   - Admins: admin@odctl.io and user@odctl.io
   - Steward, who edits metadata such as descriptions, owners and tags:
     steward@odctl.io
   - Viewer, who can only read: viewer@odctl.io
-  A database from an earlier release keeps its own logins, as the
-  OpenMetadata guide lists.
 • Ingestion Pipeline UI (Credentials: user / password):
   - External (host): http://127.0.0.1:8087
   - Internal (Docker): http://openmetadata-ingestion:8080

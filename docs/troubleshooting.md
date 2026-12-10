@@ -2,7 +2,7 @@
 
 ## Containers Exit or Docker Runs Out of Memory
 
-Each service has a memory limit, listed on its [profile page](profiles/index.md). The limits of everything you start add up, and Docker needs that much memory available. Give Docker the memory that [Getting Started](getting-started.md#requirements) names, start fewer profiles at once, or choose a lite profile over a full one. To lower a limit, edit `mem_limit` in the compose file in `.odctl` and run `odctl recreate <profile>`, as [How It Works](how-it-works.md#examples) shows for SeaweedFS.
+Each service has a memory limit, listed on its [profile page](profiles/index.md). The limits of everything you start add up, and Docker needs that much memory available. Give Docker the memory that [Getting Started](getting-started.md#requirements) names, start fewer profiles at once, or choose a lite profile over a full one. To lower a limit, edit `mem_limit` in the compose file in `.odctl` and run `odctl recreate <profile>`, as [How It Works](how-it-works.md#examples) shows for SeaweedFS. To raise the limit of one running container at once, until it is next recreated, use `docker update`, as the same section shows for the OpenMetadata ingestion container.
 
 ## Uploads Fail with HTTP 500 and Seaweed Exited with Code 137
 

@@ -474,7 +474,7 @@ def test_metadata_example_groups_are_selected_wherever_metadata_is():
         ),
         (
             "docs/snippets/how-it-works/commands.sh",
-            {"metadata:deps", "metadata:autopilot", "mlflow"},
+            {"metadata", "metadata:deps", "metadata:autopilot", "mlflow"},
         ),
     ):
         selected = set(selector.select([changed], registry))

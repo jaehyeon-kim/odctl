@@ -2,6 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", ":disableDependencyDashboard"],
   "schedule": ["before 6am on monday"],
+  "prHourlyLimit": 0,
 
   "automerge": false,
 

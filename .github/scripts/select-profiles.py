@@ -112,6 +112,7 @@ SNIPPET_GROUPS = {
         "trino",
         "airflow",
         "mlflow",
+        "metadata",
         "metadata:deps",
         "metadata:autopilot",
     ],

@@ -2,8 +2,9 @@
 # reach, pull, up-pull, tag-override, workspace-flag and recreate-pull in the
 # catalog case, seaweed-memory and create-bucket in the storage case,
 # trino-port in the trino case, airflow-deps in the airflow case,
-# mlops-deps and timezone in the mlflow case, metadata-deps in the
-# metadata:deps case, and metadata-autopilot in the metadata:autopilot case.
+# mlops-deps and timezone in the mlflow case, ingestion-memory in the metadata
+# case, metadata-deps in the metadata:deps case, and metadata-autopilot in the
+# metadata:autopilot case.
 
 # --8<-- [start:dry-run]
 odctl up flink-lite --dry-run
@@ -35,6 +36,11 @@ sed -i.bak -e '/^  seaweed:/,/^  [a-z]/ s/mem_limit: 1024m/mem_limit: 2g/' \
 odctl recreate storage
 docker inspect seaweed --format '{{.HostConfig.Memory}}'
 # --8<-- [end:seaweed-memory]
+
+# --8<-- [start:ingestion-memory]
+docker update --memory 3g --memory-swap 6g openmetadata-ingestion
+docker inspect openmetadata-ingestion --format '{{.HostConfig.Memory}}'
+# --8<-- [end:ingestion-memory]
 
 # --8<-- [start:recreate-pull]
 odctl recreate catalog --pull

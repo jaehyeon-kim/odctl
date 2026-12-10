@@ -182,6 +182,22 @@ docker inspect seaweed --format '{{.HostConfig.Memory}}'
 
 The last command prints `2147483648`, which is 2 GB in bytes.
 
+Raise the memory limit of a running container with `docker update`, for example when a large ingestion runs out of memory in `openmetadata-ingestion` at its `mem_limit` of `1500m`:
+
+```bash title="docs/snippets/how-it-works/commands.sh:ingestion-memory"
+docker update --memory 3g --memory-swap 6g openmetadata-ingestion
+docker inspect openmetadata-ingestion --format '{{.HostConfig.Memory}}'
+```
+
+The last command prints `3221225472`, which is 3 GB in bytes. `docker update` works differently from the edits above:
+
+- It sets `HostConfig.Memory`, the same field that `mem_limit` sets.
+- It applies at once, with no recreate, so the container keeps its data.
+- The new limit stays after `docker restart`.
+- It lasts until the container is recreated: `odctl recreate`, or `odctl down` and then `odctl up`, makes a new container with the limit of the compose file.
+- It changes only resource limits, such as memory, swap and CPU, and the restart policy. It does not change environment variables or ports, so it does not fit SeaweedFS, whose `GOMEMLIMIT` must change with `mem_limit`.
+- The compose file sets no swap limit, so Docker gives the container a limit on memory and swap together of twice `mem_limit`. Docker refuses a memory limit above that, so `--memory-swap` raises it at the same time.
+
 Publish Trino on port 8180 instead of 8080, when another program already uses 8080:
 
 ```bash title="docs/snippets/how-it-works/commands.sh:trino-port"

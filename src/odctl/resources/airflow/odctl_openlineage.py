@@ -1,6 +1,6 @@
 """OpenLineage event transformer for sending Airflow's lineage to OpenMetadata.
 
-OpenMetadata 2.0.8 answers 400 "Invalid request format" to an event whose eventTime
+OpenMetadata 2.1.1 answers 400 "Invalid request format" to an event whose eventTime
 has a numeric offset, as Airflow writes it (2026-11-30T19:24:35.672683+00:00), and
 accepts the same time written with Z. The compose file mounts this module into
 /opt/airflow/config, which Airflow puts on sys.path, so a transport of type
