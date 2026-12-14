@@ -1,4 +1,4 @@
-FROM quay.io/feastdev/feature-server:0.68.0
+FROM quay.io/feastdev/feature-server:0.69.0
 
 # Metadata Bindings for GHCR
 LABEL org.opencontainers.image.source="https://github.com/jaehyeon-kim/odctl"
