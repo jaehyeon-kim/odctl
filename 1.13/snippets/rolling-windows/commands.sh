@@ -21,3 +21,13 @@ docker exec postgres psql -U user -d odctl -c "
 docker exec postgres psql -U user -d odctl -c "
   SELECT (SELECT count(*) FROM card_sum_10m) AS rows_10m, (SELECT count(*) FROM card_sum_1h) AS rows_1h"
 # --8<-- [end:check-windows]
+
+# --8<-- [start:create-nested-table]
+docker exec postgres psql -U user -d odctl -c "
+  CREATE TABLE card_sums (card BIGINT, sum_10m DOUBLE PRECISION, sum_1h DOUBLE PRECISION);"
+# --8<-- [end:create-nested-table]
+
+# --8<-- [start:check-nested]
+docker exec postgres psql -U user -d odctl -c "
+  SELECT count(*) AS rows, count(*) FILTER (WHERE sum_1h IS NOT NULL AND sum_10m IS NOT NULL) AS rows_with_both FROM card_sums"
+# --8<-- [end:check-nested]
