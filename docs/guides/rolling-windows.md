@@ -73,34 +73,48 @@ Each table holds 20 rows, one for each payment:
 
 The cost is one job for each window size, each reading the source again, and one table for each size that a reader has to join on the key. With four sizes that is four jobs.
 
-## One Function for Every Size
+## Nested Windows in One Statement
 
-The second route is one `KeyedProcessFunction` in the DataStream API, which keeps the events of the longest window in Flink state and computes every size from them. This sketch is not run by the end-to-end tests:
+The second route puts each window size in its own subquery. Each `SELECT` then holds one `OVER` window, which Flink allows, and the outer query adds the next size to the rows of the inner one. This creates the PostgreSQL table:
 
-```python title="docs/snippets/rolling-windows/keyed_sketch.py:keyed-sketch"
-from pyflink.common import Types
-from pyflink.datastream.functions import KeyedProcessFunction, RuntimeContext
-from pyflink.datastream.state import ListStateDescriptor
-
-WINDOWS_MS = {"10m": 600_000, "1h": 3_600_000, "1d": 86_400_000, "7d": 604_800_000}
-
-
-class RollingSums(KeyedProcessFunction):
-    def open(self, runtime_context: RuntimeContext):
-        # Every event of the longest window, for each key, kept in Flink state.
-        self.events = runtime_context.get_list_state(
-            ListStateDescriptor("events", Types.TUPLE([Types.LONG(), Types.DOUBLE()]))
-        )
-
-    def process_element(self, value, ctx):
-        now = ctx.timestamp()
-        kept = [(t, a) for t, a in self.events.get() if now - t <= WINDOWS_MS["7d"]]
-        kept.append((now, value[1]))
-        self.events.update(kept)
-        yield value[0], {n: sum(a for t, a in kept if now - t <= ms) for n, ms in WINDOWS_MS.items()}
+```bash title="docs/snippets/rolling-windows/commands.sh:create-nested-table"
+docker exec postgres psql -U user -d odctl -c "
+  CREATE TABLE card_sums (card BIGINT, sum_10m DOUBLE PRECISION, sum_1h DOUBLE PRECISION);"
 ```
 
-One job computes all sizes, but you write and test the code in Python or Java instead of SQL, and you manage the state, which grows with the events of the longest window for each key.
+Then run the statement in a new SQL client session. The inner query computes the 10-minute sum and passes `ts` on, so the outer query can order its 1-hour window by the same event time:
+
+```sql title="docs/snippets/rolling-windows/steps.sql:windows-nested"
+SET 'execution.runtime-mode' = 'streaming';
+SET 'table.dml-sync' = 'true';
+CREATE TABLE payments (card BIGINT, amount DOUBLE, seq BIGINT, ts AS TO_TIMESTAMP_LTZ(seq * 60000, 3), WATERMARK FOR ts AS ts) WITH ('connector'='datagen','fields.seq.kind'='sequence','fields.seq.start'='1','fields.seq.end'='20','fields.card.min'='1','fields.card.max'='2','fields.amount.min'='1','fields.amount.max'='10');
+CREATE TABLE sums (card BIGINT, sum_10m DOUBLE, sum_1h DOUBLE) WITH ('connector'='jdbc','url'='jdbc:postgresql://postgres:5432/odctl','table-name'='card_sums','username'='user','password'='password');
+INSERT INTO sums
+SELECT card, sum_10m,
+  SUM(amount) OVER (PARTITION BY card ORDER BY ts RANGE BETWEEN INTERVAL '1' HOUR PRECEDING AND CURRENT ROW)
+FROM (
+  SELECT card, amount, ts,
+    SUM(amount) OVER (PARTITION BY card ORDER BY ts RANGE BETWEEN INTERVAL '10' MINUTE PRECEDING AND CURRENT ROW) AS sum_10m
+  FROM payments);
+```
+
+This counts the rows, and the rows that hold both sums:
+
+```bash title="docs/snippets/rolling-windows/commands.sh:check-nested"
+docker exec postgres psql -U user -d odctl -c "
+  SELECT count(*) AS rows, count(*) FILTER (WHERE sum_1h IS NOT NULL AND sum_10m IS NOT NULL) AS rows_with_both FROM card_sums"
+```
+
+Each of the 20 rows holds both sums:
+
+```text
+ rows | rows_with_both
+------+----------------
+   20 |             20
+(1 row)
+```
+
+One job reads the source once and writes one row for each payment, with a column for each size, so a reader looks up one row instead of joining tables. Each further size adds one level of nesting.
 
 ## From Another Container
 

@@ -391,7 +391,8 @@ smoke_flink_kafka_jdbc() {
   pass "Flink read Avro from Kafka through the schema registry and wrote an aggregate to PostgreSQL over JDBC"
 
   # Two different OVER windows in one streaming query are refused, so the guide
-  # runs one statement for each window size, each writing its own table.
+  # runs one statement for each window size, each writing its own table, and then
+  # one statement that nests the sizes in subqueries and writes one table.
   local refused
   refused=$(snippet rolling-windows/steps.sql windows-refused | docker exec -i flink-jobmanager /opt/flink/bin/sql-client.sh 2>&1)
   grep -qF '[ERROR]' <<<"$refused" || fail "Flink did not refuse two different OVER windows: $(tail -5 <<<"$refused")"
@@ -402,6 +403,13 @@ smoke_flink_kafka_jdbc() {
     "SELECT (SELECT count(*) FROM card_sum_10m) || ',' || (SELECT count(*) FROM card_sum_1h)" 2>/dev/null)
   [ "$rows" = "20,20" ] || { echo "$out" | grep -iE "error|exception" | tail -10; fail "one statement for each OVER window gave '$rows' rows, expected 20,20"; }
   pass "Flink refused two different OVER windows and one statement for each window size wrote its own table"
+  run_snippet rolling-windows/commands.sh create-nested-table >/dev/null 2>&1 || fail "could not create the nested window table"
+  out=$(snippet rolling-windows/steps.sql windows-nested | docker exec -i flink-jobmanager /opt/flink/bin/sql-client.sh 2>&1)
+  run_snippet rolling-windows/commands.sh check-nested >/dev/null 2>&1 || fail "the guide's nested window check query failed"
+  rows=$(docker exec postgres psql -U user -d odctl -tAc \
+    "SELECT count(*) || ',' || count(*) FILTER (WHERE sum_1h IS NOT NULL AND sum_10m IS NOT NULL) FROM card_sums" 2>/dev/null)
+  [ "$rows" = "20,20" ] || { echo "$out" | grep -iE "error|exception" | tail -10; fail "nested OVER windows in one statement gave '$rows', expected 20,20"; }
+  pass "one statement with nested OVER windows wrote both sums to one table"
 }
 
 # The HTTP jar comes from the deps image. Push a feature value to Feast's /push
