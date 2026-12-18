@@ -464,7 +464,7 @@ def test_metadata_example_groups_are_selected_wherever_metadata_is():
         "select_profiles", REPO / ".github" / "scripts" / "select-profiles.py"
     )
     registry = INTERNAL_RESOURCES_DIR / "registry.yml"
-    groups = ["metadata", "metadata:examples", "metadata:lineage"]
+    groups = ["metadata:examples", "metadata", "metadata:lineage"]
     # The two snippet folders the metadata cases read select exactly the metadata
     # groups whose smoke.sh case runs them; how-it-works also selects mlflow.
     for changed, runs_it in (

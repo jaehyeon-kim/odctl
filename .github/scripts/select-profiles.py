@@ -24,44 +24,46 @@ from pathlib import Path
 
 import yaml
 
+# The matrix starts its jobs in this order, and GitHub runs only so many at once,
+# so the longest groups come first, by their minutes in the v1.14.0 tag run.
 GROUPS = [
-    # deps has an assertion of its own, and every other group pulls its image
-    # anyway, so giving it an entry costs almost nothing.
-    "deps",
-    "kafka-lite kafka-full",
-    "flink-lite flink-full",
-    "spark-lite spark-full",
-    "ch-lite ch-full",
-    "fluss",
-    "trino",
-    "metabase",
-    "mlflow",
-    # feast brings up postgres, storage, catalog and valkey with it, and its
-    # assertion installs a client to prove the offline and online halves work.
-    "feast",
-    # evidently brings up postgres and storage, and its assertion round-trips a
-    # dataset through SeaweedFS as well as a report through Postgres.
-    "evidently",
-    "label-studio",
-    # langfuse brings up postgres, storage, ch-lite and valkey with it, and its
-    # case starts telemetry to check that one trace reaches Langfuse and Tempo.
-    "langfuse",
-    "lineage",
-    "telemetry",
-    "metadata",
     # The part before the colon is the profile to start. metadata:examples starts
     # the same profile as metadata. It recreates metadata four times, which is why
     # it runs alone, in parallel with the others.
     "metadata:examples",
+    "metadata",
+    "mlflow",
+    "flink-lite flink-full",
+    "airflow",
     # metadata:lineage starts metadata, then airflow beside it, to check Airflow's
     # lineage in OpenMetadata.
     "metadata:lineage",
-    "airflow",
-    "temporal",
-    "postgres",
+    # feast brings up postgres, storage, catalog and valkey with it, and its
+    # assertion installs a client to prove the offline and online halves work.
+    "feast",
+    "telemetry",
+    "spark-lite spark-full",
+    "lineage",
+    "kafka-lite kafka-full",
+    # langfuse brings up postgres, storage, ch-lite and valkey with it, and its
+    # case starts telemetry to check that one trace reaches Langfuse and Tempo.
+    "langfuse",
+    "label-studio",
+    "fluss",
+    "trino",
     "storage",
+    "metabase",
+    "ch-lite ch-full",
     "catalog",
     "valkey",
+    "temporal",
+    "postgres",
+    # evidently brings up postgres and storage, and its assertion round-trips a
+    # dataset through SeaweedFS as well as a report through Postgres.
+    "evidently",
+    # deps has an assertion of its own, and every other group pulls its image
+    # anyway, so giving it an entry costs almost nothing.
+    "deps",
 ]
 
 # A change to any of these can break any profile, so do not narrow the matrix.
