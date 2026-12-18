@@ -139,7 +139,7 @@ services:
       MLFLOW_GATEWAY_API_BASE_ALLOW_PRIVATE_IPS: "true"
       # An OpenAI-compatible model server on the host, such as Ollama or LM Studio.
       LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
-      LLM_MODEL: ${LLM_MODEL:-llama3.2}
+      LLM_MODEL: ${LLM_MODEL:-}
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:5000/health || exit 1"]
       interval: 5s
@@ -183,7 +183,7 @@ services:
   # MLflow Model Server: scores one registered model
   # ==========================================
   # Part of the mlflow profile. With MODEL_URI empty it waits and reports healthy;
-  # set MODEL_URI in .env and run `odctl recreate mlflow` to serve that model.
+  # set MODEL_URI in the shell or in .env and run `odctl recreate mlflow` to serve that model.
   # One model per container, because --model-uri is singular. To serve a second
   # model, copy this block, rename it, and give it another host port.
   mlflow-serve:
@@ -204,13 +204,13 @@ services:
       MODEL_URI: ${MODEL_URI:-}
       # An OpenAI-compatible model server on the host, such as Ollama or LM Studio.
       LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
-      LLM_MODEL: ${LLM_MODEL:-llama3.2}
+      LLM_MODEL: ${LLM_MODEL:-}
     command:
       - bash
       - -c
       - |
         if [ -z "$${MODEL_URI}" ]; then
-          echo "MODEL_URI is empty: nothing to serve. Set it in .env and run odctl up mlflow."
+          echo "MODEL_URI is empty: nothing to serve. Set it and run odctl recreate mlflow."
           exec sleep infinity
         fi
         exec mlflow models serve --model-uri "$${MODEL_URI}" --env-manager local --host 0.0.0.0 --port 5003
@@ -281,7 +281,9 @@ services:
     volumes:
       - ./feast:/bundled_repo:ro
     # --metrics starts Feast's Prometheus endpoint on port 8000, inside the network.
-    command: ["python", "-c", *feast-repo-sync, "serve", "--host", "0.0.0.0", "--port", "6566", "--no-access-log", "--metrics"]
+    # --max-requests 0 keeps the one worker running: by default it restarts after
+    # 1000 requests, and a /push sent while it restarts is lost.
+    command: ["python", "-c", *feast-repo-sync, "serve", "--host", "0.0.0.0", "--port", "6566", "--no-access-log", "--metrics", "--max-requests", "0"]
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:6566/health || exit 1"]
       interval: 10s
@@ -337,7 +339,7 @@ services:
       <<: *feast-env
     volumes:
       - ./feast:/bundled_repo:ro
-    # No metrics: Feast 0.68.0's serve_registry has no --metrics option.
+    # No metrics: Feast 0.69.0's serve_registry has no --metrics option.
     command: ["python", "-c", *feast-repo-sync, "serve_registry", "--port", "6570"]
     depends_on:
       feast-serve:
@@ -361,6 +363,7 @@ services:
   # evidently database. There is no login, and no secret is set, so anything
   # that reaches the port can write.
   evidently:
+    # Moves together with the evidently pin in docker/airflow/Dockerfile.
     image: evidently/evidently-service:0.7.23
     container_name: evidently
     profiles: ["evidently"]

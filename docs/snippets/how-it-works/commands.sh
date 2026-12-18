@@ -53,9 +53,9 @@ docker port trino
 # --8<-- [end:trino-port]
 
 # --8<-- [start:airflow-deps]
-sed -i.bak 's/^_AIRFLOW_PIP_DEPS=.*/_AIRFLOW_PIP_DEPS="dateparser==1.4.3"/' .odctl/.env
+sed -i.bak 's/^_AIRFLOW_PIP_DEPS=.*/_AIRFLOW_PIP_DEPS="semver==3.0.4"/' .odctl/.env
 odctl recreate airflow
-docker exec airflow python -c "import dateparser; print(dateparser.__version__)"
+docker exec airflow python -c "import semver; print(semver.__version__)"
 # --8<-- [end:airflow-deps]
 
 # --8<-- [start:metadata-deps]

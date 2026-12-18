@@ -2,9 +2,9 @@ name: odctl-infra
 
 services:
   # ==========================================
-  # Unified Metadata & Vector DB (Postgres 18)
+  # Unified Metadata & Vector DB (Postgres 19)
   # ==========================================
-  # odctl's image: postgres:18-trixie with pgvector, pg_textsearch (BM25) and
+  # odctl's image: postgres:19-trixie with pgvector, pg_textsearch (BM25) and
   # PostGIS. Same user, data path and entrypoint as the official image.
   postgres:
     image: ghcr.io/jaehyeon-kim/odctl/postgres:${TAG:-latest}
@@ -122,10 +122,10 @@ services:
   catalog:
     # Iceberg's REST fixture server (RESTCatalogServer), built by the deps image
     # from the apache-iceberg-${ICEBERG_V} tag, because Apache stopped publishing
-    # the apache/iceberg-rest-fixture image at 1.10.1. It runs on the same JRE
-    # base that image used. The jar ships no JDBC driver, hence the explicit
+    # the apache/iceberg-rest-fixture image at 1.10.1. It runs on Zulu, the JRE
+    # that image used, here at Java 25. The jar ships no JDBC driver, hence the explicit
     # classpath with the PostgreSQL driver from the shared volume.
-    image: azul/zulu-openjdk:17-jre-headless
+    image: azul/zulu-openjdk:25-jre-headless
     command:
       - java
       # Prometheus metrics on :9404 through the JMX exporter agent from the shared

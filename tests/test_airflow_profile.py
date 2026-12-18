@@ -8,6 +8,7 @@ Nothing here needs Docker.
 """
 
 import json
+import re
 
 import yaml
 
@@ -71,3 +72,36 @@ def test_extra_packages_are_installed_by_the_image_entrypoint():
     assert "entrypoint" not in service
     assert service["command"][:2] == ["bash", "-c"]
     assert _env()["_PIP_ADDITIONAL_REQUIREMENTS"] == "${_AIRFLOW_PIP_DEPS:-}"
+
+
+def test_image_holds_the_libraries_the_benchtop_dags_import():
+    """Each is pinned with ==, so an image rebuild does not change a DAG's libraries."""
+    dockerfile = (
+        get_internal_resources_dir() / "docker" / "airflow" / "Dockerfile"
+    ).read_text()
+    for pin in (
+        "apache-airflow-providers-apache-kafka==",
+        "optuna==",
+        "shap==",
+        "'desflow[iceberg]==",
+        "'pydantic-ai-slim[openai]==",
+        "dateparser==",
+    ):
+        assert pin in dockerfile, pin
+
+
+def _runtime_pins(image):
+    dockerfile = (
+        get_internal_resources_dir() / "docker" / image / "Dockerfile"
+    ).read_text()
+    pins = {}
+    for package in ("xgboost", "lightgbm", "scikit-learn", "pandas"):
+        match = re.search(rf"'{package}(~=[0-9.]+)'", dockerfile)
+        assert match, f"the {image} image does not pin {package}"
+        pins[package] = match.group(1)
+    return pins
+
+
+def test_model_runtimes_match_the_mlflow_image():
+    """A model trained in Airflow is loaded by mlflow-serve, so both images pin the same minors."""
+    assert _runtime_pins("airflow") == _runtime_pins("mlflow")

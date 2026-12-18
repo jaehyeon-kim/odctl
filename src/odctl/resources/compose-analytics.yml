@@ -178,23 +178,33 @@ services:
     # ODCTL_HOST_GATEWAY=true makes that name resolve on Docker Engine.
     x-odctl-host-gateway: true
     # Trino appends /v1/chat/completions to the ai catalog's endpoint, so the
-    # start-up passes LLM_BASE_URL without its /v1 as LLM_ENDPOINT, then runs
-    # the image's own command.
+    # start-up passes LLM_BASE_URL without its /v1 as LLM_ENDPOINT. It copies the
+    # catalogs into place and leaves out the ai catalog when LLM_MODEL is empty,
+    # because Trino refuses an empty ai.model and would not start. Then it runs
+    # the image's own command. `set -e` stops the container when a step fails,
+    # rather than starting Trino with some catalogs missing.
     command:
       - sh
       - -c
       - >-
+        set -e;
         base="$${LLM_BASE_URL%/}";
         export LLM_ENDPOINT="$${base%/v1}";
+        rm -rf /etc/trino/catalog && mkdir /etc/trino/catalog;
+        cp /etc/trino/catalog-files/*.properties /etc/trino/catalog/;
+        [ -n "$${LLM_MODEL}" ] || rm /etc/trino/catalog/ai.properties;
         exec /usr/lib/trino/bin/launcher run --etc-dir /etc/trino
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx3G"
       # An OpenAI-compatible model server on the host, such as Ollama or LM Studio.
       LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
-      LLM_MODEL: ${LLM_MODEL:-llama3.2}
+      LLM_MODEL: ${LLM_MODEL:-}
     volumes:
-      # Mount the static catalogs
-      - ./trino/catalog:/etc/trino/catalog:ro
+      # The static catalogs, which the start-up copies to /etc/trino/catalog
+      - ./trino/catalog:/etc/trino/catalog-files:ro
+      # The image's config.properties with a longer query text limit, for
+      # Feast's Trino offline store.
+      - ./trino/config.properties:/etc/trino/config.properties:ro
       # File-based access control, which is what enables column masks and row
       # filters. No authenticator is configured, so Trino trusts the identity a
       # client claims and `trino --user analyst` is enough to exercise the rules.

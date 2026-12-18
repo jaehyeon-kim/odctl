@@ -2,6 +2,30 @@
 
 Each release, newest first: what changed, then under Upgrading what to change in commands, workspaces or clients that use the previous release. Releases up to 1.0.2 are described on [GitHub Releases](https://github.com/jaehyeon-kim/odctl/releases).
 
+## Version 1.14.0
+
+The Airflow image holds the libraries that the DAGs of the [benchtop](../labs.md) projects import, Feast reads large Iceberg tables through Trino, no model is set by default, and the stack moves to Feast 0.69.0 and PostgreSQL 19.
+
+- The Airflow image installs Optuna, SHAP, desflow with its Iceberg extra, PydanticAI with its OpenAI extra, dateparser, the Apache Kafka provider 3.1.0, and Evidently at the version of the `evidently` server, so a DAG imports them with no `_AIRFLOW_PIP_DEPS` ([Airflow DAGs from S3](../guides/airflow-dags.md)).
+- scikit-learn is pinned to 1.9 in the Airflow and MLflow images, so a pipeline pickled by a task loads in `mlflow-serve`. pandas is pinned to 2.3 in the MLflow image, the 2.x minor that Feast 0.69.0 allows.
+- The Airflow image and the Feast image install Feast's `trino` extra. A feature repository can use Feast's Trino offline store, which runs the point-in-time join in odctl's Trino instead of copying each Iceberg table into the caller's memory ([Through Trino for Large Tables](../guides/feast-iceberg.md#through-trino-for-large-tables)). Trino's `query.max-length` is raised to 1,000,000,000 characters, because Feast sends a read's entity rows as one statement.
+- `MODEL_URI` can be set in the shell for `odctl up mlflow` and `odctl recreate mlflow`, as `TAG` can, with or without a workspace. A line in `.env` still works, and the shell value overrides it ([Serve the Model](../guides/mlflow.md#serve-the-model)).
+- `feast-serve` runs with `--max-requests 0`. By default its one worker restarted after 1000 requests, and a `/push` sent during the restart was lost.
+- `LLM_MODEL` has no default, and Trino starts without its `ai` catalog until a model is set ([Local Models](../guides/local-models.md)). The `.env` template writes `LLM_BASE_URL` empty, which reaches Ollama on your machine, and leaves out the webhook encryption key, which MLflow takes from its compose file.
+- Kafka, Kafka Connect, OpenMetadata's server and its Elasticsearch no longer take their whole heap at start (`-Xms` removed). Each heap grows as the service needs it, up to the same maximum as before. In a `kafka-lite` stack with no connectors, Connect fell from 1.66 GiB to 0.83 GiB and Kafka from 0.68 GiB to 0.43 GiB.
+- Feast is 0.69.0, PostgreSQL is 19 with pgvector 1.0.0, the Iceberg REST catalog runs on Zulu 25, and the deps image resolves its jars with Gradle 9.9.
+
+### Upgrading
+
+- PostgreSQL moves to 19, which cannot open a volume made by 18. Run `odctl down --volumes` before the first `odctl up` on this release.
+- `LLM_MODEL` has no default. Set it in the shell or `.odctl/.env` to use Trino's AI functions or any service that calls a model. A workspace made earlier keeps its `LLM_MODEL`, `LLM_BASE_URL` and webhook key lines, and they still work.
+- The Airflow image moves `litellm` from 1.85.7 to 1.108.0, `openai` from 2.54.0 to 3.73.0, `filelock` from 4.2.6 to 3.32.7 and `huggingface_hub` from 2.4.0 to 1.33.0, as pip resolved them with the new libraries: PydanticAI's OpenAI extra needs `openai` 3, which `litellm` 1.85.7 does not allow. A DAG that calls `openai` 2 must move to `openai` 3.
+- The Airflow image moves `duckdb` from 2.0.1 to 1.5.6, because Feast 0.69.0 requires a `duckdb` below 2. A project that pins `duckdb` 2 beside `feast[duckdb]` 0.69.0 must pin a 1.x release.
+- The MLflow image moves pandas from 3.1.0 to 2.3.3.
+- A DAG that installs these libraries through `_AIRFLOW_PIP_DEPS` can drop them.
+- Trino's raised `query.max-length` and its start without the `ai` catalog come from the new `compose-analytics.yml` and the new workspace file `trino/config.properties`. A workspace made earlier has neither until `odctl init --force`, and that command writes `LLM_MODEL` empty, so set it again if you use one.
+- A workspace made by `odctl init` before this release keeps its old compose files and `.env`. Run `odctl init --force` to copy the new files; it replaces your edits. A running profile gets the new settings when it is next started with `odctl up`, or at once with `odctl recreate <profile>`.
+
 ## Version 1.13.0
 
 OpenMetadata 2.1.1 with a new password for its four logins, updated SeaweedFS, PostgreSQL and Grafana images, and an example that raises a running container's memory limit.

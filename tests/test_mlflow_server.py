@@ -3,6 +3,9 @@
 Nothing here needs Docker.
 """
 
+import shutil
+
+import pytest
 import yaml
 
 from odctl.config import get_internal_resources_dir
@@ -30,17 +33,20 @@ def test_job_workers_call_the_gateway_at_an_allowed_host():
 def test_webhooks_reach_the_odctl_network_with_one_key_for_both_workers():
     # Every container on the odctl network has a private address, which MLflow
     # refuses by default, and each of the two workers would make its own key
-    # without a fixed one, so a secret saved by one fails in the other.
+    # without a fixed one, so a secret saved by one fails in the other. The key is
+    # the compose fallback; the .env template does not write it.
     from odctl.workspace import ENV_FILE
 
     env = _mlflow()["environment"]
     assert env["MLFLOW_WEBHOOK_ALLOWED_SCHEMES"] == "http,https"
     assert env["MLFLOW_WEBHOOK_ALLOW_PRIVATE_IPS"] == "true"
-    written = {key: value for group in ENV_FILE for _, key, value in group}
-    key = written["MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY"].strip('"')
-    assert env["MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY"] == (
-        "${MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY:-" + key + "}"
-    )
+    written = {key for group in ENV_FILE for _, key, _ in group}
+    assert "MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY" not in written
+    value = env["MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY"]
+    prefix = "${MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY:-"
+    assert value.startswith(prefix) and value.endswith("}")
+    key = value.removeprefix(prefix).removesuffix("}")
+    assert key == "wZgbKtJxL3XIo5tLTQ6XJhSehg27c2vW7pJ7-c_fBxo="
     # A Fernet key is 32 bytes in URL-safe base64.
     import base64
 
@@ -66,3 +72,27 @@ def test_gateway_endpoints_reach_a_model_server_on_the_host():
     env = _mlflow()["environment"]
     assert env["MLFLOW_GATEWAY_API_BASE_ALLOWED_SCHEMES"] == "http,https"
     assert env["MLFLOW_GATEWAY_API_BASE_ALLOW_PRIVATE_IPS"] == "true"
+
+
+@pytest.mark.parametrize("workspace", [False, True], ids=["no workspace", "workspace"])
+def test_model_uri_from_the_shell_reaches_mlflow_serve(
+    tmp_path, monkeypatch, workspace
+):
+    """MODEL_URI set in the shell overrides a .env line, with or without a
+    workspace, and mlflow-serve takes it from the compose file."""
+    from odctl.docker import interpolation_env
+
+    serve = yaml.safe_load((RESOURCES / "compose-mlops.yml").read_text())["services"][
+        "mlflow-serve"
+    ]
+    assert serve["environment"]["MODEL_URI"] == "${MODEL_URI:-}"
+    monkeypatch.chdir(tmp_path)
+    if workspace:
+        (tmp_path / ".odctl").mkdir()
+        shutil.copy(RESOURCES / "compose-mlops.yml", tmp_path / ".odctl")
+        (tmp_path / ".odctl" / ".env").write_text('MODEL_URI="models:/old@champion"\n')
+    monkeypatch.setenv("MODEL_URI", "models:/demo-model@champion")
+    assert (
+        interpolation_env("compose-mlops.yml")["MODEL_URI"]
+        == "models:/demo-model@champion"
+    )

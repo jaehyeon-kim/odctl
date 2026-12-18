@@ -257,16 +257,16 @@ stacks:
         • MLflow Tracking UI & Artifact Registry Server:
           * External (host): http://127.0.0.1:5004
           * Internal (Docker): http://mlflow:5000
-        • MLflow Model Scoring Server, idle until MODEL_URI in .env names a model;
-          run `odctl recreate mlflow` after setting it. It loads the model once,
+        • MLflow Model Scoring Server, idle until MODEL_URI names a model;
+          run `MODEL_URI=models:/<name>@<alias> odctl recreate mlflow`. It loads the model once,
           when it starts, so a new version behind the same alias needs
           `odctl restart mlflow`, and the server answers nothing for about 16 seconds:
           * External (host): http://127.0.0.1:5003/invocations
           * Internal (Docker): http://mlflow-serve:5003/invocations
         • Liveness: http://127.0.0.1:5003/ping and http://127.0.0.1:5003/health
         • Webhooks reach http and private addresses, such as a receiver container
-          on the odctl network; secrets are encrypted with
-          MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY from .env.
+          on the odctl network; secrets are encrypted with a fixed
+          MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY, which the shell or .env can override.
         • AI Gateway budgets are counted in Valkey, shared by both server workers,
           under keys that start with mlflow:budget:.
       feast: |
@@ -306,7 +306,7 @@ stacks:
         • Push reports with RemoteWorkspace("http://127.0.0.1:8089") from the
           host, or RemoteWorkspace("http://evidently:8000") from a container.
           Reports are computed by the client, so it needs evidently==0.7.23 and pandas<3.1.
-          In Airflow, set _AIRFLOW_PIP_DEPS="evidently==0.7.23" in .env.
+          The Airflow image has both.
         • Projects, reports, dashboards and datasets: the evidently database
           on Postgres.
         • Settings: evidently/config.yaml in the workspace.

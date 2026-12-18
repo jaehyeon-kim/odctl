@@ -277,8 +277,8 @@ def test_client_versions_in_guides_match_the_stack():
 
     text = (guides / "evidently-reports.md").read_text()
     assert set(re.findall(r"evidently==([\d.]+)", text)) == {evidently}
-    text = (guides / "telemetry.md").read_text()
-    assert set(re.findall(r"evidently==([\d.]+)", text)) == {evidently}
+    airflow = (res / "docker" / "airflow" / "Dockerfile").read_text()
+    assert one(r"evidently==([\d.]+)", airflow, "airflow Dockerfile") == evidently
     for page in ("feast-iceberg.md", "feast-vector-retrieval.md"):
         text = (guides / page).read_text()
         assert set(re.findall(r"feast\[[^\]]*\]==([\d.]+)", text)) == {feast}, page

@@ -123,19 +123,13 @@ with DAG(
     check_drift()
 ```
 
-The DAG needs Evidently in the Airflow container. odctl installs the packages in `_AIRFLOW_PIP_DEPS` when Airflow starts, as [Evidently Reports](evidently-reports.md#from-another-container) explains, so set the key and start Airflow. Run this in the folder that holds your `.odctl` workspace:
-
-```bash title="docs/snippets/telemetry/commands.sh:drift-env"
-sed -i.bak 's|^_AIRFLOW_PIP_DEPS=.*|_AIRFLOW_PIP_DEPS="evidently==0.7.23"|' .odctl/.env
-```
-
-The command prints nothing and leaves the old file as `.odctl/.env.bak`.
+The DAG needs Evidently in the Airflow container, and odctl's Airflow image has it, as [Evidently Reports](evidently-reports.md#from-another-container) explains. Start Airflow:
 
 ```bash title="docs/snippets/telemetry/commands.sh:drift-up"
 odctl up airflow
 ```
 
-The command prints each container it starts and ends with `All requested profiles successfully started!`. If Airflow is already running, run `odctl recreate airflow` instead, because a restart does not read `.env` again, as [Apply a Change](../how-it-works.md#apply-a-change) explains. Copy the DAG into the Airflow container and upload it to `s3://airflow/dags`, as [Airflow DAGs from S3](airflow-dags.md#upload-a-dag) does:
+The command prints each container it starts and ends with `All requested profiles successfully started!`. Copy the DAG into the Airflow container and upload it to `s3://airflow/dags`, as [Airflow DAGs from S3](airflow-dags.md#upload-a-dag) does:
 
 ```bash title="docs/snippets/telemetry/commands.sh:drift-upload"
 docker cp drift_check.py airflow:/tmp/drift_check.py

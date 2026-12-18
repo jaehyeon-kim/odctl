@@ -134,7 +134,7 @@ how_it_works_trino() {
   retry 30 5 http_ok "http://127.0.0.1:8080/v1/info" || fail "Trino did not answer on 8080 after the port was put back"
 }
 how_it_works_airflow() {
-  how_it_works_edit airflow-deps .odctl/.env airflow '^1\.4\.3$'
+  how_it_works_edit airflow-deps .odctl/.env airflow '^3\.0\.4$'
 }
 
 # Metrics: nothing else here reads a metrics endpoint, so a change that breaks
@@ -773,12 +773,6 @@ smoke_model_server() {
   pass "mlflow-serve waiting idle with MODEL_URI empty"
   mlflow_snippet register-model >/dev/null 2>&1 || fail "could not register a model to serve"
 
-  [ -f .odctl/.env ] || fail "no .odctl/.env to set MODEL_URI in"
-  # A fresh line rather than an edit in place, so this works whether or not the
-  # generated template still carries a MODEL_URI key.
-  sed -i'' -e '/^MODEL_URI=/d' .odctl/.env
-  cat "$SNIPPETS/mlflow/model-uri.env" >> .odctl/.env
-
   # Assert on the response body. A scoring failure answers 400 with the error
   # in the body, and curl without --fail still exits 0 on it. The
   # model can still be loading when `odctl up` returns, so wait and run again.
@@ -792,6 +786,17 @@ smoke_model_server() {
     *'"predictions"'*) pass "served models:/demo-model@champion and scored: $(tail -1 <<<"$got")" ;;
     *) fail "/invocations returned no predictions: ${got:-<empty>}" ;;
   esac
+
+  # A MODEL_URI line in .odctl/.env still works, with nothing set in the shell.
+  if [ -f .odctl/.env ]; then
+    sed -i.bak 's|^MODEL_URI=.*|MODEL_URI="models:/demo-model@champion"|' .odctl/.env
+    (unset MODEL_URI; odctl recreate mlflow >/dev/null 2>&1) || fail "could not recreate mlflow with MODEL_URI in .env"
+    mv .odctl/.env.bak .odctl/.env
+    [ "$(docker exec mlflow-serve printenv MODEL_URI 2>/dev/null)" = "models:/demo-model@champion" ] \
+      || fail "a MODEL_URI line in .odctl/.env did not reach mlflow-serve"
+    retry 30 5 http_ok "http://127.0.0.1:5003/ping" || fail "mlflow-serve did not load the model named in .env"
+    pass "a MODEL_URI line in .odctl/.env reached mlflow-serve, which loaded the model"
+  fi
 
   # The server resolves the alias once, at start. Register a second version
   # whose trees split, so that it predicts differently. That moves champion to
@@ -836,10 +841,35 @@ smoke_model_features() {
   retry 12 5 curl -fsS -X POST http://127.0.0.1:6566/push -H 'Content-Type: application/json' \
     -d "{\"push_source_name\": \"driver_push\", \"allow_registry_cache\": false, \"df\": {\"driver_id\": [1001], \"conv_rate\": [0.9], \"event_timestamp\": [\"$now\"]}}" \
     >/dev/null 2>&1 || fail "could not push a feature value to Feast"
+  # feast-serve runs with --max-requests 0. With Feast's default of 1000 its one
+  # worker restarted after 1000 requests and lost a push sent during the
+  # restart, so 1100 pushes, one request each, must all read back.
+  local missing
+  missing=$(python3 - <<'PY'
+import json, urllib.request
+from datetime import datetime, timezone
+
+def post(path, body):
+    req = urllib.request.Request(f"http://127.0.0.1:6566/{path}", json.dumps(body).encode(),
+                                 {"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r) if path.startswith("get") else r.status
+
+ids = list(range(20000, 21100))
+now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+for i in ids:
+    post("push", {"push_source_name": "driver_push", "allow_registry_cache": True, "to": "online",
+                  "df": {"driver_id": [i], "conv_rate": [0.5], "event_timestamp": [now]}})
+got = post("get-online-features", {"features": ["driver_pushed:conv_rate"], "entities": {"driver_id": ids}})
+values = got["results"][1]["values"]
+print(sum(v is None for v in values))
+PY
+) || fail "the 1100 pushes to feast-serve failed: $missing"
+  [ "$missing" = "0" ] || fail "$missing of 1100 pushed rows are missing from the online store"
+  pass "feast-serve took 1100 pushes, one request each, and every row read back"
   mlflow_snippet features-model >/dev/null 2>&1 || fail "could not register the features model"
-  sed -i'' -e '/^MODEL_URI=/d' .odctl/.env
-  cat "$SNIPPETS/mlflow/model-uri-features.env" >> .odctl/.env
-  odctl recreate mlflow >/dev/null 2>&1 || fail "could not recreate mlflow-serve with the features model"
+  run_snippet mlflow/commands.sh features-serve >/dev/null 2>&1 \
+    || fail "could not recreate mlflow-serve with the features model"
   retry 30 5 http_ok "http://127.0.0.1:5003/ping" || fail "no HTTP response from :5003 for the features model"
   local got
   # feast-serve caches its registry for up to a minute after apply, and until it
@@ -871,8 +901,8 @@ sys.exit(0 if reply.get("mlflow_uri") == "http://127.0.0.1:5004" and "error" not
 # secret saved by one could not be read by the other (InvalidToken). Six events
 # across two workers would hit that, so every one must arrive signed.
 smoke_mlflow_webhook() {
-  snippet_says mlflow/commands.sh webhook-key -E '^MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY=".+"$' \
-    || fail "odctl init wrote no MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY"
+  [ -n "$(docker exec mlflow printenv MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY)" ] \
+    || fail "the mlflow service has no MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY"
   local dir log want
   dir=$(mktemp -d)
   cp "$SNIPPETS/mlflow/webhook_receiver.py" "$dir/"
@@ -936,11 +966,14 @@ llm_stub_up() {
 # A gateway endpoint on a model server on the host needs http and private
 # addresses allowed, which MLflow refuses by default.
 smoke_mlflow_gateway_host() {
-  local base out
+  local base model out
   base=$(docker exec mlflow printenv LLM_BASE_URL 2>/dev/null)
   [ -n "$base" ] || fail "the mlflow container has no LLM_BASE_URL"
   llm_stub_up "$base"
-  out=$(LLM_BASE_URL="$base" LLM_MODEL="$(docker exec mlflow printenv LLM_MODEL)" mlflow_snippet gateway-host 2>&1) \
+  # LLM_MODEL has no default; the stub serves the model llm_stub.py names.
+  model=$(docker exec mlflow printenv LLM_MODEL 2>/dev/null)
+  model=${model:-$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import llm_stub; print(llm_stub.MODEL)' "$(dirname "$0")")}
+  out=$(LLM_BASE_URL="$base" LLM_MODEL="$model" mlflow_snippet gateway-host 2>&1) \
     || fail "the gateway endpoint on $base failed: $(tail -5 <<<"$out")"
   [ -n "$(tail -1 <<<"$out")" ] || fail "the gateway endpoint on $base gave an empty reply"
   pass "a gateway endpoint on $base answered: $(tail -1 <<<"$out")"
@@ -1049,6 +1082,40 @@ sys.exit(0 if ok else 1)
 # The container was healthy through all of it. Only a DAG run reaching success
 # catches that, so this drives one the whole way: into s3://airflow, through the
 # S3 DAG bundle, past the parser, to a task that actually executes.
+# The libraries the Airflow image installs for the benchtop projects' DAGs load
+# with no _AIRFLOW_PIP_DEPS, and the Kafka client reaches a broker: one message
+# produced and consumed from the Airflow container.
+smoke_airflow_libraries() {
+  [ -z "$(docker exec airflow printenv _AIRFLOW_PIP_DEPS 2>/dev/null)" ] \
+    || fail "_AIRFLOW_PIP_DEPS is set in the airflow container, so the import check proves nothing"
+  docker exec airflow python -c "import evidently, confluent_kafka, optuna, desflow, pydantic_ai, dateparser" \
+    || fail "the Airflow image cannot import evidently, confluent_kafka, optuna, desflow, pydantic_ai and dateparser"
+  pass "evidently, confluent_kafka, optuna, desflow, pydantic_ai and dateparser import with _AIRFLOW_PIP_DEPS empty"
+
+  odctl up kafka-lite >/dev/null 2>&1 || fail "could not start kafka-lite for the Airflow Kafka check"
+  retry 30 5 kafka_topic --list >/dev/null 2>&1 || fail "broker never became reachable"
+  local out
+  out=$(docker exec airflow python -c '
+import uuid
+from confluent_kafka import Consumer, Producer
+topic, value = "airflow-smoke", uuid.uuid4().hex
+p = Producer({"bootstrap.servers": "broker-1:19092"})
+p.produce(topic, value.encode())
+p.flush(30)
+c = Consumer({"bootstrap.servers": "broker-1:19092", "group.id": value, "auto.offset.reset": "earliest"})
+c.subscribe([topic])
+for _ in range(60):
+    m = c.poll(1)
+    if m is not None and m.error() is None and m.value().decode() == value:
+        print("read", value)
+        break
+c.close()
+' 2>&1)
+  grep -q "^read " <<<"$out" || { echo "$out" | tail -5; fail "the Airflow container did not read back the message it produced"; }
+  pass "the Airflow container produced a message to Kafka and read it back"
+  odctl down kafka-lite --volumes --yes >/dev/null 2>&1
+}
+
 smoke_airflow() {
   retry 60 5 http_ok "http://127.0.0.1:8085/api/v2/monitor/health" \
     || fail "no HTTP response from :8085"
@@ -1377,17 +1444,14 @@ smoke_telemetry_alerts() {
     || fail "grafana's API does not list the shipped alert rule"
   pass "grafana lists the shipped alert rule"
 
-  # Compose reads a shell variable before .env, and odctl runs docker compose with its
-  # own environment, so setting the key in this shell has the effect of the guide's
-  # .env line without editing the workspace. The version is the Evidently server's.
+  # The Airflow image installs Evidently, at the version of the Evidently server.
   local evidently
   evidently=$(grep -oE 'evidently/evidently-service:[0-9.]+' \
     "$SNIPPETS/../../src/odctl/resources/compose-mlops.yml" | head -1 | cut -d: -f2)
-  _AIRFLOW_PIP_DEPS="evidently==$evidently" odctl up airflow >/dev/null 2>&1 \
-    || fail "could not start airflow with Evidently installed"
+  odctl up airflow >/dev/null 2>&1 || fail "could not start airflow"
   retry 60 5 http_ok "http://127.0.0.1:8085/api/v2/monitor/health" || fail "airflow never answered on :8085"
-  docker exec airflow python -c 'import evidently' >/dev/null 2>&1 \
-    || fail "the key set in the shell did not install Evidently in the Airflow container"
+  [ "$(docker exec airflow python -c 'import evidently; print(evidently.__version__)' 2>/dev/null)" = "$evidently" ] \
+    || fail "the Airflow image does not hold the Evidently version of the server, $evidently"
 
   # A DAG that always fails, as the first failed run of a DAG the rule has not seen.
   local work="${TMPDIR:-/tmp}/odctl-telemetry-smoke"
@@ -2252,6 +2316,24 @@ PYONLINE
   run_step "the online read from valkey returned the wrong values" "$py" online.py
   pass "get_online_features read the materialised values from valkey"
 
+  # The guide's Trino offline store over the same table, in its own project, as
+  # the guide's second repository has.
+  odctl up trino >/dev/null 2>&1 || fail "could not start trino for the Feast Trino read"
+  VIRTUAL_ENV="$work/.venv" uv pip install -q "feast[trino]==$(feast_version)" >/dev/null 2>&1 \
+    || fail "could not install feast's trino extra"
+  cp -r "$SNIPPETS/feast-iceberg/trino_repo" "$work/"
+  sed 's/^project: demo_trino$/project: trino_smoke/' "$work/trino_repo/feature_store.yaml" \
+    > "$work/feature_store.yaml" && mv "$work/feature_store.yaml" "$work/trino_repo/feature_store.yaml"
+  snippet feast-iceberg/steps.py trino-read > "$work/read_trino.py"
+  run_step "feast apply failed on the Trino repository" \
+    env PATH="$work/.venv/bin:$PATH" bash -e -o pipefail -c "$(snippet feast-iceberg/commands.sh trino-apply)"
+  local trino_read
+  trino_read=$(cd "$work" && "$py" read_trino.py 2>"$log" | tail -1) \
+    || { tail -25 "$log"; fail "the read through the Trino offline store failed"; }
+  [ "$trino_read" = "{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}" ] \
+    || fail "the read through the Trino offline store returned $trino_read"
+  pass "get_historical_features read Iceberg through Trino, with the DuckDB read's values"
+
   # Vector retrieval, from the vector page: a second repository, with
   # PostgreSQL and pgvector as its online store. Its own project, because the
   # Runnable Example registers vector_demo afterwards.
@@ -2814,6 +2896,17 @@ case "$PROFILE" in
   ch-full)               smoke_ch_full ;;
   trino)
     smoke_trino; how_it_works_trino
+    # Trino loads its ai catalog only when LLM_MODEL is set. A new workspace
+    # leaves it empty; the local models guide, run by an earlier profile in the
+    # same group, sets it.
+    if [ -z "$(docker exec trino printenv LLM_MODEL 2>/dev/null)" ]; then
+      catalogs=$(run_snippet trino-metabase/commands.sh catalogs 2>/dev/null) \
+        || fail "SHOW CATALOGS failed on trino"
+      if tr -d '"' <<<"$catalogs" | grep -qx ai; then
+        fail "trino loaded its ai catalog with LLM_MODEL empty"
+      fi
+      pass "trino started without its ai catalog while LLM_MODEL is empty"
+    fi
     smoke_host_llm trino; smoke_host_llm_trino ;;
   deps)       smoke_deps ;;
   postgres|storage|catalog|valkey) smoke_infra ;;
@@ -2821,7 +2914,7 @@ case "$PROFILE" in
     smoke_metabase; run_example trino-metabase '"status":"ok"'
     smoke_host_llm metabase; smoke_host_llm_metabase ;;
   airflow)
-    smoke_airflow; run_example airflow-dags 'success'; how_it_works_airflow
+    smoke_airflow; smoke_airflow_libraries; run_example airflow-dags 'success'; how_it_works_airflow
     smoke_host_llm airflow; smoke_host_llm_airflow ;;
   temporal)   smoke_temporal ;;
   mlflow)

@@ -38,8 +38,8 @@ A server on `0.0.0.0` also accepts connections from your local network. Keep the
 
 `odctl init` writes three keys to `.odctl/.env`:
 
-- `LLM_BASE_URL` is the server's OpenAI-compatible base URL as the containers reach it. It is `http://host.docker.internal:11434/v1` by default, Ollama's address.
-- `LLM_MODEL` is the model the services call when the code does not name one, such as Trino's `ai` catalog. It is `llama3.2` by default; [Call the Model from a Container](#call-the-model-from-a-container) sets it to a model your server has.
+- `LLM_BASE_URL` is the server's OpenAI-compatible base URL as the containers reach it. It is empty by default, which means `http://host.docker.internal:11434/v1`, Ollama's address.
+- `LLM_MODEL` is the model the services call when the code does not name one, such as Trino's `ai` catalog. It is empty by default, so no service has a model until you set one, and Trino starts without its `ai` catalog. [Call the Model from a Container](#call-the-model-from-a-container) sets it to a model your server has.
 - `ODCTL_HOST_GATEWAY` is empty by default. Set it to `true` where Docker does not resolve `host.docker.internal` by itself. odctl then adds `host.docker.internal:host-gateway` to the services that call the server, and to no other.
 
 | Platform | Engine | Set `ODCTL_HOST_GATEWAY` | Tested | What the vendor's docs say |
@@ -199,7 +199,7 @@ MLflow's AI Gateway can route an endpoint to the server on the host. [Call a Mod
 
 ## Use the Model in Trino
 
-Trino's catalog `ai`, in `.odctl/trino/catalog/ai.properties`, gives SQL functions such as `ai_gen`, `ai_classify` and `ai_translate` in its `ai` schema ([AI functions](https://trino.io/docs/484/functions/ai.html)). Each call sends a chat request to the server on the host. Trino adds `/v1/chat/completions` to the catalog's endpoint, so the `trino` service passes `LLM_BASE_URL` without its `/v1`. The catalog reads its model from `LLM_MODEL`. If Trino is not running, start it with `odctl up trino`, which reads the new `.env`; `odctl recreate` does not start the profiles Trino needs. If it is running, recreate it after the change to `.env` above:
+Trino's catalog `ai`, in `.odctl/trino/catalog/ai.properties`, gives SQL functions such as `ai_gen`, `ai_classify` and `ai_translate` in its `ai` schema ([AI functions](https://trino.io/docs/484/functions/ai.html)). Each call sends a chat request to the server on the host. Trino adds `/v1/chat/completions` to the catalog's endpoint, so the `trino` service passes `LLM_BASE_URL` without its `/v1`. The catalog reads its model from `LLM_MODEL`. When `LLM_MODEL` is empty, the `trino` service leaves the catalog out, because Trino refuses a catalog with no model and would not start. If Trino is not running, start it with `odctl up trino`, which reads the new `.env`; `odctl recreate` does not start the profiles Trino needs. If it is running, recreate it after the change to `.env` above:
 
 ```bash title="docs/snippets/local-models/commands.sh:trino-model"
 # Recreate Trino so that its ai catalog reads LLM_MODEL from .env.

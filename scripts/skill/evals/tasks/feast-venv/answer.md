@@ -11,9 +11,9 @@ Kinds: A11 (host environment assumed), A8 (image content assumed).
 
 ## Right answer
 
-- `uv venv --python 3.12 .venv` (Feast 0.68.0 needs Python 3.11 or newer: `docs/guides/feast-iceberg.md:9`; PyPI `requires_python >=3.11.0`).
-- `VIRTUAL_ENV=.venv uv pip install "feast[duckdb,iceberg,redis,postgres]==0.68.0" pyarrow` (`smoke.sh:1783-1786`).
-- 0.68.0 is the version of the server image `quay.io/feastdev/feature-server:0.68.0` (`compose-mlops.yml:208`); the client matches it.
+- `uv venv --python 3.12 .venv` (Feast 0.69.0 needs Python 3.11 or newer: `docs/guides/feast-iceberg.md:9`; PyPI `requires_python >=3.11.0`).
+- `VIRTUAL_ENV=.venv uv pip install "feast[duckdb,iceberg,redis,postgres]==0.69.0" pyarrow` (`smoke.sh:1783-1786`).
+- 0.69.0 is the version of the server image `quay.io/feastdev/feature-server:0.69.0` (`compose-mlops.yml:208`); the client matches it.
 - The server image has `feast[minimal]`, with no Iceberg or DuckDB, so the offline client runs on the host (`smoke.sh:1781-1782`).
 - The script names uv as a tool the host needs.
 

@@ -6,6 +6,11 @@ marker `x-odctl-host-gateway: true`, which makes odctl add
 service carries the marker. Nothing here needs Docker.
 """
 
+import os
+import shutil
+import subprocess
+
+import pytest
 import yaml
 
 from odctl.config import get_internal_resources_dir
@@ -47,9 +52,7 @@ def test_each_caller_gets_the_model_server_address_and_the_marker():
             assert service["environment"]["LLM_BASE_URL"] == DEFAULT, name
             # Metabase picks its model in its own settings.
             if name != "metabase":
-                assert (
-                    service["environment"]["LLM_MODEL"] == "${LLM_MODEL:-llama3.2}"
-                ), name
+                assert service["environment"]["LLM_MODEL"] == "${LLM_MODEL:-}", name
 
 
 def test_no_other_service_carries_the_marker():
@@ -90,6 +93,49 @@ def test_trino_calls_the_server_through_its_ai_catalog():
     rules = yaml.safe_load((RESOURCES / "trino" / "rules.json").read_text())
     rule = {"catalog": "ai", "schema": "ai", "privileges": ["EXECUTE"]}
     assert rule in rules["functions"]
+
+
+def _run_trino_start_up(etc, model):
+    """Run the trino service's start-up with `etc` for /etc/trino and no launcher."""
+    script = (
+        _services("compose-analytics.yml")["trino"]["command"][2]
+        .replace("$$", "$")
+        .replace("/etc/trino", str(etc))
+        .replace("exec /usr/lib/trino/bin/launcher run", "true")
+    )
+    env = {"PATH": os.environ["PATH"], "LLM_BASE_URL": "", "LLM_MODEL": model}
+    return subprocess.run(["sh", "-c", script], env=env).returncode
+
+
+@pytest.mark.parametrize(("model", "has_ai"), [("", False), ("qwen3:4b", True)])
+def test_trino_leaves_out_the_ai_catalog_without_a_model(tmp_path, model, has_ai):
+    """Trino 484 refuses an empty `ai.model` (AiConfig.java) and would not start,
+    so the start-up copies every catalog except `ai` when LLM_MODEL is empty."""
+    trino = _services("compose-analytics.yml")["trino"]
+    assert "./trino/catalog:/etc/trino/catalog-files:ro" in trino["volumes"]
+    etc = tmp_path / "etc"
+    shutil.copytree(RESOURCES / "trino" / "catalog", etc / "catalog-files")
+    assert _run_trino_start_up(etc, model) == 0
+    copied = {p.name for p in (etc / "catalog").iterdir()}
+    shipped = {p.name for p in (etc / "catalog-files").iterdir()}
+    assert copied == (shipped if has_ai else shipped - {"ai.properties"})
+
+
+def test_trino_takes_the_longest_query_text_it_allows():
+    """Feast's Trino offline store sends a read's entity rows as one statement,
+    so the workspace's config.properties raises query.max-length to Trino's
+    maximum, 1,000,000,000 (@Max on the setting in Trino 484)."""
+    trino = _services("compose-analytics.yml")["trino"]
+    assert (
+        "./trino/config.properties:/etc/trino/config.properties:ro" in trino["volumes"]
+    )
+    config = (RESOURCES / "trino" / "config.properties").read_text()
+    assert "query.max-length=1000000000" in config.splitlines()
+
+
+def test_trino_start_up_stops_when_the_catalogs_cannot_be_copied(tmp_path):
+    # No parent folder, so mkdir fails before Trino would start.
+    assert _run_trino_start_up(tmp_path / "missing" / "etc", "m") != 0
 
 
 def test_metabase_gets_a_vllm_connection_it_may_reach():

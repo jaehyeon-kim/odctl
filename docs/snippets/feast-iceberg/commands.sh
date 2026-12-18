@@ -10,7 +10,7 @@ odctl up flink-lite
 
 # --8<-- [start:install]
 odctl up feast
-pip install "feast[duckdb,iceberg,redis,postgres]==0.68.0" pyarrow
+pip install "feast[duckdb,iceberg,redis,postgres]==0.69.0" pyarrow
 # --8<-- [end:install]
 
 # --8<-- [start:catalog-env]
@@ -28,6 +28,16 @@ export PYICEBERG_CATALOG__ODCTL__S3__REGION=us-east-1
 feast -c feature_repo apply --skip-source-validation
 feast -c feature_repo materialize-incremental "$(date -u +%Y-%m-%dT%H:%M:%S)"
 # --8<-- [end:apply-materialize]
+
+# --8<-- [start:trino-install]
+odctl up trino
+pip install "feast[trino]==0.69.0"
+# --8<-- [end:trino-install]
+
+# --8<-- [start:trino-apply]
+docker exec trino trino --execute "CREATE SCHEMA IF NOT EXISTS iceberg.feast"
+feast -c trino_repo apply
+# --8<-- [end:trino-apply]
 
 # --8<-- [start:up-airflow]
 odctl up airflow
@@ -96,5 +106,5 @@ curl -s -X POST http://127.0.0.1:6566/get-online-features \
 # --8<-- [end:serve-read]
 
 # --8<-- [start:registry-install]
-pip install "feast[remote]==0.68.0"
+pip install "feast[remote]==0.69.0"
 # --8<-- [end:registry-install]

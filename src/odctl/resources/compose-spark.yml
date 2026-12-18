@@ -21,7 +21,7 @@ x-spark-base: &spark-base
     SPARK_WORKER_MEMORY: "1500m"
     # An OpenAI-compatible model server on the host, such as Ollama or LM Studio.
     LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
-    LLM_MODEL: ${LLM_MODEL:-llama3.2}
+    LLM_MODEL: ${LLM_MODEL:-}
 
 services:
   spark-master:

@@ -10,7 +10,7 @@ The Feast client needs Python 3.11 or newer. Start the profile and install the c
 
 ```bash title="docs/snippets/feast-iceberg/commands.sh:install"
 odctl up feast
-pip install "feast[duckdb,iceberg,redis,postgres]==0.68.0" pyarrow
+pip install "feast[duckdb,iceberg,redis,postgres]==0.69.0" pyarrow
 ```
 
 | Endpoint | Address |
@@ -230,6 +230,89 @@ print(fs.get_online_features(
 
 It prints `{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}`. Driver 1001 reads `0.6000000238418579` instead if you ran the DAG in [On a Schedule](#on-a-schedule).
 
+### Through Trino for Large Tables
+
+The DuckDB offline store copies the whole Iceberg table into the memory of the process that calls `get_historical_features`, with no column selection and no filter (`ibis.memtable(table.scan().to_arrow())` in Feast's `duckdb.py`). The Airflow container has 3 GiB of memory, and Docker lets it use the same amount again as swap, when the host has swap. In it, one read of a table with an id, a time and ten double columns finished at 32 million rows (2.8 GB of Parquet), and was killed for memory at 40 million rows.
+
+Feast's Trino offline store runs the point-in-time join as SQL in Trino, over the same Iceberg tables. The calling process receives only the joined rows. DuckDB stays the default. Switch a repository to Trino when its tables approach that size. Start the `trino` profile and add the `trino` extra to the client:
+
+```bash title="docs/snippets/feast-iceberg/commands.sh:trino-install"
+odctl up trino
+pip install "feast[trino]==0.69.0"
+```
+
+One repository has one offline store type, so save a second repository as `trino_repo`, with its own project. Save this file as `trino_repo/feature_store.yaml`:
+
+```yaml title="docs/snippets/feast-iceberg/trino_repo/feature_store.yaml"
+project: demo_trino
+provider: local
+registry:
+  registry_type: sql
+  path: postgresql+psycopg://user:password@127.0.0.1:5432/feast
+offline_store:
+  type: trino
+  host: 127.0.0.1
+  port: 8080
+  catalog: iceberg
+  user: user
+  connector:
+    type: iceberg
+    file_format: parquet
+online_store:
+  type: redis
+  connection_string: "127.0.0.1:6379,username=user,password=password"
+entity_key_serialization_version: 3
+```
+
+`catalog: iceberg` is Trino's catalog over the same REST catalog. Feast requires `file_format` for the Iceberg connector, because it writes the entity rows of each read to a table in the `feast` schema of that catalog and drops the table afterwards. Save the definitions as `trino_repo/definitions.py`. A `TrinoSource` takes the place of the `IcebergSource`, and names the table by its namespace and name:
+
+```python title="docs/snippets/feast-iceberg/trino_repo/definitions.py"
+from datetime import timedelta
+from feast import Entity, FeatureView, Field
+from feast.types import Float32
+from feast.value_type import ValueType
+from feast.infra.offline_stores.contrib.trino_offline_store.trino_source import TrinoSource
+
+driver = Entity(name="driver", join_keys=["driver_id"], value_type=ValueType.INT64)
+src = TrinoSource(
+    name="driver_stats", table="demo.driver_stats", timestamp_field="event_timestamp",
+)
+fv = FeatureView(
+    name="driver_stats", entities=[driver], ttl=timedelta(days=365),
+    schema=[Field(name="conv_rate", dtype=Float32)], source=src, online=True,
+)
+```
+
+Feast does not create the `feast` schema, and a read fails with `Schema feast not found` until it exists. Create it once, then register the repository. `apply` checks each source by querying Trino, so it needs no `--skip-source-validation`:
+
+```bash title="docs/snippets/feast-iceberg/commands.sh:trino-apply"
+docker exec trino trino --execute "CREATE SCHEMA IF NOT EXISTS iceberg.feast"
+feast -c trino_repo apply
+```
+
+Save this code as `read_trino.py` and run it with `python read_trino.py`. It takes the same point-in-time join as the DuckDB store:
+
+```python title="docs/snippets/feast-iceberg/steps.py:trino-read"
+import datetime, os, pandas as pd
+
+# Feast writes the entity times in UTC without a zone, and Trino reads them in
+# the client's time zone, which the Trino client takes from TZ.
+os.environ["TZ"] = "UTC"
+from feast import FeatureStore
+
+fs = FeatureStore(repo_path="trino_repo")
+now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+hist = fs.get_historical_features(
+    entity_df=pd.DataFrame({"driver_id": [1001, 1002], "event_timestamp": [now] * 2}),
+    features=["driver_stats:conv_rate"],
+).to_df().sort_values("driver_id")
+print(hist[["driver_id", "conv_rate"]].to_dict("list"))
+```
+
+It prints `{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}`, or `0.6000000238418579` for driver 1001 after the DAG run. Without `TZ=UTC`, on a machine whose zone is ahead of UTC, it prints `nan` for both: Trino reads each entity time as local time, so the entity rows fall before the feature rows. Set `TZ` the same way in an Airflow task that reads through Trino.
+
+Feast sends the entity rows to Trino as one `INSERT ... VALUES` statement. Trino refuses a statement longer than its `query.max-length`, 1,000,000 characters by default, so odctl's `trino/config.properties` raises it to Trino's maximum. Reads of 1 to 115,000 entity rows returned the same values as the DuckDB read. The Airflow image has the `trino` extra, so a task builds the same store with `host: trino`.
+
 ## Serve from the Stack
 
 The UI at `http://127.0.0.1:8890`, the online feature server at `http://127.0.0.1:6566` and the registry server load their repository from `s3://feast/repo`. To serve your features, upload the repository there with container addresses in its `feature_store.yaml`: `postgres:5432` and `valkey:6379`. The definitions need no change, because the services take the catalog address from `PYICEBERG_CATALOG__ODCTL__URI`, which is `http://catalog:8181` in `x-feast-env` of `.odctl/compose-mlops.yml` today. The services check that prefix every 15 seconds and restart Feast when it changes. The interval is set today by `time.sleep(15)` in `x-feast-repo-sync` in `.odctl/compose-mlops.yml`. Two other profiles also read their code from a bucket; [How It Works](../how-it-works.md#where-data-lives) compares the three.
@@ -265,14 +348,14 @@ curl -s -X POST http://127.0.0.1:6566/get-online-features \
 
 The answer holds `0.5` and `0.75` for `conv_rate`. Driver 1001 reads `0.6000000238418579` instead if you ran the DAG in [On a Schedule](#on-a-schedule).
 
-The bundled `feature_store.yaml` turns on Feast's MLflow integration, with `tracking_uri: http://mlflow:5000` and `ui_url: http://127.0.0.1:5004`. With `odctl up mlflow` running, the UI's MLflow page lists the MLflow runs that read features of project `odctl`, and links each one to the MLflow UI. A feature read inside an active MLflow run is logged to that run; outside one, Feast logs nothing. The page lists only the runs in the MLflow experiment named after the project, so set it with `mlflow.set_experiment("odctl")` before the run (`get_mlflow_runs` in `feast/ui_server.py` at Feast 0.68.0).
+The bundled `feature_store.yaml` turns on Feast's MLflow integration, with `tracking_uri: http://mlflow:5000` and `ui_url: http://127.0.0.1:5004`. With `odctl up mlflow` running, the UI's MLflow page lists the MLflow runs that read features of project `odctl`, and links each one to the MLflow UI. A feature read inside an active MLflow run is logged to that run; outside one, Feast logs nothing. The page lists only the runs in the MLflow experiment named after the project, so set it with `mlflow.set_experiment("odctl")` before the run (`get_mlflow_runs` in `feast/ui_server.py` at Feast 0.69.0).
 
 ![Feast UI showing the MLflow training runs that read the driver_pushed feature view](../images/feast-ui-mlflow.png){ .screenshot }
 
 `feast-registry` serves the registry over gRPC at `127.0.0.1:6571`, so a client can read the definitions with no login to the PostgreSQL database. The client needs Feast's `remote` extra:
 
 ```bash title="docs/snippets/feast-iceberg/commands.sh:registry-install"
-pip install "feast[remote]==0.68.0"
+pip install "feast[remote]==0.69.0"
 ```
 
 Save this code as `registry_client.py` and run it with `python registry_client.py`. It sets `registry_type: remote` and lists the feature views of project `odctl`:
@@ -449,7 +532,7 @@ It prints the name of each tool, such as `push_push_post`, which is the route fu
 
 ## From Another Container
 
-Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), the feature server is `http://feast-serve:6566` and the registry server is `feast-registry:6570`. A repository for the services uses `postgres:5432` for the registry and `valkey:6379` for the online store, and its Iceberg source names no address.
+Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), the feature server is `http://feast-serve:6566` and the registry server is `feast-registry:6570`. A repository for the services uses `postgres:5432` for the registry and `valkey:6379` for the online store, and its Iceberg source names no address. A Trino offline store uses `host: trino`.
 
 ## Runnable Example
 

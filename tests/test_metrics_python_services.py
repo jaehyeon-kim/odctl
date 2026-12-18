@@ -47,7 +47,7 @@ def test_feast_serve_enables_its_metrics_server():
 
 def test_feast_vector_is_scraped_and_on_the_feast_dashboard():
     """feast-vector serves the same metrics as feast-serve; feast-registry has none,
-    because Feast 0.68.0's serve_registry has no --metrics option (cli/serve.py)."""
+    because Feast 0.69.0's serve_registry has no --metrics option (cli/serve.py)."""
     assert "--metrics" in _services("compose-mlops.yml")["feast-vector"]["command"]
     config = yaml.safe_load((RESOURCES / "prometheus" / "prometheus.yml").read_text())
     jobs = {job["job_name"]: job for job in config["scrape_configs"]}
