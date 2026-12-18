@@ -155,10 +155,11 @@ from mlflow.entities.gateway_endpoint import (
 from mlflow.tracking._tracking_service.utils import _get_store
 
 mlflow.set_tracking_uri("http://127.0.0.1:5004")
-# The address the mlflow container calls, as LLM_BASE_URL in .odctl/.env sets it.
-api_base = os.environ.get("LLM_BASE_URL", "http://host.docker.internal:11434/v1")
-# The model, as LLM_MODEL in .odctl/.env sets it.
-model = os.environ.get("LLM_MODEL", "llama3.2")
+# The address the mlflow container calls, as LLM_BASE_URL in .odctl/.env sets it;
+# empty means Ollama on the host.
+api_base = os.environ.get("LLM_BASE_URL") or "http://host.docker.internal:11434/v1"
+# The model, as LLM_MODEL in .odctl/.env sets it. It has no default.
+model = os.environ["LLM_MODEL"]
 store = _get_store()
 secret = store.create_gateway_secret(
     secret_name="host-llm",

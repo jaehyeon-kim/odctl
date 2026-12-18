@@ -1,9 +1,8 @@
 # Commands from docs/guides/telemetry.md. .github/scripts/smoke.sh runs the
 # send-metric and container sections.
 
-# smoke.sh does not run the up sections or drift-env, because the e2e workflow
-# starts each profile itself and sets _AIRFLOW_PIP_DEPS in its shell rather than
-# editing .env; they are the commands as the page shows them.
+# smoke.sh does not run the up sections, because the e2e workflow starts each
+# profile itself; they are the commands as the page shows them.
 # --8<-- [start:up]
 odctl up telemetry kafka-lite flink-lite
 # --8<-- [end:up]
@@ -35,10 +34,6 @@ import json, sys
 for rule in json.load(sys.stdin):
     print(rule["title"])'
 # --8<-- [end:alert-rules]
-
-# --8<-- [start:drift-env]
-sed -i.bak 's|^_AIRFLOW_PIP_DEPS=.*|_AIRFLOW_PIP_DEPS="evidently==0.7.23"|' .odctl/.env
-# --8<-- [end:drift-env]
 
 # --8<-- [start:drift-up]
 odctl up airflow

@@ -94,9 +94,9 @@ Most services run their project's official image, pinned to an exact version. od
 | Image | Contents |
 | --- | --- |
 | `deps` | Connectors, jars and the Prometheus JMX agent, including the Iceberg REST catalog and the Kafka Connect Iceberg sink |
-| `postgres` | PostgreSQL 18 with pgvector, pg_textsearch and PostGIS |
-| `airflow` | Airflow with the MLflow and Feast clients and the model runtimes |
-| `feast` | Feast's feature server image with the Iceberg and MLflow extras, for the feature servers, the registry server and the UI |
+| `postgres` | PostgreSQL 19 with pgvector, pg_textsearch and PostGIS |
+| `airflow` | Airflow with the MLflow and Feast clients, the model runtimes, the Apache Kafka provider, and Evidently, Optuna, SHAP, desflow, PydanticAI and dateparser |
+| `feast` | Feast's feature server image with the Iceberg, MLflow and Trino extras, for the feature servers, the registry server and the UI |
 | `mlflow` | The MLflow server and model server with the model runtimes |
 | `spark` | Spark with the Python clients jobs use |
 
@@ -135,6 +135,8 @@ TAG=1.1.0 odctl explain postgres | grep odctl/postgres
 
 It prints the panel's line for the `postgres` container, with the image `ghcr.io/jaehyeon-kim/odctl/postgres:1.1.0`.
 
+`MODEL_URI`, the model `mlflow-serve` serves, is set the same way, in the shell for `odctl up mlflow` or `odctl recreate mlflow`, with or without a workspace. [MLflow Tracking and Model Serving](guides/mlflow.md#serve-the-model) shows the command.
+
 odctl looks for `.odctl` in the current directory. `--workspace PATH` uses the workspace folder at `PATH` instead, such as `../shared/.odctl`, so one workspace can serve several projects. It goes before the command:
 
 ```bash title="docs/snippets/how-it-works/commands.sh:workspace-flag"
@@ -149,7 +151,7 @@ odctl --workspace ./.odctl ps catalog
 | --- | --- |
 | `compose-*.yml` | Host ports, memory limits and environment variables of each service |
 | `registry.yml` | The profiles, their compose files and their dependencies |
-| `.env` | `TAG`, the time zone of the services that read it (`TZ`, `UTC` by default), extra Python packages for Airflow (`_AIRFLOW_PIP_DEPS`), the MLflow services (`_MLOPS_PIP_DEPS`), the OpenMetadata ingestion container (`_METADATA_PIP_DEPS`), where Airflow sends its OpenLineage events (`AIRFLOW_OPENLINEAGE_TRANSPORT`, empty by default, so Airflow sends none; [Lineage from Airflow](guides/lineage.md#lineage-from-airflow) sets it), whether OpenMetadata's AutoPilot creates default agents for a service added in its UI (`METADATA_AUTOPILOT`, off by default), the model the MLflow model server serves (`MODEL_URI`), the key that encrypts MLflow's webhook secrets (`MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY`; [Receive a Webhook](guides/mlflow.md#receive-a-webhook)), the address of a model server on the host as the containers reach it (`LLM_BASE_URL`), the model the services call on it by default (`LLM_MODEL`, `llama3.2` by default), and whether odctl maps `host.docker.internal` to the host (`ODCTL_HOST_GATEWAY`, off by default; [Host Model Access](guides/local-models.md)) |
+| `.env` | `TAG`, the time zone of the services that read it (`TZ`, `UTC` by default), extra Python packages for Airflow (`_AIRFLOW_PIP_DEPS`), the MLflow services (`_MLOPS_PIP_DEPS`), the OpenMetadata ingestion container (`_METADATA_PIP_DEPS`), where Airflow sends its OpenLineage events (`AIRFLOW_OPENLINEAGE_TRANSPORT`, empty by default, so Airflow sends none; [Lineage from Airflow](guides/lineage.md#lineage-from-airflow) sets it), whether OpenMetadata's AutoPilot creates default agents for a service added in its UI (`METADATA_AUTOPILOT`, off by default), the model the MLflow model server serves (`MODEL_URI`), the address of a model server on the host as the containers reach it (`LLM_BASE_URL`, empty for Ollama on the host), the model the services call on it by default (`LLM_MODEL`, empty by default, so Trino starts without its `ai` catalog), and whether odctl maps `host.docker.internal` to the host (`ODCTL_HOST_GATEWAY`, off by default; [Host Model Access](guides/local-models.md)) |
 | `grafana/dashboards/` | The Grafana dashboard for each service |
 | `grafana/alerting/` | Grafana alert rules, contact points and notification policies, loaded at start |
 | `trino/rules.json` | Trino's file-based access control |
@@ -213,12 +215,12 @@ The shipped `trino/rules.json` grants every identity full table privileges and d
 Install extra Python packages in the Airflow container, for DAGs that import them:
 
 ```bash title="docs/snippets/how-it-works/commands.sh:airflow-deps"
-sed -i.bak 's/^_AIRFLOW_PIP_DEPS=.*/_AIRFLOW_PIP_DEPS="dateparser==1.4.3"/' .odctl/.env
+sed -i.bak 's/^_AIRFLOW_PIP_DEPS=.*/_AIRFLOW_PIP_DEPS="semver==3.0.4"/' .odctl/.env
 odctl recreate airflow
-docker exec airflow python -c "import dateparser; print(dateparser.__version__)"
+docker exec airflow python -c "import semver; print(semver.__version__)"
 ```
 
-The last command prints `1.4.3`.
+The last command prints `3.0.4`.
 
 Install an extra Python package in the OpenMetadata ingestion container, for a custom connector that imports it:
 
@@ -264,7 +266,7 @@ odctl recreate mlflow
 docker exec mlflow date +%Z
 ```
 
-The last command prints `AEDT` from October to April and `AEST` for the rest of the year. PostgreSQL reads `TZ` only when it creates its data folder, and a recreate keeps that folder, so its time zone changes after `odctl down postgres` and `odctl up postgres`. `MODEL_URI` in `.env` sets the model `mlflow-serve` serves, as [MLflow Tracking and Model Serving](guides/mlflow.md#serve-the-model) shows.
+The last command prints `AEDT` from October to April and `AEST` for the rest of the year. PostgreSQL reads `TZ` only when it creates its data folder, and a recreate keeps that folder, so its time zone changes after `odctl down postgres` and `odctl up postgres`. `MODEL_URI`, in the shell or in `.env`, sets the model `mlflow-serve` serves, as [MLflow Tracking and Model Serving](guides/mlflow.md#serve-the-model) shows.
 
 Create a bucket before its profile exists, for example for a project that has no profile. `seaweed-init` creates a fixed list of buckets, and `.odctl/seaweed/s3.json` gives the login `user` the `Admin` action, which creating a bucket needs. This runs boto3 in a container on the `odctl` network, where `seaweed:8333` resolves, and prints the buckets, which now include `desflow`:
 
@@ -295,10 +297,10 @@ A project that pins `odctl>=1.0,<2` keeps working, because every 1.x release kee
 
 - The profile names, such as `kafka-lite` ([Profiles](#profiles)).
 - The host ports that the services publish ([How You Reach a Service](#how-you-reach-a-service)).
-- The keys of `.odctl/.env` that `odctl init` writes ([Customise It](#customise-it)).
+- The `.env` keys that odctl reads from the shell or `.odctl/.env` ([Customise It](#customise-it)).
 - The names of the named volumes, `odctl-shared-deps`, `spark-events-data` and `label-studio-data`, and which services keep their data in a volume ([Where Data Lives](#where-data-lives)).
 - The files `odctl init` copies into `.odctl` ([Workspace](#workspace)).
 - The keys of the `--json` output of `list`, `explain`, `ps`, `info` and `check llm` ([JSON Output](json-output.md)).
 - The names of the MCP tools and of their parameters ([MCP Server](guides/mcp-server.md)).
 
-Removing or renaming a profile, an `.env` key, a named volume, a workspace file, a JSON key, an MCP tool or an MCP tool's parameter, changing a published port's number, or changing the type of a JSON value, waits for 2.0. Adding a profile, a port, an `.env` key, a JSON key, an MCP tool or an optional MCP parameter breaks nothing. Any other change of behaviour gets a line under Upgrading in the [Changelog](about/changelog.md).
+Removing or renaming a profile, an `.env` key that odctl reads, a named volume, a workspace file, a JSON key, an MCP tool or an MCP tool's parameter, changing a published port's number, or changing the type of a JSON value, waits for 2.0. Adding a profile, a port, an `.env` key, a JSON key, an MCP tool or an optional MCP parameter breaks nothing. Any other change of behaviour gets a line under Upgrading in the [Changelog](about/changelog.md).

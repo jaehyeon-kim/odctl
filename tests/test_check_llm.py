@@ -147,6 +147,16 @@ def test_the_address_is_read_from_the_env_file(fake_docker, tmp_path):
     assert json.loads(result.stdout)["url"] == "http://192.168.1.5:8080/v1"
 
 
+def test_an_empty_address_in_the_env_file_reaches_ollama(fake_docker, tmp_path):
+    # The .env template writes LLM_BASE_URL="", which means Ollama on the host.
+    (tmp_path / ".env").write_text('LLM_BASE_URL=""\n')
+    _wget_prints(fake_docker, MODELS)
+
+    result = runner.invoke(app, ["check", "llm", "--json"])
+
+    assert json.loads(result.stdout)["url"] == "http://host.docker.internal:11434/v1"
+
+
 @pytest.mark.parametrize(
     "stderr, expected",
     [

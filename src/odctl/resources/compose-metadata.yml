@@ -17,7 +17,7 @@ services:
     mem_limit: 2g
     environment:
       - discovery.type=single-node
-      - ES_JAVA_OPTS=-Xms1024m -Xmx1024m
+      - ES_JAVA_OPTS=-Xmx1024m
       - xpack.security.enabled=false
     healthcheck:
       test:
@@ -90,7 +90,7 @@ services:
     environment:
       # bin/openmetadata-server-start.sh reads OPENMETADATA_HEAP_OPTS and
       # ignores JAVA_OPTS, so the old key left the image default of -Xmx1G in place.
-      OPENMETADATA_HEAP_OPTS: "-Xms1G -Xmx1500m"
+      OPENMETADATA_HEAP_OPTS: "-Xmx1500m"
       # Database
       DB_HOST: postgres
       DB_PORT: 5432

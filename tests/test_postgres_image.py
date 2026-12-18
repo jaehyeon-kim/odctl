@@ -1,4 +1,4 @@
-"""The postgres profile runs odctl's own image: PostgreSQL 18 with pgvector,
+"""The postgres profile runs odctl's own image: PostgreSQL 19 with pgvector,
 pg_textsearch and PostGIS.
 
 pg_textsearch fails at CREATE EXTENSION unless it is preloaded, and the init
@@ -46,9 +46,9 @@ def test_init_script_creates_the_three_extensions_in_the_vector_database():
         assert f"CREATE EXTENSION IF NOT EXISTS {extension};" in script
 
 
-def test_image_builds_on_the_official_postgres_18_image():
+def test_image_builds_on_the_official_postgres_19_image():
     dockerfile = (RESOURCES / "docker" / "postgres" / "Dockerfile").read_text()
-    assert re.search(r"^FROM postgres:18-trixie@sha256:[0-9a-f]{64}$", dockerfile, re.M)
+    assert re.search(r"^FROM postgres:19-trixie@sha256:[0-9a-f]{64}$", dockerfile, re.M)
     for arg in ("ARG PGVECTOR_V=", "ARG PG_TEXTSEARCH_V=", "ARG TARGETARCH"):
         assert arg in dockerfile
     assert "postgresql-${PG_MAJOR}-postgis-3" in dockerfile

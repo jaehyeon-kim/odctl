@@ -7,7 +7,10 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     apt-get update && apt-get install -y openjdk-17-jdk git curl maven unzip && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
 COPY build_connectors.sh .
-RUN --mount=type=cache,target=/root/.gradle \
+# Each Gradle stage has its own cache id. Stages 1 and 1b run at the same time,
+# and with one shared cache the second waited for the first's journal lock and
+# failed with "Timeout waiting to lock journal cache".
+RUN --mount=type=cache,id=gradle-connectors,target=/root/.gradle \
     chmod +x build_connectors.sh && ./build_connectors.sh
 
 # ==========================================
@@ -25,7 +28,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     apt-get update && apt-get install -y openjdk-17-jdk-headless git curl unzip && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
 COPY versions.env .
-RUN --mount=type=cache,target=/root/.gradle \
+RUN --mount=type=cache,id=gradle-iceberg,target=/root/.gradle \
     . ./versions.env \
     && git clone --branch "apache-iceberg-${ICEBERG_V}" --depth 1 https://github.com/apache/iceberg.git \
     && cd iceberg \
@@ -40,7 +43,7 @@ RUN --mount=type=cache,target=/root/.gradle \
 # ==========================================
 # Stage 2: Gradle Resolver (Schema Converters & Flink Parquet)
 # ==========================================
-FROM gradle:8.14-jdk17 AS gradle-resolver
+FROM gradle:9.9-jdk17 AS gradle-resolver
 WORKDIR /app
 COPY build.gradle versions.env ./
 # Let Gradle do the heavy transitive lifting for both Connect and Flink, using the

@@ -65,7 +65,7 @@ Evidently gives no estimate of a model's performance while the outcomes are unkn
 
 ## From Another Container
 
-Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), connect with `RemoteWorkspace("http://evidently:8000")`. For Airflow tasks, set `_AIRFLOW_PIP_DEPS="evidently==0.7.23"` in `.odctl/.env` and run `odctl recreate airflow`. The server's settings are in `evidently/config.yaml` in the workspace.
+Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), connect with `RemoteWorkspace("http://evidently:8000")`. Airflow tasks already have the client: odctl's Airflow image installs the same Evidently version as the server. The server's settings are in `evidently/config.yaml` in the workspace.
 
 ## Runnable Example
 

@@ -28,6 +28,10 @@ Nothing is being built now. The next item comes from Planned.
 
 Newest first.
 
+??? note "1.14.0: Feast through Trino and the benchtop libraries in Airflow"
+
+    The Airflow image holds the libraries the benchtop projects' DAGs import, and Feast can read large Iceberg tables through Trino instead of copying them into memory ([Through Trino for Large Tables](../guides/feast-iceberg.md#through-trino-for-large-tables)). No model is set by default, and the stack moves to Feast 0.69.0 and PostgreSQL 19 with pgvector 1.0.0, which needs `odctl down --volumes` once ([Changelog](changelog.md)). [#218](https://github.com/jaehyeon-kim/odctl/issues/218), [#217](https://github.com/jaehyeon-kim/odctl/issues/217)
+
 ??? note "1.13.0: OpenMetadata 2.1.1"
 
     OpenMetadata is 2.1.1, its Domains filter lists each domain once, and its four logins have the password `Passw0rd!` ([Changelog](changelog.md)). SeaweedFS is 4.56, `pg_textsearch` is 1.6.1 and `otel-lgtm` is 0.42.0, and How It Works shows how to raise a running container's memory limit with `docker update`. [#210](https://github.com/jaehyeon-kim/odctl/issues/210), [#205](https://github.com/jaehyeon-kim/odctl/issues/205)

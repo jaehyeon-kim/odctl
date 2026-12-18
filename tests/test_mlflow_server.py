@@ -30,17 +30,20 @@ def test_job_workers_call_the_gateway_at_an_allowed_host():
 def test_webhooks_reach_the_odctl_network_with_one_key_for_both_workers():
     # Every container on the odctl network has a private address, which MLflow
     # refuses by default, and each of the two workers would make its own key
-    # without a fixed one, so a secret saved by one fails in the other.
+    # without a fixed one, so a secret saved by one fails in the other. The key is
+    # the compose fallback; the .env template does not write it.
     from odctl.workspace import ENV_FILE
 
     env = _mlflow()["environment"]
     assert env["MLFLOW_WEBHOOK_ALLOWED_SCHEMES"] == "http,https"
     assert env["MLFLOW_WEBHOOK_ALLOW_PRIVATE_IPS"] == "true"
-    written = {key: value for group in ENV_FILE for _, key, value in group}
-    key = written["MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY"].strip('"')
-    assert env["MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY"] == (
-        "${MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY:-" + key + "}"
-    )
+    written = {key for group in ENV_FILE for _, key, _ in group}
+    assert "MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY" not in written
+    value = env["MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY"]
+    prefix = "${MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY:-"
+    assert value.startswith(prefix) and value.endswith("}")
+    key = value.removeprefix(prefix).removesuffix("}")
+    assert key == "wZgbKtJxL3XIo5tLTQ6XJhSehg27c2vW7pJ7-c_fBxo="
     # A Fernet key is 32 bytes in URL-safe base64.
     import base64
 

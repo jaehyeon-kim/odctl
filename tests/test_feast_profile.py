@@ -60,12 +60,12 @@ def test_every_feast_service_runs_the_odctl_feast_image():
         ), name
 
 
-def test_the_feast_image_adds_the_iceberg_and_mlflow_extras():
+def test_the_feast_image_adds_the_iceberg_mlflow_and_trino_extras():
     docker = get_internal_resources_dir() / "docker"
     dockerfile = (docker / "feast" / "Dockerfile").read_text()
     assert dockerfile.startswith("FROM quay.io/feastdev/feature-server:")
     # The extras are installed at the Feast version the base image has.
-    assert '"feast[iceberg,mlflow]==${FEAST_V}"' in dockerfile
+    assert '"feast[iceberg,mlflow,trino]==${FEAST_V}"' in dockerfile
     assert 'm.version("feast")' in dockerfile
     for extra in ("rag", "nlp", "pytorch", "docling"):
         assert extra not in dockerfile, extra

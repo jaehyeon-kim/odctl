@@ -31,6 +31,23 @@ print(fs.get_online_features(
 ).to_dict())
 # --8<-- [end:read]
 
+# --8<-- [start:trino-read]
+import datetime, os, pandas as pd
+
+# Feast writes the entity times in UTC without a zone, and Trino reads them in
+# the client's time zone, which the Trino client takes from TZ.
+os.environ["TZ"] = "UTC"
+from feast import FeatureStore
+
+fs = FeatureStore(repo_path="trino_repo")
+now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+hist = fs.get_historical_features(
+    entity_df=pd.DataFrame({"driver_id": [1001, 1002], "event_timestamp": [now] * 2}),
+    features=["driver_stats:conv_rate"],
+).to_df().sort_values("driver_id")
+print(hist[["driver_id", "conv_rate"]].to_dict("list"))
+# --8<-- [end:trino-read]
+
 # --8<-- [start:append]
 import datetime, pyarrow as pa
 from pyiceberg.catalog import load_catalog

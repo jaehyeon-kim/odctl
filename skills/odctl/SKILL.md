@@ -143,8 +143,7 @@ Global options go before the command, as in `odctl --workspace ../shared/.odctl 
 | `AIRFLOW_OPENLINEAGE_TRANSPORT` | Where Airflow sends OpenLineage events, as JSON such as `{"type": "http", "url": "http://marquez-api:5000"}`; empty means Airflow sends none. |
 | `_METADATA_PIP_DEPS` | Extra Python packages installed in every new `openmetadata-ingestion` container. |
 | `METADATA_AUTOPILOT` | `true` turns on OpenMetadata's AutoPilot, which creates and runs default agents for a service added in the UI; it is `false` by default. |
-| `MODEL_URI` | The model `mlflow-serve` serves, such as `models:/<name>@<alias>`; empty means it waits idle. |
-| `MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY` | The Fernet key that encrypts each MLflow webhook's secret in the `mlflow` database; a new key makes the stored secrets unreadable. |
-| `LLM_BASE_URL` | The OpenAI-compatible base URL of a model server on the host, as the containers reach it; `http://host.docker.internal:11434/v1` (Ollama) by default. |
-| `LLM_MODEL` | The model the services call by default on the model server on the host, such as the model of Trino's `ai` catalog; `llama3.2` by default. |
+| `MODEL_URI` | The model `mlflow-serve` serves, such as `models:/<name>@<alias>`; empty means it waits idle. A `MODEL_URI` in the shell overrides it. |
+| `LLM_BASE_URL` | The OpenAI-compatible base URL of a model server on the host, as the containers reach it; empty means `http://host.docker.internal:11434/v1` (Ollama). |
+| `LLM_MODEL` | The model the services call by default on the model server on the host, such as the model of Trino's `ai` catalog; empty by default, and Trino then starts without its `ai` catalog. |
 | `ODCTL_HOST_GATEWAY` | `true` adds `host.docker.internal:host-gateway` to the services that call a model server on the host; set it on Docker Engine on Linux and inside WSL2. Empty by default. |

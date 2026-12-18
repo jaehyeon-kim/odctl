@@ -17,7 +17,7 @@ The Feast client needs Python 3.11 or newer. Start PostgreSQL and install the cl
 
 ```bash title="docs/snippets/feast-vector-retrieval/commands.sh:install"
 odctl up postgres
-pip install "feast[duckdb,postgres]==0.68.0"
+pip install "feast[duckdb,postgres]==0.69.0"
 ```
 
 ## Define a Second Repository

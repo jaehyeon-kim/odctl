@@ -33,9 +33,8 @@ version = max(int(mv.version) for mv in client.search_model_versions("name='demo
 client.set_registered_model_alias("demo-model", "champion", version)
 PY
 
-# Serve the champion: set MODEL_URI in the workspace and replace the containers.
-sed -i.bak 's|^MODEL_URI=.*|MODEL_URI="models:/demo-model@champion"|' .odctl/.env
-odctl recreate mlflow
+# Serve the champion: set MODEL_URI in the shell and replace the containers.
+MODEL_URI="models:/demo-model@champion" odctl recreate mlflow
 curl -s -X POST http://127.0.0.1:5003/invocations \
   -H 'Content-Type: application/json' -d '{"inputs": [[0.0], [3.0]]}'
 echo

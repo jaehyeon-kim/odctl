@@ -1,15 +1,15 @@
 # The base is pinned by digest, so a release rebuilds this image on the same
-# layers until Renovate raises a pull request for a new postgres:18-trixie.
-FROM postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+# layers until Renovate raises a pull request for a new postgres:19-trixie.
+FROM postgres:19-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
 
 # Metadata Bindings for GHCR
 LABEL org.opencontainers.image.source="https://github.com/jaehyeon-kim/odctl"
-LABEL org.opencontainers.image.description="PostgreSQL 18 for the Open Data Stack, with pgvector for vector search, pg_textsearch for BM25 keyword search and PostGIS for geospatial queries."
+LABEL org.opencontainers.image.description="PostgreSQL 19 for the Open Data Stack, with pgvector for vector search, pg_textsearch for BM25 keyword search and PostGIS for geospatial queries."
 
 # pgvector is compiled at a pinned release, the way pgvector's own image does it,
 # because the PostgreSQL apt repository can lag a release behind. A volume made
 # with a newer pgvector cannot be moved back to an older one.
-ARG PGVECTOR_V=0.8.7
+ARG PGVECTOR_V=1.0.0
 # pg_textsearch publishes a zip, holding a .deb, for each PostgreSQL major and
 # architecture.
 ARG PG_TEXTSEARCH_V=1.6.1

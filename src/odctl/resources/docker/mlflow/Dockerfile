@@ -18,11 +18,16 @@ RUN apt-get update \
 # runtime under a stored model and change its predictions or refuse to load it.
 # XGBoost and LightGBM match the airflow image, where models are trained. XGBoost
 # stops at 3.2 because 3.3 and later need Python 3.12 and this base runs 3.11.
+# scikit-learn matches the airflow image for the same reason. pandas stays on
+# the 2.x minor that the airflow image has, because Feast there allows no pandas
+# 3, and a model's input frame is built with the version it was trained with.
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install \
     'onnxruntime~=1.29.0' \
     'xgboost~=3.2.0' \
-    'lightgbm~=4.7.0'
+    'lightgbm~=4.7.0' \
+    'scikit-learn~=1.9.0' \
+    'pandas~=2.3.0'
 
 # The AI Gateway's budget store in Valkey (MLFLOW_GATEWAY_BUDGET_REDIS_URL) imports
 # redis, which the base image does not carry; without it every gateway call fails.

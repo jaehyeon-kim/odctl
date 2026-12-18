@@ -84,25 +84,21 @@ The registry lists each version, with the `champion` alias on the latest:
 
 ## Serve the Model
 
-`mlflow-serve` starts with the profile and waits idle while `MODEL_URI` is empty. `MODEL_URI` is set in `.odctl/.env`, which `odctl init` writes. Change its line there to:
-
-```bash title="docs/snippets/mlflow/model-uri.env"
-MODEL_URI="models:/demo-model@champion"
-```
-
-Then replace the containers with `odctl recreate mlflow`, so `mlflow-serve` starts with the new value, and score two rows:
+`mlflow-serve` starts with the profile and waits idle while `MODEL_URI` is empty. Set `MODEL_URI` in the shell, as [How It Works](../how-it-works.md#with-and-without-odctl-init) shows for `TAG`, and replace the containers with `odctl recreate mlflow`, so `mlflow-serve` starts with the value. Then score two rows:
 
 ```bash title="docs/snippets/mlflow/commands.sh:serve"
-odctl recreate mlflow
+MODEL_URI="models:/demo-model@champion" odctl recreate mlflow
 curl -X POST http://127.0.0.1:5003/invocations \
   -H 'Content-Type: application/json' -d '{"inputs": [[0.0], [3.0]]}'
 ```
 
 The response is `{"predictions": [0, 0]}`, one prediction per input row. Check that the body holds `predictions`: a scoring failure answers 400 with the error in the body, and `curl` without `--fail` still exits 0. `http://127.0.0.1:5003/ping` answers once the model is loaded.
 
+With or without a workspace, a `MODEL_URI` in the shell reaches `mlflow-serve`. A `MODEL_URI` line in `.odctl/.env` does the same, and a shell value overrides it. A container takes the value when it is created, so give it again to any later command that recreates `mlflow-serve`.
+
 ## Move the Alias to a New Version
 
-`mlflow-serve` resolves `MODEL_URI` once, when its container starts. A new version registered behind an unchanged alias such as `champion` is not served until you run `odctl restart mlflow`. Nothing reports an error in the meantime, and the predictions stay those of the old version. To see the change in `.env`, use a version URI such as `models:/demo-model/2` and run `odctl recreate mlflow`.
+`mlflow-serve` resolves `MODEL_URI` once, when its container starts. A new version registered behind an unchanged alias such as `champion` is not served until you run `odctl restart mlflow`. Nothing reports an error in the meantime, and the predictions stay those of the old version. To name the new version in the value, use a version URI such as `models:/demo-model/2` and run `odctl recreate mlflow` with it.
 
 Run the code from [Register a Model](#register-a-model) again with `min_child_weight=0` added to `XGBClassifier`. The trees then split, so the new version predicts differently. It registers version 2 and moves `champion` to it. Then restart the containers and score again:
 
@@ -186,13 +182,13 @@ client.set_registered_model_alias("driver-score", "champion", version)
 
 The run prints three warnings, about integer columns, type hints on `predict` and the missing input example, and then `Created version '1' of model 'driver-score'`. The warnings do not stop the registration.
 
-Serve it as in [Serve the Model](#serve-the-model), with this line in `.odctl/.env`:
+Serve it as in [Serve the Model](#serve-the-model):
 
-```bash title="docs/snippets/mlflow/model-uri-features.env"
-MODEL_URI="models:/driver-score@champion"
+```bash title="docs/snippets/mlflow/commands.sh:features-serve"
+MODEL_URI="models:/driver-score@champion" odctl recreate mlflow
 ```
 
-Run `odctl recreate mlflow`, then score the driver:
+Then score the driver:
 
 ```bash title="docs/snippets/mlflow/commands.sh:features-score"
 curl -X POST http://127.0.0.1:5003/invocations \
@@ -204,13 +200,7 @@ The reply is `{"predictions": [1]}`. Right after `apply`, `feast-serve` may not 
 
 ## Receive a Webhook
 
-The model registry can send a webhook on six events: a registered model or a model version created, a model version tag set or deleted, and a model version alias created or deleted. The `mlflow` service sets `MLFLOW_WEBHOOK_ALLOWED_SCHEMES=http,https` and `MLFLOW_WEBHOOK_ALLOW_PRIVATE_IPS=true`, so a webhook can reach a receiver on the `odctl` network, where every address is private. It also sets `MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY`, the key that encrypts each webhook's secret in the `mlflow` database. `odctl init` writes the key to `.odctl/.env`, and both of the server's workers read the same one, so either worker can sign a delivery:
-
-```bash title="docs/snippets/mlflow/commands.sh:webhook-key"
-grep '^MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY=' .odctl/.env
-```
-
-The key is fixed, like odctl's other local passwords, because a new key at each `odctl init --force` would make every stored secret unreadable. A value you set yourself must be a Fernet key, 32 bytes in URL-safe base64. `odctl init --force` writes the fixed key back, so set your own key in `.odctl/.env` again before the next `odctl up mlflow`, or the secrets stored with it cannot be read.
+The model registry can send a webhook on six events: a registered model or a model version created, a model version tag set or deleted, and a model version alias created or deleted. The `mlflow` service sets `MLFLOW_WEBHOOK_ALLOWED_SCHEMES=http,https` and `MLFLOW_WEBHOOK_ALLOW_PRIVATE_IPS=true`, so a webhook can reach a receiver on the `odctl` network, where every address is private. It also sets `MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY`, the key that encrypts each webhook's secret in the `mlflow` database. Both of the server's workers read the same key, so either worker can sign a delivery. The key is fixed in `compose-mlops.yml`, like odctl's other local passwords, so the stored secrets stay readable across restarts. To use your own, set `MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY` in the shell or in `.odctl/.env` before `odctl up mlflow`. It must be a Fernet key, 32 bytes in URL-safe base64, and a secret stored with one key cannot be read with another.
 
 Save this receiver as `webhook_receiver.py`. It checks each delivery's signature with the webhook's secret and prints the event:
 
@@ -384,7 +374,7 @@ docker exec valkey valkey-cli --no-auth-warning -u redis://user:password@localho
 
 The gateway refuses a provider address on `http` or on a private address by default. The `mlflow` service sets `MLFLOW_GATEWAY_API_BASE_ALLOWED_SCHEMES=http,https` and `MLFLOW_GATEWAY_API_BASE_ALLOW_PRIVATE_IPS=true`, so an endpoint can call a model server on your machine at `LLM_BASE_URL`, such as Ollama at `http://host.docker.internal:11434/v1`. [Host Model Access](local-models.md) says how to make the server reachable from the containers on each platform.
 
-This creates a secret, a model definition and an endpoint named `host-llm` for the model in `LLM_MODEL`, `llama3.2` by default, then sends one chat request through the endpoint. The script runs on your machine, which does not read `.odctl/.env`, so export `LLM_BASE_URL` and `LLM_MODEL` with the values you set there before you run it; when they are unset, it uses the defaults:
+This creates a secret, a model definition and an endpoint named `host-llm` for the model in `LLM_MODEL`, then sends one chat request through the endpoint. The script runs on your machine, which does not read `.odctl/.env`, so export `LLM_BASE_URL` and `LLM_MODEL` with the values you set there before you run it. `LLM_MODEL` has no default; an unset `LLM_BASE_URL` means Ollama on the host:
 
 ```python title="docs/snippets/mlflow/steps.py:gateway-host"
 import os
@@ -397,10 +387,11 @@ from mlflow.entities.gateway_endpoint import (
 from mlflow.tracking._tracking_service.utils import _get_store
 
 mlflow.set_tracking_uri("http://127.0.0.1:5004")
-# The address the mlflow container calls, as LLM_BASE_URL in .odctl/.env sets it.
-api_base = os.environ.get("LLM_BASE_URL", "http://host.docker.internal:11434/v1")
-# The model, as LLM_MODEL in .odctl/.env sets it.
-model = os.environ.get("LLM_MODEL", "llama3.2")
+# The address the mlflow container calls, as LLM_BASE_URL in .odctl/.env sets it;
+# empty means Ollama on the host.
+api_base = os.environ.get("LLM_BASE_URL") or "http://host.docker.internal:11434/v1"
+# The model, as LLM_MODEL in .odctl/.env sets it. It has no default.
+model = os.environ["LLM_MODEL"]
 store = _get_store()
 secret = store.create_gateway_secret(
     secret_name="host-llm",
@@ -439,7 +430,7 @@ Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), set th
 
 ## Runnable Example
 
-Save this file as `example.sh` and run it with `bash example.sh` in the folder that holds your `.odctl` workspace, in an environment with the MLflow and XGBoost versions named above installed. It logs a run, registers `demo-model`, sets `MODEL_URI` in `.odctl/.env` and scores two rows:
+Save this file as `example.sh` and run it with `bash example.sh` in the folder that holds your `.odctl` workspace, in an environment with the MLflow and XGBoost versions named above installed. It logs a run, registers `demo-model`, serves it with `MODEL_URI` set in the shell and scores two rows:
 
 ```bash title="docs/snippets/mlflow/example.sh"
 #!/usr/bin/env bash
@@ -477,12 +468,11 @@ version = max(int(mv.version) for mv in client.search_model_versions("name='demo
 client.set_registered_model_alias("demo-model", "champion", version)
 PY
 
-# Serve the champion: set MODEL_URI in the workspace and replace the containers.
-sed -i.bak 's|^MODEL_URI=.*|MODEL_URI="models:/demo-model@champion"|' .odctl/.env
-odctl recreate mlflow
+# Serve the champion: set MODEL_URI in the shell and replace the containers.
+MODEL_URI="models:/demo-model@champion" odctl recreate mlflow
 curl -s -X POST http://127.0.0.1:5003/invocations \
   -H 'Content-Type: application/json' -d '{"inputs": [[0.0], [3.0]]}'
 echo
 ```
 
-It prints the artifact URI, `Created version` with the new version number, the recreate messages and `{"predictions": [0, 0]}`. The `sed` command keeps the old `.env` as `.odctl/.env.bak`.
+It prints the artifact URI, `Created version` with the new version number, the recreate messages and `{"predictions": [0, 0]}`.

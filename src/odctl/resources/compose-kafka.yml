@@ -12,7 +12,7 @@ x-common-environment: &kafka_broker_common_env_vars
   KAFKA_LOG_SEGMENT_BYTES: "67108864"
   KAFKA_LOG_RETENTION_MS: "86400000"
   KAFKA_GROUP_COORDINATOR_REBALANCE_PROTOCOLS: "classic,consumer,share"
-  KAFKA_HEAP_OPTS: "-Xmx750m -Xms750m"
+  KAFKA_HEAP_OPTS: "-Xmx750m"
   # Prometheus metrics on :9404 through the JMX exporter agent, which the deps
   # image places in the shared volume. Kafka has no metrics endpoint of its own.
   # Given to the broker process only, in its command: as KAFKA_OPTS in the
@@ -177,7 +177,7 @@ services:
       '
     mem_limit: 2g
     environment:
-      KAFKA_HEAP_OPTS: "-Xmx1500m -Xms1500m"
+      KAFKA_HEAP_OPTS: "-Xmx1500m"
       # Prometheus metrics on :9404, as for the brokers, and for the same reason
       # given to the worker process only.
       ODCTL_JMX_AGENT: "-javaagent:/mnt/shared-deps/agents/jmx_prometheus_javaagent.jar=9404:/etc/jmx/jmx-exporter.yml"

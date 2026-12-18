@@ -45,7 +45,7 @@ x-airflow-common: &airflow-common
     # An OpenAI-compatible model server on the host, such as Ollama or LM Studio.
     # ODCTL_HOST_GATEWAY=true makes host.docker.internal resolve on Docker Engine.
     LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
-    LLM_MODEL: ${LLM_MODEL:-llama3.2}
+    LLM_MODEL: ${LLM_MODEL:-}
     # Feast's SQL registry, for tasks that build a FeatureStore from their own config.
     FEAST_REGISTRY: postgresql+psycopg://${POSTGRES_USER:-user}:${POSTGRES_PASSWORD:-password}@postgres:5432/feast
     # Scheduler, DAG processor and task metrics pushed over OTLP/HTTP to the
