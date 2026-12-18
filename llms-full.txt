@@ -8427,7 +8427,7 @@ Each release, newest first: what changed, then under Upgrading what to change in
 
 ## Version 1.14.0
 
-The Airflow image holds the libraries that the DAGs of the [benchtop](https://jaehyeon.me/odctl/latest/labs/index.md) projects import, Feast reads large Iceberg tables through Trino, no model is set by default, and the stack moves to Feast 0.69.0 and PostgreSQL 19.
+The Airflow image holds the libraries that machine learning DAGs commonly import, Feast reads large Iceberg tables through Trino, no model is set by default, and the stack moves to Feast 0.69.0 and PostgreSQL 19.
 
 - The Airflow image installs Optuna, SHAP, desflow with its Iceberg extra, PydanticAI with its OpenAI extra, dateparser, the Apache Kafka provider 3.1.0, and Evidently at the version of the `evidently` server, so a DAG imports them with no `_AIRFLOW_PIP_DEPS` ([Airflow DAGs from S3](https://jaehyeon.me/odctl/latest/guides/airflow-dags/index.md)).
 - scikit-learn is pinned to 1.9 in the Airflow and MLflow images, so a pipeline pickled by a task loads in `mlflow-serve`. pandas is pinned to 2.3 in the MLflow image, the 2.x minor that Feast 0.69.0 allows.
