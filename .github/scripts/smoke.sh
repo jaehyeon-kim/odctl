@@ -132,6 +132,9 @@ how_it_works_edit() {
 how_it_works_trino() {
   how_it_works_edit trino-port .odctl/compose-analytics.yml trino '8080/tcp -> 127\.0\.0\.1:8180'
   retry 30 5 http_ok "http://127.0.0.1:8080/v1/info" || fail "Trino did not answer on 8080 after the port was put back"
+  # /v1/info answers while Trino is still initializing, and a query then fails
+  # with "Trino server is still initializing".
+  retry 24 5 catalogs_loaded || fail "Trino did not load its catalogs after the port was put back"
 }
 how_it_works_airflow() {
   how_it_works_edit airflow-deps .odctl/.env airflow '^3\.0\.4$'
@@ -2319,6 +2322,9 @@ PYONLINE
   # The guide's Trino offline store over the same table, in its own project, as
   # the guide's second repository has.
   odctl up trino >/dev/null 2>&1 || fail "could not start trino for the Feast Trino read"
+  # odctl up returns while Trino is still initializing, and a query then fails.
+  retry 40 5 http_ok "http://127.0.0.1:8080/v1/info" || fail "Trino never answered for the Feast Trino read"
+  retry 24 5 catalogs_loaded || fail "Trino did not load its catalogs for the Feast Trino read"
   VIRTUAL_ENV="$work/.venv" uv pip install -q "feast[trino]==$(feast_version)" >/dev/null 2>&1 \
     || fail "could not install feast's trino extra"
   cp -r "$SNIPPETS/feast-iceberg/trino_repo" "$work/"
