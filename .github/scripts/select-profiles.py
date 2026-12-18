@@ -49,11 +49,10 @@ GROUPS = [
     "lineage",
     "telemetry",
     "metadata",
-    # The part before the colon is the profile to start. metadata:deps and
-    # metadata:autopilot start the same profile as metadata. Each examples group
-    # recreates metadata twice, which is why each runs alone, in parallel with the others.
-    "metadata:deps",
-    "metadata:autopilot",
+    # The part before the colon is the profile to start. metadata:examples starts
+    # the same profile as metadata. It recreates metadata four times, which is why
+    # it runs alone, in parallel with the others.
+    "metadata:examples",
     # metadata:lineage starts metadata, then airflow beside it, to check Airflow's
     # lineage in OpenMetadata.
     "metadata:lineage",
@@ -113,8 +112,7 @@ SNIPPET_GROUPS = {
         "airflow",
         "mlflow",
         "metadata",
-        "metadata:deps",
-        "metadata:autopilot",
+        "metadata:examples",
     ],
     "kafka": ["kafka-lite kafka-full"],
     "mcp-server": ["kafka-lite kafka-full"],
@@ -136,7 +134,7 @@ SNIPPET_GROUPS = {
     "evidently-reports": ["evidently"],
     "label-studio": ["label-studio"],
     "lineage": ["lineage", "metadata:lineage"],
-    "openmetadata": ["metadata", "metadata:autopilot", "metadata:lineage"],
+    "openmetadata": ["metadata", "metadata:examples", "metadata:lineage"],
     "telemetry": ["telemetry"],
     "langfuse": ["langfuse"],
     # smoke_host_llm runs the check section in every group that calls the host's
@@ -220,7 +218,7 @@ def select(changed: list, registry_path: Path = REGISTRY) -> list:
 
     selected = []
     for group in GROUPS:
-        # A group name may carry a suffix after a colon, as metadata:deps does.
+        # A group name may carry a suffix after a colon, as metadata:examples does.
         files = {mapping.get(p.split(":")[0]) for p in group.split()}
         also = any(group in ALSO_RUNS.get(name, []) for name in touched_files)
         if files & touched_files or group in snippet_groups or also:

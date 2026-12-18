@@ -96,7 +96,7 @@ jobs:
         run: |
           chmod +x .github/scripts/smoke.sh
           for profile in ${{ matrix.profile_group }}; do
-            # A name such as metadata:deps is a group of its own for the same
+            # A name such as metadata:examples is a group of its own for the same
             # profile: odctl starts the part before the colon, and smoke.sh
             # gets the whole name to choose its checks.
             base="${profile%%:*}"

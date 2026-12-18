@@ -464,17 +464,17 @@ def test_metadata_example_groups_are_selected_wherever_metadata_is():
         "select_profiles", REPO / ".github" / "scripts" / "select-profiles.py"
     )
     registry = INTERNAL_RESOURCES_DIR / "registry.yml"
-    groups = ["metadata", "metadata:deps", "metadata:autopilot", "metadata:lineage"]
+    groups = ["metadata", "metadata:examples", "metadata:lineage"]
     # The two snippet folders the metadata cases read select exactly the metadata
     # groups whose smoke.sh case runs them; how-it-works also selects mlflow.
     for changed, runs_it in (
         (
             "docs/snippets/openmetadata/commands.sh",
-            {"metadata", "metadata:autopilot", "metadata:lineage"},
+            {"metadata", "metadata:examples", "metadata:lineage"},
         ),
         (
             "docs/snippets/how-it-works/commands.sh",
-            {"metadata", "metadata:deps", "metadata:autopilot", "mlflow"},
+            {"metadata", "metadata:examples", "mlflow"},
         ),
     ):
         selected = set(selector.select([changed], registry))
@@ -484,10 +484,9 @@ def test_metadata_example_groups_are_selected_wherever_metadata_is():
         selector.select(["src/odctl/resources/compose-metadata.yml"], registry)
         == groups
     )
-    for group in ("metadata:deps", "metadata:autopilot"):
-        assert group not in selector.select(
-            ["src/odctl/resources/compose-orch.yml"], registry
-        )
+    assert "metadata:examples" not in selector.select(
+        ["src/odctl/resources/compose-orch.yml"], registry
+    )
     # metadata:lineage starts airflow, so an Airflow change runs it.
     assert "metadata:lineage" in selector.select(
         ["src/odctl/resources/compose-orch.yml"], registry

@@ -9,10 +9,10 @@
 # committed nothing while its checkpoints succeeded. Each assertion below exists
 # because something shipped broken past a liveness check.
 #
-# Usage: smoke.sh <profile or group name, such as metadata:deps>
+# Usage: smoke.sh <profile or group name, such as metadata:examples>
 set -uo pipefail
 
-PROFILE="${1:?usage: smoke.sh <profile or group name, such as metadata:deps>}"
+PROFILE="${1:?usage: smoke.sh <profile or group name, such as metadata:examples>}"
 MB_USER="smoke@example.com"
 MB_PASS="Smoke-test-1234"
 
@@ -2940,12 +2940,11 @@ case "$PROFILE" in
   # in a group of its own.
   metadata:lineage)
     smoke_metadata_lineage ;;
-  # Two How It Works examples that recreate metadata, each in a group of its own
-  # so that they run in parallel with the checks above and with each other. Each
-  # recreates metadata twice, once for the example and once to restore it.
-  metadata:deps)
-    how_it_works_edit metadata-deps .odctl/.env metadata '^1\.4\.3$' ;;
-  metadata:autopilot)
+  # Two How It Works examples that recreate metadata, in a group of their own so
+  # that they run in parallel with the checks above. Each recreates metadata
+  # twice, once for the example and once to restore it.
+  metadata:examples)
+    how_it_works_edit metadata-deps .odctl/.env metadata '^1\.4\.3$'
     how_it_works_autopilot
     retry 60 5 http_ok "http://127.0.0.1:8087/api/v2/monitor/health" \
       || fail "ingestion Airflow did not answer after the package was put back" ;;

@@ -78,7 +78,7 @@ To check a profile on your machine, do what the e2e job does:
 4. Start the profile with `odctl up <profile>`. Run one `odctl up` at a time.
 5. Run `.github/scripts/smoke.sh <profile>`.
 
-For a group name with a colon, such as `metadata:deps`, the e2e job starts the profile before the colon (`odctl up metadata`) and passes the whole name to `smoke.sh` (`smoke.sh metadata:deps`). When no image definition changed since the last release, you can give the last release's images the new version's tag for the test, and remove those tags afterwards.
+For a group name with a colon, such as `metadata:examples`, the e2e job starts the profile before the colon (`odctl up metadata`) and passes the whole name to `smoke.sh` (`smoke.sh metadata:examples`). When no image definition changed since the last release, you can give the last release's images the new version's tag for the test, and remove those tags afterwards.
 
 ## Rules
 
