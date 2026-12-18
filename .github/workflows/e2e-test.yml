@@ -102,7 +102,15 @@ jobs:
             base="${profile%%:*}"
             echo "::group::Testing Profile: $profile"
             echo "🚀 Launching $base..."
-            odctl up "$base"
+            # A registry can drop a download (docker.getcollate.io reset one in
+            # the v1.14.0 tag run). A failed pull leaves no container behind and
+            # odctl up on a running profile changes nothing, so try three times.
+            for attempt in 1 2 3; do
+              odctl up "$base" && break
+              if [ "$attempt" = 3 ]; then exit 1; fi
+              echo "::warning::odctl up $base failed, attempt $attempt of 3; retrying in 30 seconds"
+              sleep 30
+            done
 
             echo "⏳ Containers:"
             docker ps
