@@ -42,7 +42,7 @@ Each command has its own section in the CLI reference, with its options and exam
 | [MLOps](https://jaehyeon.me/odctl/latest/profiles/mlops/index.md)                                             | MLflow, Feast, Evidently, Label Studio                                                                                    |
 | [Metadata and Lineage](https://jaehyeon.me/odctl/latest/profiles/metadata-and-lineage/index.md)               | OpenMetadata, Marquez                                                                                                     |
 | [Observability](https://jaehyeon.me/odctl/latest/profiles/observability/index.md)                             | grafana/otel-lgtm (OpenTelemetry Collector, Prometheus, Tempo, Loki, Grafana)                                             |
-| [Storage and Catalog](https://jaehyeon.me/odctl/latest/profiles/storage-and-catalog/index.md)                 | PostgreSQL 18 with pgvector, pg_textsearch and PostGIS, SeaweedFS (S3), Iceberg REST catalog, Valkey Bundle, Apache Fluss |
+| [Storage and Catalog](https://jaehyeon.me/odctl/latest/profiles/storage-and-catalog/index.md)                 | PostgreSQL 19 with pgvector, pg_textsearch and PostGIS, SeaweedFS (S3), Iceberg REST catalog, Valkey Bundle, Apache Fluss |
 | [AI Engineering](https://jaehyeon.me/odctl/latest/profiles/ai-engineering/index.md)                           | Langfuse                                                                                                                  |
 
 Kafka Connect comes with a set of connectors, such as the Iceberg sink and the Debezium PostgreSQL source. [Kafka Connect](https://jaehyeon.me/odctl/latest/guides/kafka-connect/index.md) lists them all.
@@ -501,7 +501,7 @@ odctl down --all --volumes --yes
 
 ## Code in the Guides
 
-Every command and file in these pages is kept in the repository under [`docs/snippets`](https://github.com/jaehyeon-kim/odctl/tree/v1.13.0/docs/snippets), one folder per page, and the end-to-end tests run it on every release. A code block whose title names a file is a copy of that file, or of the section after the colon. The links on the published site point at the release that the docs describe.
+Every command and file in these pages is kept in the repository under [`docs/snippets`](https://github.com/jaehyeon-kim/odctl/tree/v1.14.0/docs/snippets), one folder per page, and the end-to-end tests run it on every release. A code block whose title names a file is a copy of that file, or of the section after the colon. The links on the published site point at the release that the docs describe.
 
 ## Use It with an AI Assistant
 
@@ -597,14 +597,14 @@ Three profiles read their code from a SeaweedFS bucket, so uploading a file depl
 
 Most services run their project's official image, pinned to an exact version. odctl builds six images of its own and publishes them to `ghcr.io/jaehyeon-kim/odctl/`:
 
-| Image      | Contents                                                                                                                 |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `deps`     | Connectors, jars and the Prometheus JMX agent, including the Iceberg REST catalog and the Kafka Connect Iceberg sink     |
-| `postgres` | PostgreSQL 18 with pgvector, pg_textsearch and PostGIS                                                                   |
-| `airflow`  | Airflow with the MLflow and Feast clients and the model runtimes                                                         |
-| `feast`    | Feast's feature server image with the Iceberg and MLflow extras, for the feature servers, the registry server and the UI |
-| `mlflow`   | The MLflow server and model server with the model runtimes                                                               |
-| `spark`    | Spark with the Python clients jobs use                                                                                   |
+| Image      | Contents                                                                                                                                                  |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deps`     | Connectors, jars and the Prometheus JMX agent, including the Iceberg REST catalog and the Kafka Connect Iceberg sink                                      |
+| `postgres` | PostgreSQL 19 with pgvector, pg_textsearch and PostGIS                                                                                                    |
+| `airflow`  | Airflow with the MLflow and Feast clients, the model runtimes, the Apache Kafka provider, and Evidently, Optuna, SHAP, desflow, PydanticAI and dateparser |
+| `feast`    | Feast's feature server image with the Iceberg, MLflow and Trino extras, for the feature servers, the registry server and the UI                           |
+| `mlflow`   | The MLflow server and model server with the model runtimes                                                                                                |
+| `spark`    | Spark with the Python clients jobs use                                                                                                                    |
 
 These six are tagged with the CLI version through `TAG`. [Workspace](#workspace) explains how `TAG` is set with and without `odctl init`.
 
@@ -641,6 +641,8 @@ TAG=1.1.0 odctl explain postgres | grep odctl/postgres
 
 It prints the panel's line for the `postgres` container, with the image `ghcr.io/jaehyeon-kim/odctl/postgres:1.1.0`.
 
+`MODEL_URI`, the model `mlflow-serve` serves, is set the same way, in the shell for `odctl up mlflow` or `odctl recreate mlflow`, with or without a workspace. [MLflow Tracking and Model Serving](https://jaehyeon.me/odctl/latest/guides/mlflow/#serve-the-model) shows the command.
+
 odctl looks for `.odctl` in the current directory. `--workspace PATH` uses the workspace folder at `PATH` instead, such as `../shared/.odctl`, so one workspace can serve several projects. It goes before the command:
 
 ```bash
@@ -651,17 +653,18 @@ odctl --workspace ./.odctl ps catalog
 
 `odctl init` copies everything odctl runs into `.odctl`. It copies each top-level file or folder that is missing. A folder that exists gets no new files, and `.env` is written only when it is missing or with `--force`. Running it again therefore keeps your edits.
 
-| File                                | What to change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `compose-*.yml`                     | Host ports, memory limits and environment variables of each service                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `registry.yml`                      | The profiles, their compose files and their dependencies                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `.env`                              | `TAG`, the time zone of the services that read it (`TZ`, `UTC` by default), extra Python packages for Airflow (`_AIRFLOW_PIP_DEPS`), the MLflow services (`_MLOPS_PIP_DEPS`), the OpenMetadata ingestion container (`_METADATA_PIP_DEPS`), where Airflow sends its OpenLineage events (`AIRFLOW_OPENLINEAGE_TRANSPORT`, empty by default, so Airflow sends none; [Lineage from Airflow](https://jaehyeon.me/odctl/latest/guides/lineage/#lineage-from-airflow) sets it), whether OpenMetadata's AutoPilot creates default agents for a service added in its UI (`METADATA_AUTOPILOT`, off by default), the model the MLflow model server serves (`MODEL_URI`), the key that encrypts MLflow's webhook secrets (`MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY`; [Receive a Webhook](https://jaehyeon.me/odctl/latest/guides/mlflow/#receive-a-webhook)), the address of a model server on the host as the containers reach it (`LLM_BASE_URL`), the model the services call on it by default (`LLM_MODEL`, `llama3.2` by default), and whether odctl maps `host.docker.internal` to the host (`ODCTL_HOST_GATEWAY`, off by default; [Host Model Access](https://jaehyeon.me/odctl/latest/guides/local-models/index.md)) |
-| `grafana/dashboards/`               | The Grafana dashboard for each service                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `grafana/alerting/`                 | Grafana alert rules, contact points and notification policies, loaded at start                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `trino/rules.json`                  | Trino's file-based access control                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `evidently/config.yaml`             | The Evidently server's settings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `openmetadata/connector_sync.py`    | How the ingestion container copies custom connectors from S3                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `openmetadata/openmetadata_init.py` | How the `openmetadata-init` service sets AutoPilot from `METADATA_AUTOPILOT` and gives the steward and viewer logins their roles                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| File                                | What to change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `compose-*.yml`                     | Host ports, memory limits and environment variables of each service                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `registry.yml`                      | The profiles, their compose files and their dependencies                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `.env`                              | `TAG`, the time zone of the services that read it (`TZ`, `UTC` by default), extra Python packages for Airflow (`_AIRFLOW_PIP_DEPS`), the MLflow services (`_MLOPS_PIP_DEPS`), the OpenMetadata ingestion container (`_METADATA_PIP_DEPS`), where Airflow sends its OpenLineage events (`AIRFLOW_OPENLINEAGE_TRANSPORT`, empty by default, so Airflow sends none; [Lineage from Airflow](https://jaehyeon.me/odctl/latest/guides/lineage/#lineage-from-airflow) sets it), whether OpenMetadata's AutoPilot creates default agents for a service added in its UI (`METADATA_AUTOPILOT`, off by default), the model the MLflow model server serves (`MODEL_URI`), the address of a model server on the host as the containers reach it (`LLM_BASE_URL`, empty for Ollama on the host), the model the services call on it by default (`LLM_MODEL`, empty by default, so Trino starts without its `ai` catalog), and whether odctl maps `host.docker.internal` to the host (`ODCTL_HOST_GATEWAY`, off by default; [Host Model Access](https://jaehyeon.me/odctl/latest/guides/local-models/index.md)) |
+| `grafana/dashboards/`               | The Grafana dashboard for each service                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `grafana/alerting/`                 | Grafana alert rules, contact points and notification policies, loaded at start                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `trino/rules.json`                  | Trino's file-based access control                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `trino/config.properties`           | Trino's server settings, such as `query.max-length`, the longest SQL text it accepts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `evidently/config.yaml`             | The Evidently server's settings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `openmetadata/connector_sync.py`    | How the ingestion container copies custom connectors from S3                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `openmetadata/openmetadata_init.py` | How the `openmetadata-init` service sets AutoPilot from `METADATA_AUTOPILOT` and gives the steward and viewer logins their roles                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ### Apply a Change
 
@@ -719,12 +722,12 @@ The shipped `trino/rules.json` grants every identity full table privileges and d
 Install extra Python packages in the Airflow container, for DAGs that import them:
 
 ```bash
-sed -i.bak 's/^_AIRFLOW_PIP_DEPS=.*/_AIRFLOW_PIP_DEPS="dateparser==1.4.3"/' .odctl/.env
+sed -i.bak 's/^_AIRFLOW_PIP_DEPS=.*/_AIRFLOW_PIP_DEPS="semver==3.0.4"/' .odctl/.env
 odctl recreate airflow
-docker exec airflow python -c "import dateparser; print(dateparser.__version__)"
+docker exec airflow python -c "import semver; print(semver.__version__)"
 ```
 
-The last command prints `1.4.3`.
+The last command prints `3.0.4`.
 
 Install an extra Python package in the OpenMetadata ingestion container, for a custom connector that imports it:
 
@@ -770,7 +773,7 @@ odctl recreate mlflow
 docker exec mlflow date +%Z
 ```
 
-The last command prints `AEDT` from October to April and `AEST` for the rest of the year. PostgreSQL reads `TZ` only when it creates its data folder, and a recreate keeps that folder, so its time zone changes after `odctl down postgres` and `odctl up postgres`. `MODEL_URI` in `.env` sets the model `mlflow-serve` serves, as [MLflow Tracking and Model Serving](https://jaehyeon.me/odctl/latest/guides/mlflow/#serve-the-model) shows.
+The last command prints `AEDT` from October to April and `AEST` for the rest of the year. PostgreSQL reads `TZ` only when it creates its data folder, and a recreate keeps that folder, so its time zone changes after `odctl down postgres` and `odctl up postgres`. `MODEL_URI`, in the shell or in `.env`, sets the model `mlflow-serve` serves, as [MLflow Tracking and Model Serving](https://jaehyeon.me/odctl/latest/guides/mlflow/#serve-the-model) shows.
 
 Create a bucket before its profile exists, for example for a project that has no profile. `seaweed-init` creates a fixed list of buckets, and `.odctl/seaweed/s3.json` gives the login `user` the `Admin` action, which creating a bucket needs. This runs boto3 in a container on the `odctl` network, where `seaweed:8333` resolves, and prints the buckets, which now include `desflow`:
 
@@ -801,13 +804,13 @@ A project that pins `odctl>=1.0,<2` keeps working, because every 1.x release kee
 
 - The profile names, such as `kafka-lite` ([Profiles](#profiles)).
 - The host ports that the services publish ([How You Reach a Service](#how-you-reach-a-service)).
-- The keys of `.odctl/.env` that `odctl init` writes ([Customise It](#customise-it)).
+- The `.env` keys that odctl reads from the shell or `.odctl/.env` ([Customise It](#customise-it)).
 - The names of the named volumes, `odctl-shared-deps`, `spark-events-data` and `label-studio-data`, and which services keep their data in a volume ([Where Data Lives](#where-data-lives)).
 - The files `odctl init` copies into `.odctl` ([Workspace](#workspace)).
 - The keys of the `--json` output of `list`, `explain`, `ps`, `info` and `check llm` ([JSON Output](https://jaehyeon.me/odctl/latest/json-output/index.md)).
 - The names of the MCP tools and of their parameters ([MCP Server](https://jaehyeon.me/odctl/latest/guides/mcp-server/index.md)).
 
-Removing or renaming a profile, an `.env` key, a named volume, a workspace file, a JSON key, an MCP tool or an MCP tool's parameter, changing a published port's number, or changing the type of a JSON value, waits for 2.0. Adding a profile, a port, an `.env` key, a JSON key, an MCP tool or an optional MCP parameter breaks nothing. Any other change of behaviour gets a line under Upgrading in the [Changelog](https://jaehyeon.me/odctl/latest/about/changelog/index.md).
+Removing or renaming a profile, an `.env` key that odctl reads, a named volume, a workspace file, a JSON key, an MCP tool or an MCP tool's parameter, changing a published port's number, or changing the type of a JSON value, waits for 2.0. Adding a profile, a port, an `.env` key, a JSON key, an MCP tool or an optional MCP parameter breaks nothing. Any other change of behaviour gets a line under Upgrading in the [Changelog](https://jaehyeon.me/odctl/latest/about/changelog/index.md).
 # Profiles
 
 # Profiles
@@ -1128,16 +1131,16 @@ Depends on: `postgres`, `storage`, `valkey`. `odctl up mlflow` also starts: `dep
 • MLflow Tracking UI & Artifact Registry Server:
   * External (host): http://127.0.0.1:5004
   * Internal (Docker): http://mlflow:5000
-• MLflow Model Scoring Server, idle until MODEL_URI in .env names a model;
-  run `odctl recreate mlflow` after setting it. It loads the model once,
+• MLflow Model Scoring Server, idle until MODEL_URI names a model;
+  run `MODEL_URI=models:/<name>@<alias> odctl recreate mlflow`. It loads the model once,
   when it starts, so a new version behind the same alias needs
   `odctl restart mlflow`, and the server answers nothing for about 16 seconds:
   * External (host): http://127.0.0.1:5003/invocations
   * Internal (Docker): http://mlflow-serve:5003/invocations
 • Liveness: http://127.0.0.1:5003/ping and http://127.0.0.1:5003/health
 • Webhooks reach http and private addresses, such as a receiver container
-  on the odctl network; secrets are encrypted with
-  MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY from .env.
+  on the odctl network; secrets are encrypted with a fixed
+  MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY, which the shell or .env can override.
 • AI Gateway budgets are counted in Valkey, shared by both server workers,
   under keys that start with mlflow:budget:.
 ```
@@ -1209,7 +1212,7 @@ Depends on: `postgres`. `odctl up evidently` also starts: `deps`, `postgres`.
 • Push reports with RemoteWorkspace("http://127.0.0.1:8089") from the
   host, or RemoteWorkspace("http://evidently:8000") from a container.
   Reports are computed by the client, so it needs evidently==0.7.23 and pandas<3.1.
-  In Airflow, set _AIRFLOW_PIP_DEPS="evidently==0.7.23" in .env.
+  The Airflow image has both.
 • Projects, reports, dashboards and datasets: the evidently database
   on Postgres.
 • Settings: evidently/config.yaml in the workspace.
@@ -1395,7 +1398,7 @@ Depends on: `postgres`, `storage`. `odctl up catalog` also starts: `deps`, `post
 
 | Service   | Image                               | Host:container ports | Memory limit |
 | --------- | ----------------------------------- | -------------------- | ------------ |
-| `catalog` | `azul/zulu-openjdk:17-jre-headless` | `8181:8181`          | `512m`       |
+| `catalog` | `azul/zulu-openjdk:25-jre-headless` | `8181:8181`          | `512m`       |
 
 ## Valkey
 
@@ -2744,16 +2747,16 @@ A Trino catalog is a configured connection to one data source. This lists them:
 docker exec trino trino --execute "SHOW CATALOGS"
 ```
 
-The command prints `"ai"`, `"clickhouse"`, `"iceberg"`, `"kafka"`, `"postgres"`, `"system"` and `"valkey"`, one per line, with a `Picked up JAVA_TOOL_OPTIONS` line before them:
+The command prints `"clickhouse"`, `"iceberg"`, `"kafka"`, `"postgres"`, `"system"` and `"valkey"`, and also `"ai"` when `LLM_MODEL` is set, one per line, with a `Picked up JAVA_TOOL_OPTIONS` line before them:
 
-| Catalog      | Reads                                                                                                                                                                                                             | Needs                          |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `postgres`   | the `odctl` database                                                                                                                                                                                              | nothing more                   |
-| `iceberg`    | tables in the REST catalog, with files on SeaweedFS                                                                                                                                                               | `catalog`                      |
-| `clickhouse` | the `feature_store` database on `ch-11`                                                                                                                                                                           | `ch-lite` or `ch-full`         |
-| `kafka`      | topics, with fields from the Karapace schema registry                                                                                                                                                             | `kafka-lite` or `kafka-full`   |
-| `valkey`     | keys in Valkey                                                                                                                                                                                                    | `valkey`                       |
-| `ai`         | no data: it gives AI functions such as `ai.ai.ai_gen`, which call a model server on your machine, as [Use the Model in Trino](https://jaehyeon.me/odctl/latest/guides/local-models/#use-the-model-in-trino) shows | a model server on your machine |
+| Catalog      | Reads                                                                                                                                                                                                                                                     | Needs                          |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `postgres`   | the `odctl` database                                                                                                                                                                                                                                      | nothing more                   |
+| `iceberg`    | tables in the REST catalog, with files on SeaweedFS                                                                                                                                                                                                       | `catalog`                      |
+| `clickhouse` | the `feature_store` database on `ch-11`                                                                                                                                                                                                                   | `ch-lite` or `ch-full`         |
+| `kafka`      | topics, with fields from the Karapace schema registry                                                                                                                                                                                                     | `kafka-lite` or `kafka-full`   |
+| `valkey`     | keys in Valkey                                                                                                                                                                                                                                            | `valkey`                       |
+| `ai`         | no data: it gives AI functions such as `ai.ai.ai_gen`, which call a model server on your machine, as [Use the Model in Trino](https://jaehyeon.me/odctl/latest/guides/local-models/#use-the-model-in-trino) shows. It exists only when `LLM_MODEL` is set | a model server on your machine |
 
 Every catalog loads when Trino starts, even when its service is not running. A query against such a catalog fails until you start that profile. Catalogs finish loading after Trino's health endpoint starts answering, so `SHOW CATALOGS` can take a minute to list them all.
 
@@ -2878,7 +2881,7 @@ The first command prints the `hello` line of the list. The last lists the run wi
 
 Plugins are copied from `s3://airflow/plugins` when the container starts, because Airflow loads plugins only once. Run `odctl restart airflow` after changing one.
 
-Tasks already have the MLflow and Feast clients, and `MLFLOW_TRACKING_URI` points at the `mlflow` profile. `LLM_BASE_URL` and `LLM_MODEL` give a task the address of a model server on your machine and the model to call, as [Host Model Access](https://jaehyeon.me/odctl/latest/guides/local-models/#call-the-model-from-a-container) shows. [How It Works](https://jaehyeon.me/odctl/latest/how-it-works/#examples) shows how to install extra Python packages with `_AIRFLOW_PIP_DEPS`.
+Tasks already have the MLflow and Feast clients, the Apache Kafka provider with `confluent-kafka`, Evidently, Optuna, SHAP, desflow, PydanticAI and dateparser. `MLFLOW_TRACKING_URI` points at the `mlflow` profile. `LLM_BASE_URL` and `LLM_MODEL` give a task the address of a model server on your machine and the model to call, as [Host Model Access](https://jaehyeon.me/odctl/latest/guides/local-models/#call-the-model-from-a-container) shows. [How It Works](https://jaehyeon.me/odctl/latest/how-it-works/#examples) shows how to install extra Python packages with `_AIRFLOW_PIP_DEPS`.
 
 ## From Another Container
 
@@ -3106,7 +3109,7 @@ The Feast client needs Python 3.11 or newer. Start the profile and install the c
 
 ```bash
 odctl up feast
-pip install "feast[duckdb,iceberg,redis,postgres]==0.68.0" pyarrow
+pip install "feast[duckdb,iceberg,redis,postgres]==0.69.0" pyarrow
 ```
 
 | Endpoint                                   | Address                            |
@@ -3324,6 +3327,89 @@ print(fs.get_online_features(
 
 It prints `{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}`. Driver 1001 reads `0.6000000238418579` instead if you ran the DAG in [On a Schedule](#on-a-schedule).
 
+### Through Trino for Large Tables
+
+The DuckDB offline store copies the whole Iceberg table into the memory of the process that calls `get_historical_features`, with no column selection and no filter (`ibis.memtable(table.scan().to_arrow())` in Feast's `duckdb.py`). The Airflow container has 3 GiB of memory, and Docker lets it use the same amount again as swap, when the host has swap. In it, one read of a table with an id, a time and ten double columns finished at 32 million rows (2.8 GB of Parquet), and was killed for memory at 40 million rows.
+
+Feast's Trino offline store runs the point-in-time join as SQL in Trino, over the same Iceberg tables. The calling process receives only the joined rows. DuckDB stays the default. Switch a repository to Trino when its tables approach that size. Start the `trino` profile and add the `trino` extra to the client:
+
+```bash
+odctl up trino
+pip install "feast[trino]==0.69.0"
+```
+
+One repository has one offline store type, so save a second repository as `trino_repo`, with its own project. Save this file as `trino_repo/feature_store.yaml`:
+
+```yaml
+project: demo_trino
+provider: local
+registry:
+  registry_type: sql
+  path: postgresql+psycopg://user:password@127.0.0.1:5432/feast
+offline_store:
+  type: trino
+  host: 127.0.0.1
+  port: 8080
+  catalog: iceberg
+  user: user
+  connector:
+    type: iceberg
+    file_format: parquet
+online_store:
+  type: redis
+  connection_string: "127.0.0.1:6379,username=user,password=password"
+entity_key_serialization_version: 3
+```
+
+`catalog: iceberg` is Trino's catalog over the same REST catalog. Feast requires `file_format` for the Iceberg connector, because it writes the entity rows of each read to a table in the `feast` schema of that catalog and drops the table afterwards. Save the definitions as `trino_repo/definitions.py`. A `TrinoSource` takes the place of the `IcebergSource`, and names the table by its namespace and name:
+
+```python
+from datetime import timedelta
+from feast import Entity, FeatureView, Field
+from feast.types import Float32
+from feast.value_type import ValueType
+from feast.infra.offline_stores.contrib.trino_offline_store.trino_source import TrinoSource
+
+driver = Entity(name="driver", join_keys=["driver_id"], value_type=ValueType.INT64)
+src = TrinoSource(
+    name="driver_stats", table="demo.driver_stats", timestamp_field="event_timestamp",
+)
+fv = FeatureView(
+    name="driver_stats", entities=[driver], ttl=timedelta(days=365),
+    schema=[Field(name="conv_rate", dtype=Float32)], source=src, online=True,
+)
+```
+
+Feast does not create the `feast` schema, and a read fails with `Schema feast not found` until it exists. Create it once, then register the repository. `apply` checks each source by querying Trino, so it needs no `--skip-source-validation`:
+
+```bash
+docker exec trino trino --execute "CREATE SCHEMA IF NOT EXISTS iceberg.feast"
+feast -c trino_repo apply
+```
+
+Save this code as `read_trino.py` and run it with `python read_trino.py`. It takes the same point-in-time join as the DuckDB store:
+
+```python
+import datetime, os, pandas as pd
+
+# Feast writes the entity times in UTC without a zone, and Trino reads them in
+# the client's time zone, which the Trino client takes from TZ.
+os.environ["TZ"] = "UTC"
+from feast import FeatureStore
+
+fs = FeatureStore(repo_path="trino_repo")
+now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+hist = fs.get_historical_features(
+    entity_df=pd.DataFrame({"driver_id": [1001, 1002], "event_timestamp": [now] * 2}),
+    features=["driver_stats:conv_rate"],
+).to_df().sort_values("driver_id")
+print(hist[["driver_id", "conv_rate"]].to_dict("list"))
+```
+
+It prints `{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}`, or `0.6000000238418579` for driver 1001 after the DAG run. Without `TZ=UTC`, on a machine whose zone is ahead of UTC, it prints `nan` for both: Trino reads each entity time as local time, so the entity rows fall before the feature rows. Set `TZ` the same way in an Airflow task that reads through Trino.
+
+Feast sends the entity rows to Trino as one `INSERT ... VALUES` statement. Trino refuses a statement longer than its `query.max-length`, 1,000,000 characters by default, so odctl's `trino/config.properties` raises it to Trino's maximum. Reads of 1 to 115,000 entity rows returned the same values as the DuckDB read. The Airflow image has the `trino` extra, so a task builds the same store with `host: trino`.
+
 ## Serve from the Stack
 
 The UI at `http://127.0.0.1:8890`, the online feature server at `http://127.0.0.1:6566` and the registry server load their repository from `s3://feast/repo`. To serve your features, upload the repository there with container addresses in its `feature_store.yaml`: `postgres:5432` and `valkey:6379`. The definitions need no change, because the services take the catalog address from `PYICEBERG_CATALOG__ODCTL__URI`, which is `http://catalog:8181` in `x-feast-env` of `.odctl/compose-mlops.yml` today. The services check that prefix every 15 seconds and restart Feast when it changes. The interval is set today by `time.sleep(15)` in `x-feast-repo-sync` in `.odctl/compose-mlops.yml`. Two other profiles also read their code from a bucket; [How It Works](https://jaehyeon.me/odctl/latest/how-it-works/#where-data-lives) compares the three.
@@ -3357,12 +3443,12 @@ curl -s -X POST http://127.0.0.1:6566/get-online-features \
 
 The answer holds `0.5` and `0.75` for `conv_rate`. Driver 1001 reads `0.6000000238418579` instead if you ran the DAG in [On a Schedule](#on-a-schedule).
 
-The bundled `feature_store.yaml` turns on Feast's MLflow integration, with `tracking_uri: http://mlflow:5000` and `ui_url: http://127.0.0.1:5004`. With `odctl up mlflow` running, the UI's MLflow page lists the MLflow runs that read features of project `odctl`, and links each one to the MLflow UI. A feature read inside an active MLflow run is logged to that run; outside one, Feast logs nothing. The page lists only the runs in the MLflow experiment named after the project, so set it with `mlflow.set_experiment("odctl")` before the run (`get_mlflow_runs` in `feast/ui_server.py` at Feast 0.68.0).
+The bundled `feature_store.yaml` turns on Feast's MLflow integration, with `tracking_uri: http://mlflow:5000` and `ui_url: http://127.0.0.1:5004`. With `odctl up mlflow` running, the UI's MLflow page lists the MLflow runs that read features of project `odctl`, and links each one to the MLflow UI. A feature read inside an active MLflow run is logged to that run; outside one, Feast logs nothing. The page lists only the runs in the MLflow experiment named after the project, so set it with `mlflow.set_experiment("odctl")` before the run (`get_mlflow_runs` in `feast/ui_server.py` at Feast 0.69.0).
 
 `feast-registry` serves the registry over gRPC at `127.0.0.1:6571`, so a client can read the definitions with no login to the PostgreSQL database. The client needs Feast's `remote` extra:
 
 ```bash
-pip install "feast[remote]==0.68.0"
+pip install "feast[remote]==0.69.0"
 ```
 
 Save this code as `registry_client.py` and run it with `python registry_client.py`. It sets `registry_type: remote` and lists the feature views of project `odctl`:
@@ -3539,7 +3625,7 @@ It prints the name of each tool, such as `push_push_post`, which is the route fu
 
 ## From Another Container
 
-Inside the [`odctl` network](https://jaehyeon.me/odctl/latest/how-it-works/#how-you-reach-a-service), the feature server is `http://feast-serve:6566` and the registry server is `feast-registry:6570`. A repository for the services uses `postgres:5432` for the registry and `valkey:6379` for the online store, and its Iceberg source names no address.
+Inside the [`odctl` network](https://jaehyeon.me/odctl/latest/how-it-works/#how-you-reach-a-service), the feature server is `http://feast-serve:6566` and the registry server is `feast-registry:6570`. A repository for the services uses `postgres:5432` for the registry and `valkey:6379` for the online store, and its Iceberg source names no address. A Trino offline store uses `host: trino`.
 
 ## Runnable Example
 
@@ -3742,7 +3828,7 @@ The Feast client needs Python 3.11 or newer. Start PostgreSQL and install the cl
 
 ```bash
 odctl up postgres
-pip install "feast[duckdb,postgres]==0.68.0"
+pip install "feast[duckdb,postgres]==0.69.0"
 ```
 
 ## Define a Second Repository
@@ -4095,25 +4181,21 @@ The registry lists each version, with the `champion` alias on the latest:
 
 ## Serve the Model
 
-`mlflow-serve` starts with the profile and waits idle while `MODEL_URI` is empty. `MODEL_URI` is set in `.odctl/.env`, which `odctl init` writes. Change its line there to:
+`mlflow-serve` starts with the profile and waits idle while `MODEL_URI` is empty. Set `MODEL_URI` in the shell, as [How It Works](https://jaehyeon.me/odctl/latest/how-it-works/#with-and-without-odctl-init) shows for `TAG`, and replace the containers with `odctl recreate mlflow`, so `mlflow-serve` starts with the value. Then score two rows:
 
 ```bash
-MODEL_URI="models:/demo-model@champion"
-```
-
-Then replace the containers with `odctl recreate mlflow`, so `mlflow-serve` starts with the new value, and score two rows:
-
-```bash
-odctl recreate mlflow
+MODEL_URI="models:/demo-model@champion" odctl recreate mlflow
 curl -X POST http://127.0.0.1:5003/invocations \
   -H 'Content-Type: application/json' -d '{"inputs": [[0.0], [3.0]]}'
 ```
 
 The response is `{"predictions": [0, 0]}`, one prediction per input row. Check that the body holds `predictions`: a scoring failure answers 400 with the error in the body, and `curl` without `--fail` still exits 0. `http://127.0.0.1:5003/ping` answers once the model is loaded.
 
+With or without a workspace, a `MODEL_URI` in the shell reaches `mlflow-serve`. A `MODEL_URI` line in `.odctl/.env` does the same, and a shell value overrides it. A container takes the value when it is created, so give it again to a later `odctl up mlflow` or `odctl recreate mlflow`, either of which can recreate `mlflow-serve`.
+
 ## Move the Alias to a New Version
 
-`mlflow-serve` resolves `MODEL_URI` once, when its container starts. A new version registered behind an unchanged alias such as `champion` is not served until you run `odctl restart mlflow`. Nothing reports an error in the meantime, and the predictions stay those of the old version. To see the change in `.env`, use a version URI such as `models:/demo-model/2` and run `odctl recreate mlflow`.
+`mlflow-serve` resolves `MODEL_URI` once, when its container starts. A new version registered behind an unchanged alias such as `champion` is not served until you run `odctl restart mlflow`. Nothing reports an error in the meantime, and the predictions stay those of the old version. To name the new version in the value, use a version URI such as `models:/demo-model/2` and run `odctl recreate mlflow` with it.
 
 Run the code from [Register a Model](#register-a-model) again with `min_child_weight=0` added to `XGBClassifier`. The trees then split, so the new version predicts differently. It registers version 2 and moves `champion` to it. Then restart the containers and score again:
 
@@ -4197,13 +4279,13 @@ client.set_registered_model_alias("driver-score", "champion", version)
 
 The run prints three warnings, about integer columns, type hints on `predict` and the missing input example, and then `Created version '1' of model 'driver-score'`. The warnings do not stop the registration.
 
-Serve it as in [Serve the Model](#serve-the-model), with this line in `.odctl/.env`:
+Serve it as in [Serve the Model](#serve-the-model):
 
 ```bash
-MODEL_URI="models:/driver-score@champion"
+MODEL_URI="models:/driver-score@champion" odctl recreate mlflow
 ```
 
-Run `odctl recreate mlflow`, then score the driver:
+Then score the driver:
 
 ```bash
 curl -X POST http://127.0.0.1:5003/invocations \
@@ -4215,13 +4297,7 @@ The reply is `{"predictions": [1]}`. Right after `apply`, `feast-serve` may not 
 
 ## Receive a Webhook
 
-The model registry can send a webhook on six events: a registered model or a model version created, a model version tag set or deleted, and a model version alias created or deleted. The `mlflow` service sets `MLFLOW_WEBHOOK_ALLOWED_SCHEMES=http,https` and `MLFLOW_WEBHOOK_ALLOW_PRIVATE_IPS=true`, so a webhook can reach a receiver on the `odctl` network, where every address is private. It also sets `MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY`, the key that encrypts each webhook's secret in the `mlflow` database. `odctl init` writes the key to `.odctl/.env`, and both of the server's workers read the same one, so either worker can sign a delivery:
-
-```bash
-grep '^MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY=' .odctl/.env
-```
-
-The key is fixed, like odctl's other local passwords, because a new key at each `odctl init --force` would make every stored secret unreadable. A value you set yourself must be a Fernet key, 32 bytes in URL-safe base64. `odctl init --force` writes the fixed key back, so set your own key in `.odctl/.env` again before the next `odctl up mlflow`, or the secrets stored with it cannot be read.
+The model registry can send a webhook on six events: a registered model or a model version created, a model version tag set or deleted, and a model version alias created or deleted. The `mlflow` service sets `MLFLOW_WEBHOOK_ALLOWED_SCHEMES=http,https` and `MLFLOW_WEBHOOK_ALLOW_PRIVATE_IPS=true`, so a webhook can reach a receiver on the `odctl` network, where every address is private. It also sets `MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY`, the key that encrypts each webhook's secret in the `mlflow` database. Both of the server's workers read the same key, so either worker can sign a delivery. The key is fixed in `compose-mlops.yml`, like odctl's other local passwords, so the stored secrets stay readable across restarts. To use your own, set `MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY` in the shell or in `.odctl/.env` before `odctl up mlflow`. It must be a Fernet key, 32 bytes in URL-safe base64, and a secret stored with one key cannot be read with another.
 
 Save this receiver as `webhook_receiver.py`. It checks each delivery's signature with the webhook's secret and prints the event:
 
@@ -4395,7 +4471,7 @@ docker exec valkey valkey-cli --no-auth-warning -u redis://user:password@localho
 
 The gateway refuses a provider address on `http` or on a private address by default. The `mlflow` service sets `MLFLOW_GATEWAY_API_BASE_ALLOWED_SCHEMES=http,https` and `MLFLOW_GATEWAY_API_BASE_ALLOW_PRIVATE_IPS=true`, so an endpoint can call a model server on your machine at `LLM_BASE_URL`, such as Ollama at `http://host.docker.internal:11434/v1`. [Host Model Access](https://jaehyeon.me/odctl/latest/guides/local-models/index.md) says how to make the server reachable from the containers on each platform.
 
-This creates a secret, a model definition and an endpoint named `host-llm` for the model in `LLM_MODEL`, `llama3.2` by default, then sends one chat request through the endpoint. The script runs on your machine, which does not read `.odctl/.env`, so export `LLM_BASE_URL` and `LLM_MODEL` with the values you set there before you run it; when they are unset, it uses the defaults:
+This creates a secret, a model definition and an endpoint named `host-llm` for the model in `LLM_MODEL`, then sends one chat request through the endpoint. The script runs on your machine, which does not read `.odctl/.env`, so export `LLM_BASE_URL` and `LLM_MODEL` with the values you set there before you run it. `LLM_MODEL` has no default; an unset `LLM_BASE_URL` means Ollama on the host:
 
 ```python
 import os
@@ -4408,10 +4484,11 @@ from mlflow.entities.gateway_endpoint import (
 from mlflow.tracking._tracking_service.utils import _get_store
 
 mlflow.set_tracking_uri("http://127.0.0.1:5004")
-# The address the mlflow container calls, as LLM_BASE_URL in .odctl/.env sets it.
-api_base = os.environ.get("LLM_BASE_URL", "http://host.docker.internal:11434/v1")
-# The model, as LLM_MODEL in .odctl/.env sets it.
-model = os.environ.get("LLM_MODEL", "llama3.2")
+# The address the mlflow container calls, as LLM_BASE_URL in .odctl/.env sets it;
+# empty means Ollama on the host.
+api_base = os.environ.get("LLM_BASE_URL") or "http://host.docker.internal:11434/v1"
+# The model, as LLM_MODEL in .odctl/.env sets it. It has no default.
+model = os.environ["LLM_MODEL"]
 store = _get_store()
 secret = store.create_gateway_secret(
     secret_name="host-llm",
@@ -4450,7 +4527,7 @@ Inside the [`odctl` network](https://jaehyeon.me/odctl/latest/how-it-works/#how-
 
 ## Runnable Example
 
-Save this file as `example.sh` and run it with `bash example.sh` in the folder that holds your `.odctl` workspace, in an environment with the MLflow and XGBoost versions named above installed. It logs a run, registers `demo-model`, sets `MODEL_URI` in `.odctl/.env` and scores two rows:
+Save this file as `example.sh` and run it with `bash example.sh` in the folder that holds your `.odctl` workspace, in an environment with the MLflow and XGBoost versions named above installed. It logs a run, registers `demo-model`, serves it with `MODEL_URI` set in the shell and scores two rows:
 
 ```bash
 #!/usr/bin/env bash
@@ -4488,15 +4565,14 @@ version = max(int(mv.version) for mv in client.search_model_versions("name='demo
 client.set_registered_model_alias("demo-model", "champion", version)
 PY
 
-# Serve the champion: set MODEL_URI in the workspace and replace the containers.
-sed -i.bak 's|^MODEL_URI=.*|MODEL_URI="models:/demo-model@champion"|' .odctl/.env
-odctl recreate mlflow
+# Serve the champion: set MODEL_URI in the shell and replace the containers.
+MODEL_URI="models:/demo-model@champion" odctl recreate mlflow
 curl -s -X POST http://127.0.0.1:5003/invocations \
   -H 'Content-Type: application/json' -d '{"inputs": [[0.0], [3.0]]}'
 echo
 ```
 
-It prints the artifact URI, `Created version` with the new version number, the recreate messages and `{"predictions": [0, 0]}`. The `sed` command keeps the old `.env` as `.odctl/.env.bak`.
+It prints the artifact URI, `Created version` with the new version number, the recreate messages and `{"predictions": [0, 0]}`.
 
 # Evidently Reports
 
@@ -4563,7 +4639,7 @@ Evidently gives no estimate of a model's performance while the outcomes are unkn
 
 ## From Another Container
 
-Inside the [`odctl` network](https://jaehyeon.me/odctl/latest/how-it-works/#how-you-reach-a-service), connect with `RemoteWorkspace("http://evidently:8000")`. For Airflow tasks, set `_AIRFLOW_PIP_DEPS="evidently==0.7.23"` in `.odctl/.env` and run `odctl recreate airflow`. The server's settings are in `evidently/config.yaml` in the workspace.
+Inside the [`odctl` network](https://jaehyeon.me/odctl/latest/how-it-works/#how-you-reach-a-service), connect with `RemoteWorkspace("http://evidently:8000")`. Airflow tasks already have the client: odctl's Airflow image installs the same Evidently version as the server. The server's settings are in `evidently/config.yaml` in the workspace.
 
 ## Runnable Example
 
@@ -5358,8 +5434,8 @@ A server on `0.0.0.0` also accepts connections from your local network. Keep the
 
 `odctl init` writes three keys to `.odctl/.env`:
 
-- `LLM_BASE_URL` is the server's OpenAI-compatible base URL as the containers reach it. It is `http://host.docker.internal:11434/v1` by default, Ollama's address.
-- `LLM_MODEL` is the model the services call when the code does not name one, such as Trino's `ai` catalog. It is `llama3.2` by default; [Call the Model from a Container](#call-the-model-from-a-container) sets it to a model your server has.
+- `LLM_BASE_URL` is the server's OpenAI-compatible base URL as the containers reach it. It is empty by default, which means `http://host.docker.internal:11434/v1`, Ollama's address.
+- `LLM_MODEL` is the model the services call when the code does not name one, such as Trino's `ai` catalog. It is empty by default, so no service has a model until you set one, and Trino starts without its `ai` catalog. [Call the Model from a Container](#call-the-model-from-a-container) sets it to a model your server has.
 - `ODCTL_HOST_GATEWAY` is empty by default. Set it to `true` where Docker does not resolve `host.docker.internal` by itself. odctl then adds `host.docker.internal:host-gateway` to the services that call the server, and to no other.
 
 | Platform | Engine                                | Set `ODCTL_HOST_GATEWAY` | Tested                          | What the vendor's docs say                                                                                                                     |
@@ -5517,7 +5593,7 @@ MLflow's AI Gateway can route an endpoint to the server on the host. [Call a Mod
 
 ## Use the Model in Trino
 
-Trino's catalog `ai`, in `.odctl/trino/catalog/ai.properties`, gives SQL functions such as `ai_gen`, `ai_classify` and `ai_translate` in its `ai` schema ([AI functions](https://trino.io/docs/484/functions/ai.html)). Each call sends a chat request to the server on the host. Trino adds `/v1/chat/completions` to the catalog's endpoint, so the `trino` service passes `LLM_BASE_URL` without its `/v1`. The catalog reads its model from `LLM_MODEL`. If Trino is not running, start it with `odctl up trino`, which reads the new `.env`; `odctl recreate` does not start the profiles Trino needs. If it is running, recreate it after the change to `.env` above:
+Trino's catalog `ai`, in `.odctl/trino/catalog/ai.properties`, gives SQL functions such as `ai_gen`, `ai_classify` and `ai_translate` in its `ai` schema ([AI functions](https://trino.io/docs/484/functions/ai.html)). Each call sends a chat request to the server on the host. Trino adds `/v1/chat/completions` to the catalog's endpoint, so the `trino` service passes `LLM_BASE_URL` without its `/v1`. The catalog reads its model from `LLM_MODEL`. When `LLM_MODEL` is empty, the `trino` service leaves the catalog out, because Trino refuses a catalog with no model and would not start. If Trino is not running, start it with `odctl up trino`, which reads the new `.env`; `odctl recreate` does not start the profiles Trino needs. If it is running, recreate it after the change to `.env` above:
 
 ```bash
 # Recreate Trino so that its ai catalog reads LLM_MODEL from .env.
@@ -6388,7 +6464,7 @@ The collector answers `{"partialSuccess":{}}`. The collector passes metrics on i
 
 An alert rule is a query that Grafana runs against Prometheus every minute, and a limit it compares the result with. The rule fires when the result passes the limit. Grafana then shows one alert for each DAG, or other label set, that the query returns. odctl ships one rule, which fires when an Airflow DAG run fails. This section builds on [Airflow DAGs from S3](https://jaehyeon.me/odctl/latest/guides/airflow-dags/index.md), which explains how to upload and run a DAG, and on [Evidently Reports](https://jaehyeon.me/odctl/latest/guides/evidently-reports/index.md), which explains drift.
 
-The shipped rule is [`airflow.yaml`](https://github.com/jaehyeon-kim/odctl/blob/v1.13.0/src/odctl/resources/grafana/alerting/airflow.yaml) in `.odctl/grafana/alerting/`. Grafana loads every file in that folder when it starts, so restart `telemetry` after you add or edit a file. Grafana marks these rules Provisioned and does not let you edit them in its UI. This lists the rules that Grafana loaded:
+The shipped rule is [`airflow.yaml`](https://github.com/jaehyeon-kim/odctl/blob/v1.14.0/src/odctl/resources/grafana/alerting/airflow.yaml) in `.odctl/grafana/alerting/`. Grafana loads every file in that folder when it starts, so restart `telemetry` after you add or edit a file. Grafana marks these rules Provisioned and does not let you edit them in its UI. This lists the rules that Grafana loaded:
 
 ```bash
 # Title of each alert rule that Grafana loaded.
@@ -6458,19 +6534,13 @@ with DAG(
     check_drift()
 ```
 
-The DAG needs Evidently in the Airflow container. odctl installs the packages in `_AIRFLOW_PIP_DEPS` when Airflow starts, as [Evidently Reports](https://jaehyeon.me/odctl/latest/guides/evidently-reports/#from-another-container) explains, so set the key and start Airflow. Run this in the folder that holds your `.odctl` workspace:
-
-```bash
-sed -i.bak 's|^_AIRFLOW_PIP_DEPS=.*|_AIRFLOW_PIP_DEPS="evidently==0.7.23"|' .odctl/.env
-```
-
-The command prints nothing and leaves the old file as `.odctl/.env.bak`.
+The DAG needs Evidently in the Airflow container, and odctl's Airflow image has it, as [Evidently Reports](https://jaehyeon.me/odctl/latest/guides/evidently-reports/#from-another-container) explains. Start Airflow:
 
 ```bash
 odctl up airflow
 ```
 
-The command prints each container it starts and ends with `All requested profiles successfully started!`. If Airflow is already running, run `odctl recreate airflow` instead, because a restart does not read `.env` again, as [Apply a Change](https://jaehyeon.me/odctl/latest/how-it-works/#apply-a-change) explains. Copy the DAG into the Airflow container and upload it to `s3://airflow/dags`, as [Airflow DAGs from S3](https://jaehyeon.me/odctl/latest/guides/airflow-dags/#upload-a-dag) does:
+The command prints each container it starts and ends with `All requested profiles successfully started!`. Copy the DAG into the Airflow container and upload it to `s3://airflow/dags`, as [Airflow DAGs from S3](https://jaehyeon.me/odctl/latest/guides/airflow-dags/#upload-a-dag) does:
 
 ```bash
 docker cp drift_check.py airflow:/tmp/drift_check.py
@@ -8271,6 +8341,10 @@ Nothing is being built now. The next item comes from Planned.
 
 Newest first.
 
+1.14.0: Feast through Trino and the benchtop libraries in Airflow
+
+The Airflow image holds the libraries the DAGs of the [benchtop](https://jaehyeon.me/odctl/latest/labs/index.md) projects import, and Feast can read large Iceberg tables through Trino instead of copying them into memory ([Through Trino for Large Tables](https://jaehyeon.me/odctl/latest/guides/feast-iceberg/#through-trino-for-large-tables)). No model is set by default, and the stack moves to Feast 0.69.0 and PostgreSQL 19 with pgvector 1.0.0, which needs `odctl down --volumes` once ([Changelog](https://jaehyeon.me/odctl/latest/about/changelog/index.md)). [#218](https://github.com/jaehyeon-kim/odctl/issues/218), [#217](https://github.com/jaehyeon-kim/odctl/issues/217)
+
 1.13.0: OpenMetadata 2.1.1
 
 OpenMetadata is 2.1.1, its Domains filter lists each domain once, and its four logins have the password `Passw0rd!` ([Changelog](https://jaehyeon.me/odctl/latest/about/changelog/index.md)). SeaweedFS is 4.56, `pg_textsearch` is 1.6.1 and `otel-lgtm` is 0.42.0, and How It Works shows how to raise a running container's memory limit with `docker update`. [#210](https://github.com/jaehyeon-kim/odctl/issues/210), [#205](https://github.com/jaehyeon-kim/odctl/issues/205)
@@ -8350,6 +8424,30 @@ What each release changed is in the [Changelog](https://jaehyeon.me/odctl/latest
 # Changelog
 
 Each release, newest first: what changed, then under Upgrading what to change in commands, workspaces or clients that use the previous release. Releases up to 1.0.2 are described on [GitHub Releases](https://github.com/jaehyeon-kim/odctl/releases).
+
+## Version 1.14.0
+
+The Airflow image holds the libraries that the DAGs of the [benchtop](https://jaehyeon.me/odctl/latest/labs/index.md) projects import, Feast reads large Iceberg tables through Trino, no model is set by default, and the stack moves to Feast 0.69.0 and PostgreSQL 19.
+
+- The Airflow image installs Optuna, SHAP, desflow with its Iceberg extra, PydanticAI with its OpenAI extra, dateparser, the Apache Kafka provider 3.1.0, and Evidently at the version of the `evidently` server, so a DAG imports them with no `_AIRFLOW_PIP_DEPS` ([Airflow DAGs from S3](https://jaehyeon.me/odctl/latest/guides/airflow-dags/index.md)).
+- scikit-learn is pinned to 1.9 in the Airflow and MLflow images, so a pipeline pickled by a task loads in `mlflow-serve`. pandas is pinned to 2.3 in the MLflow image, the 2.x minor that Feast 0.69.0 allows.
+- The Airflow image and the Feast image install Feast's `trino` extra. A feature repository can use Feast's Trino offline store, which runs the point-in-time join in odctl's Trino instead of copying each Iceberg table into the caller's memory ([Through Trino for Large Tables](https://jaehyeon.me/odctl/latest/guides/feast-iceberg/#through-trino-for-large-tables)). Trino's `query.max-length` is raised to 1,000,000,000 characters, because Feast sends a read's entity rows as one statement.
+- `MODEL_URI` can be set in the shell for `odctl up mlflow` and `odctl recreate mlflow`, as `TAG` can, with or without a workspace. A line in `.env` still works, and the shell value overrides it ([Serve the Model](https://jaehyeon.me/odctl/latest/guides/mlflow/#serve-the-model)).
+- `feast-serve` runs with `--max-requests 0`. By default its one worker restarted after 1000 requests, and a `/push` sent during the restart was lost.
+- `LLM_MODEL` has no default, and Trino starts without its `ai` catalog until a model is set ([Local Models](https://jaehyeon.me/odctl/latest/guides/local-models/index.md)). The `.env` template writes `LLM_BASE_URL` empty, which reaches Ollama on your machine, and leaves out the webhook encryption key, which MLflow takes from its compose file.
+- Kafka, Kafka Connect, OpenMetadata's server and its Elasticsearch no longer take their whole heap at start (`-Xms` removed). Each heap grows as the service needs it, up to the same maximum as before. In a `kafka-lite` stack with no connectors, Connect fell from 1.66 GiB to 0.83 GiB and Kafka from 0.68 GiB to 0.43 GiB.
+- Feast is 0.69.0, PostgreSQL is 19 with pgvector 1.0.0, the Iceberg REST catalog runs on Zulu 25, and the deps image resolves its jars with Gradle 9.9.
+
+### Upgrading
+
+- PostgreSQL moves to 19, which cannot open a volume made by 18. Run `odctl down --volumes` before the first `odctl up` on this release.
+- `LLM_MODEL` has no default. Set it in the shell or `.odctl/.env` to use Trino's AI functions or any service that calls a model. A workspace made earlier keeps its `LLM_MODEL`, `LLM_BASE_URL` and webhook key lines, and they still work.
+- The Airflow image moves `litellm` from 1.85.7 to 1.108.0, `openai` from 2.54.0 to 3.73.0, `filelock` from 4.2.6 to 3.32.7 and `huggingface_hub` from 2.4.0 to 1.33.0, as pip resolved them with the new libraries: PydanticAI's OpenAI extra needs `openai` 3, which `litellm` 1.85.7 does not allow. A DAG that calls `openai` 2 must move to `openai` 3.
+- The Airflow image moves `duckdb` from 2.0.1 to 1.5.6, because Feast 0.69.0 requires a `duckdb` below 2. A project that pins `duckdb` 2 beside `feast[duckdb]` 0.69.0 must pin a 1.x release.
+- The MLflow image moves pandas from 3.1.0 to 2.3.3.
+- A DAG that installs these libraries through `_AIRFLOW_PIP_DEPS` can drop them.
+- Trino's raised `query.max-length` and its start without the `ai` catalog come from the new `compose-analytics.yml` and the new workspace file `trino/config.properties`. A workspace made earlier has neither until `odctl init --force`, and that command writes `LLM_MODEL` empty, so set it again if you use one.
+- A workspace made by `odctl init` before this release keeps its old compose files and `.env`. Run `odctl init --force` to copy the new files; it replaces your edits. A running profile gets the new settings when it is next started with `odctl up`, or at once with `odctl recreate <profile>`.
 
 ## Version 1.13.0
 
