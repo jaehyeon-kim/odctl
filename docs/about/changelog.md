@@ -4,12 +4,12 @@ Each release, newest first: what changed, then under Upgrading what to change in
 
 ## Version 1.14.0
 
-The Airflow image holds the libraries that the benchtop projects' DAGs import, Feast reads large Iceberg tables through Trino, no model is set by default, and Feast 0.69.0 with PostgreSQL 19.
+The Airflow image holds the libraries that the DAGs of the [benchtop](../labs.md) projects import, Feast reads large Iceberg tables through Trino, no model is set by default, and the stack moves to Feast 0.69.0 and PostgreSQL 19.
 
-- The Airflow image installs Evidently, at the version of the `evidently` server, Optuna, SHAP, desflow with its Iceberg extra, PydanticAI with its OpenAI extra, dateparser and the Apache Kafka provider 3.1.0, so a DAG imports them with no `_AIRFLOW_PIP_DEPS` ([Airflow DAGs from S3](../guides/airflow-dags.md)).
+- The Airflow image installs Optuna, SHAP, desflow with its Iceberg extra, PydanticAI with its OpenAI extra, dateparser, the Apache Kafka provider 3.1.0, and Evidently at the version of the `evidently` server, so a DAG imports them with no `_AIRFLOW_PIP_DEPS` ([Airflow DAGs from S3](../guides/airflow-dags.md)).
 - scikit-learn is pinned to 1.9 in the Airflow and MLflow images, so a pipeline pickled by a task loads in `mlflow-serve`. pandas is pinned to 2.3 in the MLflow image, the 2.x minor that Feast 0.69.0 allows.
-- The Airflow image and the Feast image install Feast's `trino` extra. A feature repository can use Feast's Trino offline store, which runs the point-in-time join in odctl's Trino instead of copying each Iceberg table into the caller's memory ([Through Trino for Large Tables](../guides/feast-iceberg.md#through-trino-for-large-tables)). Trino accepts SQL text up to its maximum length, because Feast sends a read's entity rows as one statement.
-- `MODEL_URI` is set in the shell for `odctl up mlflow` and `odctl recreate mlflow`, as `TAG` is, with or without a workspace. A line in `.env` still works, and the shell value overrides it ([Serve the Model](../guides/mlflow.md#serve-the-model)).
+- The Airflow image and the Feast image install Feast's `trino` extra. A feature repository can use Feast's Trino offline store, which runs the point-in-time join in odctl's Trino instead of copying each Iceberg table into the caller's memory ([Through Trino for Large Tables](../guides/feast-iceberg.md#through-trino-for-large-tables)). Trino's `query.max-length` is raised to 1,000,000,000 characters, because Feast sends a read's entity rows as one statement.
+- `MODEL_URI` can be set in the shell for `odctl up mlflow` and `odctl recreate mlflow`, as `TAG` can, with or without a workspace. A line in `.env` still works, and the shell value overrides it ([Serve the Model](../guides/mlflow.md#serve-the-model)).
 - `feast-serve` runs with `--max-requests 0`. By default its one worker restarted after 1000 requests, and a `/push` sent during the restart was lost.
 - `LLM_MODEL` has no default, and Trino starts without its `ai` catalog until a model is set ([Local Models](../guides/local-models.md)). The `.env` template writes `LLM_BASE_URL` empty, which reaches Ollama on your machine, and leaves out the webhook encryption key, which MLflow takes from its compose file.
 - Kafka, Kafka Connect, OpenMetadata's server and its Elasticsearch no longer take their whole heap at start (`-Xms` removed). Each heap grows as the service needs it, up to the same maximum as before. In a `kafka-lite` stack with no connectors, Connect fell from 1.66 GiB to 0.83 GiB and Kafka from 0.68 GiB to 0.43 GiB.
@@ -23,6 +23,7 @@ The Airflow image holds the libraries that the benchtop projects' DAGs import, F
 - The Airflow image moves `duckdb` from 2.0.1 to 1.5.6, because Feast 0.69.0 requires a `duckdb` below 2. A project that pins `duckdb` 2 beside `feast[duckdb]` 0.69.0 must pin a 1.x release.
 - The MLflow image moves pandas from 3.1.0 to 2.3.3.
 - A DAG that installs these libraries through `_AIRFLOW_PIP_DEPS` can drop them.
+- Trino's raised `query.max-length` and its start without the `ai` catalog come from the new `compose-analytics.yml` and the new workspace file `trino/config.properties`. A workspace made earlier has neither until `odctl init --force`, and that command writes `LLM_MODEL` empty, so set it again if you use one.
 - A workspace made by `odctl init` before this release keeps its old compose files and `.env`. Run `odctl init --force` to copy the new files; it replaces your edits. A running profile gets the new settings when it is next started with `odctl up`, or at once with `odctl recreate <profile>`.
 
 ## Version 1.13.0

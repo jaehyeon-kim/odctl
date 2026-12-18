@@ -232,16 +232,16 @@ It prints `{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}`. Driver 1001 r
 
 ### Through Trino for Large Tables
 
-The DuckDB offline store copies the whole Iceberg table into the memory of the process that calls `get_historical_features`, with no column selection and no filter (`ibis.memtable(table.scan().to_arrow())` in Feast's `duckdb.py`). It keeps that copy until the process ends, so a task that reads several times holds one copy for each read. The Airflow container has 3 GiB of memory, and Docker gives it as much swap again. In it, one read of a table with an id, a time and ten double columns finished at 32 million rows (2.8 GB of Parquet), and was killed for memory at 40 million rows (3.5 GB). The kill also stopped other Airflow processes.
+The DuckDB offline store copies the whole Iceberg table into the memory of the process that calls `get_historical_features`, with no column selection and no filter (`ibis.memtable(table.scan().to_arrow())` in Feast's `duckdb.py`). The Airflow container has 3 GiB of memory, and Docker lets it use the same amount again as swap, when the host has swap. In it, one read of a table with an id, a time and ten double columns finished at 32 million rows (2.8 GB of Parquet), and was killed for memory at 40 million rows.
 
-Feast's Trino offline store runs the point-in-time join as SQL in Trino, over the same Iceberg tables. Trino reads only the columns the join names (`iceberg.projection-pushdown-enabled`, on by default), and the calling process receives only the joined rows. DuckDB stays the default. Switch a repository to Trino when its tables approach that size, or when one task reads many times. Start the `trino` profile and add the `trino` extra to the client:
+Feast's Trino offline store runs the point-in-time join as SQL in Trino, over the same Iceberg tables. The calling process receives only the joined rows. DuckDB stays the default. Switch a repository to Trino when its tables approach that size. Start the `trino` profile and add the `trino` extra to the client:
 
 ```bash title="docs/snippets/feast-iceberg/commands.sh:trino-install"
 odctl up trino
 pip install "feast[trino]==0.69.0"
 ```
 
-One repository has one offline store type, so save a second repository as `trino_repo`, with its own project. The SQL registry cannot change a registered source to another type under the same name. Save this file as `trino_repo/feature_store.yaml`:
+One repository has one offline store type, so save a second repository as `trino_repo`, with its own project. Save this file as `trino_repo/feature_store.yaml`:
 
 ```yaml title="docs/snippets/feast-iceberg/trino_repo/feature_store.yaml"
 project: demo_trino
@@ -311,7 +311,7 @@ print(hist[["driver_id", "conv_rate"]].to_dict("list"))
 
 It prints `{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}`, or `0.6000000238418579` for driver 1001 after the DAG run. Without `TZ=UTC`, on a machine whose zone is ahead of UTC, it prints `nan` for both: Trino reads each entity time as local time, so the entity rows fall before the feature rows. Set `TZ` the same way in an Airflow task that reads through Trino.
 
-Feast sends the entity rows to Trino as one `INSERT ... VALUES` statement, about 70 characters a row. Trino refuses a statement longer than its `query.max-length`, 1,000,000 characters by default, so odctl's `trino/config.properties` raises it to Trino's maximum. A read of 115,000 entity rows took 10 seconds this way. The Airflow image has the `trino` extra, so a task builds the same store with `host: trino`.
+Feast sends the entity rows to Trino as one `INSERT ... VALUES` statement. Trino refuses a statement longer than its `query.max-length`, 1,000,000 characters by default, so odctl's `trino/config.properties` raises it to Trino's maximum. Reads of 1 to 115,000 entity rows returned the same values as the DuckDB read. The Airflow image has the `trino` extra, so a task builds the same store with `host: trino`.
 
 ## Serve from the Stack
 

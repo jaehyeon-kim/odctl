@@ -305,3 +305,18 @@ def test_init_writes_the_env_file_byte_for_byte(tmp_path, monkeypatch):
         '# ODCTL_HOST_GATEWAY="true"\n'
         'ODCTL_HOST_GATEWAY=""\n'
     )
+
+
+def test_init_without_force_keeps_an_edited_env(tmp_path, monkeypatch):
+    """A workspace made earlier keeps its own LLM_MODEL line: `init` without
+    --force writes .env only when it is missing."""
+    monkeypatch.chdir(tmp_path)
+    internal_dir = tmp_path / "internal"
+    internal_dir.mkdir()
+    (internal_dir / "registry.yml").write_text("stacks: {}\n")
+    monkeypatch.setattr("odctl.workspace.INTERNAL_RESOURCES_DIR", internal_dir)
+    init_workspace(force=False)
+    env = tmp_path / ".odctl" / ".env"
+    env.write_text('LLM_MODEL="llama3.2"\n')
+    init_workspace(force=False)
+    assert env.read_text() == 'LLM_MODEL="llama3.2"\n'

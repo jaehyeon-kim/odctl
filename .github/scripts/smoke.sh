@@ -787,6 +787,17 @@ smoke_model_server() {
     *) fail "/invocations returned no predictions: ${got:-<empty>}" ;;
   esac
 
+  # A MODEL_URI line in .odctl/.env still works, with nothing set in the shell.
+  if [ -f .odctl/.env ]; then
+    sed -i.bak 's|^MODEL_URI=.*|MODEL_URI="models:/demo-model@champion"|' .odctl/.env
+    (unset MODEL_URI; odctl recreate mlflow >/dev/null 2>&1) || fail "could not recreate mlflow with MODEL_URI in .env"
+    mv .odctl/.env.bak .odctl/.env
+    [ "$(docker exec mlflow-serve printenv MODEL_URI 2>/dev/null)" = "models:/demo-model@champion" ] \
+      || fail "a MODEL_URI line in .odctl/.env did not reach mlflow-serve"
+    retry 30 5 http_ok "http://127.0.0.1:5003/ping" || fail "mlflow-serve did not load the model named in .env"
+    pass "a MODEL_URI line in .odctl/.env reached mlflow-serve, which loaded the model"
+  fi
+
   # The server resolves the alias once, at start. Register a second version
   # whose trees split, so that it predicts differently. That moves champion to
   # it, and the server must keep answering as version 1 until the restart.
@@ -830,6 +841,32 @@ smoke_model_features() {
   retry 12 5 curl -fsS -X POST http://127.0.0.1:6566/push -H 'Content-Type: application/json' \
     -d "{\"push_source_name\": \"driver_push\", \"allow_registry_cache\": false, \"df\": {\"driver_id\": [1001], \"conv_rate\": [0.9], \"event_timestamp\": [\"$now\"]}}" \
     >/dev/null 2>&1 || fail "could not push a feature value to Feast"
+  # feast-serve runs with --max-requests 0. With Feast's default of 1000 its one
+  # worker restarted after 1000 requests and lost a push sent during the
+  # restart, so 1100 pushes, one request each, must all read back.
+  local missing
+  missing=$(python3 - <<'PY'
+import json, urllib.request
+from datetime import datetime, timezone
+
+def post(path, body):
+    req = urllib.request.Request(f"http://127.0.0.1:6566/{path}", json.dumps(body).encode(),
+                                 {"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r) if path.startswith("get") else r.status
+
+ids = list(range(20000, 21100))
+now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+for i in ids:
+    post("push", {"push_source_name": "driver_push", "allow_registry_cache": True, "to": "online",
+                  "df": {"driver_id": [i], "conv_rate": [0.5], "event_timestamp": [now]}})
+got = post("get-online-features", {"features": ["driver_pushed:conv_rate"], "entities": {"driver_id": ids}})
+values = got["results"][1]["values"]
+print(sum(v is None for v in values))
+PY
+) || fail "the 1100 pushes to feast-serve failed: $missing"
+  [ "$missing" = "0" ] || fail "$missing of 1100 pushed rows are missing from the online store"
+  pass "feast-serve took 1100 pushes, one request each, and every row read back"
   mlflow_snippet features-model >/dev/null 2>&1 || fail "could not register the features model"
   run_snippet mlflow/commands.sh features-serve >/dev/null 2>&1 \
     || fail "could not recreate mlflow-serve with the features model"
@@ -1045,6 +1082,40 @@ sys.exit(0 if ok else 1)
 # The container was healthy through all of it. Only a DAG run reaching success
 # catches that, so this drives one the whole way: into s3://airflow, through the
 # S3 DAG bundle, past the parser, to a task that actually executes.
+# The libraries the Airflow image installs for the benchtop projects' DAGs load
+# with no _AIRFLOW_PIP_DEPS, and the Kafka client reaches a broker: one message
+# produced and consumed from the Airflow container.
+smoke_airflow_libraries() {
+  [ -z "$(docker exec airflow printenv _AIRFLOW_PIP_DEPS 2>/dev/null)" ] \
+    || fail "_AIRFLOW_PIP_DEPS is set in the airflow container, so the import check proves nothing"
+  docker exec airflow python -c "import evidently, confluent_kafka, optuna, desflow, pydantic_ai, dateparser" \
+    || fail "the Airflow image cannot import evidently, confluent_kafka, optuna, desflow, pydantic_ai and dateparser"
+  pass "evidently, confluent_kafka, optuna, desflow, pydantic_ai and dateparser import with _AIRFLOW_PIP_DEPS empty"
+
+  odctl up kafka-lite >/dev/null 2>&1 || fail "could not start kafka-lite for the Airflow Kafka check"
+  retry 30 5 kafka_topic --list >/dev/null 2>&1 || fail "broker never became reachable"
+  local out
+  out=$(docker exec airflow python -c '
+import uuid
+from confluent_kafka import Consumer, Producer
+topic, value = "airflow-smoke", uuid.uuid4().hex
+p = Producer({"bootstrap.servers": "broker-1:19092"})
+p.produce(topic, value.encode())
+p.flush(30)
+c = Consumer({"bootstrap.servers": "broker-1:19092", "group.id": value, "auto.offset.reset": "earliest"})
+c.subscribe([topic])
+for _ in range(60):
+    m = c.poll(1)
+    if m is not None and m.error() is None and m.value().decode() == value:
+        print("read", value)
+        break
+c.close()
+' 2>&1)
+  grep -q "^read " <<<"$out" || { echo "$out" | tail -5; fail "the Airflow container did not read back the message it produced"; }
+  pass "the Airflow container produced a message to Kafka and read it back"
+  odctl down kafka-lite --volumes --yes >/dev/null 2>&1
+}
+
 smoke_airflow() {
   retry 60 5 http_ok "http://127.0.0.1:8085/api/v2/monitor/health" \
     || fail "no HTTP response from :8085"
@@ -2829,7 +2900,9 @@ case "$PROFILE" in
     # leaves it empty; the local models guide, run by an earlier profile in the
     # same group, sets it.
     if [ -z "$(docker exec trino printenv LLM_MODEL 2>/dev/null)" ]; then
-      if run_snippet trino-metabase/commands.sh catalogs 2>/dev/null | tr -d '"' | grep -qx ai; then
+      catalogs=$(run_snippet trino-metabase/commands.sh catalogs 2>/dev/null) \
+        || fail "SHOW CATALOGS failed on trino"
+      if tr -d '"' <<<"$catalogs" | grep -qx ai; then
         fail "trino loaded its ai catalog with LLM_MODEL empty"
       fi
       pass "trino started without its ai catalog while LLM_MODEL is empty"
@@ -2841,7 +2914,7 @@ case "$PROFILE" in
     smoke_metabase; run_example trino-metabase '"status":"ok"'
     smoke_host_llm metabase; smoke_host_llm_metabase ;;
   airflow)
-    smoke_airflow; run_example airflow-dags 'success'; how_it_works_airflow
+    smoke_airflow; smoke_airflow_libraries; run_example airflow-dags 'success'; how_it_works_airflow
     smoke_host_llm airflow; smoke_host_llm_airflow ;;
   temporal)   smoke_temporal ;;
   mlflow)

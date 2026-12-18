@@ -3,6 +3,9 @@
 Nothing here needs Docker.
 """
 
+import shutil
+
+import pytest
 import yaml
 
 from odctl.config import get_internal_resources_dir
@@ -69,3 +72,27 @@ def test_gateway_endpoints_reach_a_model_server_on_the_host():
     env = _mlflow()["environment"]
     assert env["MLFLOW_GATEWAY_API_BASE_ALLOWED_SCHEMES"] == "http,https"
     assert env["MLFLOW_GATEWAY_API_BASE_ALLOW_PRIVATE_IPS"] == "true"
+
+
+@pytest.mark.parametrize("workspace", [False, True], ids=["no workspace", "workspace"])
+def test_model_uri_from_the_shell_reaches_mlflow_serve(
+    tmp_path, monkeypatch, workspace
+):
+    """MODEL_URI set in the shell overrides a .env line, with or without a
+    workspace, and mlflow-serve takes it from the compose file."""
+    from odctl.docker import interpolation_env
+
+    serve = yaml.safe_load((RESOURCES / "compose-mlops.yml").read_text())["services"][
+        "mlflow-serve"
+    ]
+    assert serve["environment"]["MODEL_URI"] == "${MODEL_URI:-}"
+    monkeypatch.chdir(tmp_path)
+    if workspace:
+        (tmp_path / ".odctl").mkdir()
+        shutil.copy(RESOURCES / "compose-mlops.yml", tmp_path / ".odctl")
+        (tmp_path / ".odctl" / ".env").write_text('MODEL_URI="models:/old@champion"\n')
+    monkeypatch.setenv("MODEL_URI", "models:/demo-model@champion")
+    assert (
+        interpolation_env("compose-mlops.yml")["MODEL_URI"]
+        == "models:/demo-model@champion"
+    )

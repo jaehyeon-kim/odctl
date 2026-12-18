@@ -30,7 +30,7 @@ Newest first.
 
 ??? note "1.14.0: Feast through Trino and the benchtop libraries in Airflow"
 
-    The Airflow image holds the libraries the benchtop projects' DAGs import, and Feast can read large Iceberg tables through Trino instead of copying them into memory ([Through Trino for Large Tables](../guides/feast-iceberg.md#through-trino-for-large-tables)). No model is set by default, and the stack moves to Feast 0.69.0 and PostgreSQL 19 with pgvector 1.0.0, which needs `odctl down --volumes` once ([Changelog](changelog.md)). [#218](https://github.com/jaehyeon-kim/odctl/issues/218), [#217](https://github.com/jaehyeon-kim/odctl/issues/217)
+    The Airflow image holds the libraries the DAGs of the [benchtop](../labs.md) projects import, and Feast can read large Iceberg tables through Trino instead of copying them into memory ([Through Trino for Large Tables](../guides/feast-iceberg.md#through-trino-for-large-tables)). No model is set by default, and the stack moves to Feast 0.69.0 and PostgreSQL 19 with pgvector 1.0.0, which needs `odctl down --volumes` once ([Changelog](changelog.md)). [#218](https://github.com/jaehyeon-kim/odctl/issues/218), [#217](https://github.com/jaehyeon-kim/odctl/issues/217)
 
 ??? note "1.13.0: OpenMetadata 2.1.1"
 

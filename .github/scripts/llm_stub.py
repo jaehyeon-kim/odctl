@@ -69,4 +69,7 @@ class Stub(BaseHTTPRequestHandler):
         pass
 
 
-ThreadingHTTPServer(("0.0.0.0", int(sys.argv[1])), Stub).serve_forever()
+# Started only when run as a script, so smoke.sh can import MODEL without
+# starting a server.
+if __name__ == "__main__":
+    ThreadingHTTPServer(("0.0.0.0", int(sys.argv[1])), Stub).serve_forever()

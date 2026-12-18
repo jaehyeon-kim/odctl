@@ -419,7 +419,7 @@ Evidently: Experiment tracking, model registry and model serving (MLflow), the f
 • Push reports with RemoteWorkspace("http://127.0.0.1:8089") from the
   host, or RemoteWorkspace("http://evidently:8000") from a container.
   Reports are computed by the client, so it needs evidently==0.7.23 and pandas<3.1.
-  The Airflow image already has it.
+  The Airflow image has both.
 • Projects, reports, dashboards and datasets: the evidently database
   on Postgres.
 • Settings: evidently/config.yaml in the workspace.

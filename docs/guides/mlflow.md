@@ -94,7 +94,7 @@ curl -X POST http://127.0.0.1:5003/invocations \
 
 The response is `{"predictions": [0, 0]}`, one prediction per input row. Check that the body holds `predictions`: a scoring failure answers 400 with the error in the body, and `curl` without `--fail` still exits 0. `http://127.0.0.1:5003/ping` answers once the model is loaded.
 
-With or without a workspace, a `MODEL_URI` in the shell reaches `mlflow-serve`. A `MODEL_URI` line in `.odctl/.env` does the same, and a shell value overrides it. A container takes the value when it is created, so give it again to any later command that recreates `mlflow-serve`.
+With or without a workspace, a `MODEL_URI` in the shell reaches `mlflow-serve`. A `MODEL_URI` line in `.odctl/.env` does the same, and a shell value overrides it. A container takes the value when it is created, so give it again to a later `odctl up mlflow` or `odctl recreate mlflow`, either of which can recreate `mlflow-serve`.
 
 ## Move the Alias to a New Version
 

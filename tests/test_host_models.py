@@ -121,6 +121,18 @@ def test_trino_leaves_out_the_ai_catalog_without_a_model(tmp_path, model, has_ai
     assert copied == (shipped if has_ai else shipped - {"ai.properties"})
 
 
+def test_trino_takes_the_longest_query_text_it_allows():
+    """Feast's Trino offline store sends a read's entity rows as one statement,
+    so the workspace's config.properties raises query.max-length to Trino's
+    maximum, 1,000,000,000 (@Max on the setting in Trino 484)."""
+    trino = _services("compose-analytics.yml")["trino"]
+    assert (
+        "./trino/config.properties:/etc/trino/config.properties:ro" in trino["volumes"]
+    )
+    config = (RESOURCES / "trino" / "config.properties").read_text()
+    assert "query.max-length=1000000000" in config.splitlines()
+
+
 def test_trino_start_up_stops_when_the_catalogs_cannot_be_copied(tmp_path):
     # No parent folder, so mkdir fails before Trino would start.
     assert _run_trino_start_up(tmp_path / "missing" / "etc", "m") != 0

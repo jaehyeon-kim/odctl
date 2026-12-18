@@ -155,6 +155,7 @@ odctl --workspace ./.odctl ps catalog
 | `grafana/dashboards/` | The Grafana dashboard for each service |
 | `grafana/alerting/` | Grafana alert rules, contact points and notification policies, loaded at start |
 | `trino/rules.json` | Trino's file-based access control |
+| `trino/config.properties` | Trino's server settings, such as `query.max-length`, the longest SQL text it accepts |
 | `evidently/config.yaml` | The Evidently server's settings |
 | `openmetadata/connector_sync.py` | How the ingestion container copies custom connectors from S3 |
 | `openmetadata/openmetadata_init.py` | How the `openmetadata-init` service sets AutoPilot from `METADATA_AUTOPILOT` and gives the steward and viewer logins their roles |
