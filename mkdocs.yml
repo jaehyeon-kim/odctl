@@ -79,8 +79,6 @@ validation:
 
 extra_css:
   - stylesheets/extra.css
-  - stylesheets/neoteroi-mkdocs.css
-  - stylesheets/roadmap.css
   - stylesheets/tables.css
   - stylesheets/code-lines.css
 
@@ -98,15 +96,19 @@ extra:
 nav:
   - Home: index.md
   - Getting Started: getting-started.md
+  - Everyday Commands: everyday-commands.md
   - How It Works: how-it-works.md
   - Profiles: profiles/
   - Guides:
       - guides/index.md
+      - Stack Settings: guides/customise.md
       - Streaming:
           - Kafka: guides/kafka.md
           - Kafka Connect: guides/kafka-connect.md
           - Flink SQL: guides/flink-sql.md
           - Rolling Windows: guides/rolling-windows.md
+          - Patterns in Flink SQL: guides/flink-patterns.md
+          - Python in Flink SQL: guides/flink-python.md
           - Fluss: guides/fluss.md
       - Lakehouse and Batch:
           - Ingest into Iceberg: guides/iceberg-ingestion.md
@@ -114,13 +116,17 @@ nav:
       - Analytics:
           - ClickHouse: guides/clickhouse.md
           - Trino and Metabase: guides/trino-metabase.md
-      - Orchestration:
+      - Workflows and Simulation:
           - Airflow DAGs from S3: guides/airflow-dags.md
           - Temporal Workers: guides/temporal-workers.md
+          - desflow Simulations: guides/desflow.md
       - ML and AI:
           - Feast with Iceberg: guides/feast-iceberg.md
+          - Feast Refresh: guides/feast-refresh.md
           - Feast Vector Retrieval: guides/feast-vector-retrieval.md
           - MLflow: guides/mlflow.md
+          - MLflow Webhooks: guides/mlflow-webhooks.md
+          - MLflow AI Gateway: guides/mlflow-gateway.md
           - Evidently Reports: guides/evidently-reports.md
           - Label Studio: guides/label-studio.md
           - Hybrid Search: guides/hybrid-search.md
@@ -130,24 +136,25 @@ nav:
       - Metadata and Operations:
           - OpenLineage and Marquez: guides/lineage.md
           - OpenMetadata: guides/openmetadata.md
+          - OpenMetadata Connectors: guides/openmetadata-connectors.md
           - Telemetry: guides/telemetry.md
+          - Alert Rules: guides/alert-rules.md
   - AI Assistants:
       - ai/index.md
       - Plugin: ai/plugin.md
       - Agent Skill: ai/agent-skill.md
       - MCP Server: guides/mcp-server.md
+      - APIs, CLIs and MCP: ai/service-access.md
   - CLI Reference: cli.md
   - JSON Output: json-output.md
   - Troubleshooting: troubleshooting.md
   - About:
       - Why odctl: about/why-odctl.md
-      - Roadmap: about/roadmap.md
       - Changelog: about/changelog.md
 
 markdown_extensions:
   - attr_list
   - md_in_html
-  - neoteroi.timeline
   - pymdownx.emoji:
       emoji_index: !!python/name:material.extensions.emoji.twemoji
       emoji_generator: !!python/name:material.extensions.emoji.to_svg

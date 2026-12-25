@@ -1,6 +1,6 @@
 ---
 name: odctl
-description: Starts a local open data stack with odctl, reaches its services from the host and from containers, and runs it in a project's tests or CI. Use when a task needs Kafka, Flink, Spark, Iceberg, Trino, ClickHouse, Metabase, PostgreSQL, SeaweedFS, MLflow, Feast, Evidently, Label Studio, Airflow, Temporal, Marquez, OpenMetadata, Valkey, Fluss, Langfuse or Grafana running locally in Docker, or code that connects to them, including a container that calls a model server on the host, such as Ollama.
+description: Starts a local open data stack with odctl, reaches its services from the host and from containers, and runs it in a project's tests or CI. Use when a task needs Kafka, Flink, Spark, Iceberg, Trino, ClickHouse, Metabase, PostgreSQL, SeaweedFS, MLflow, Feast, Evidently, Label Studio, Airflow, Temporal, desflow, Marquez, OpenMetadata, Valkey, Fluss, Langfuse or Grafana running locally in Docker, or code that connects to them, including a container that calls a model server on the host, such as Ollama.
 ---
 
 # odctl
@@ -75,6 +75,9 @@ Copy this checklist into your reply and tick each line as you go:
   - Right: `odctl recreate mlflow`.
   - Wrong: "`odctl init --force` deletes Airflow's run history." The history is in the `airflow` database of `postgres`.
   - Wrong: "`odctl up kafka-lite` creates `.odctl/`", or "the dry run wrote `.odctl/compose-store.yml`". Only `odctl init` writes those files.
+- The desflow image has no fixed version. While `DESFLOW_VERSION` is empty, `odctl up desflow-lite` runs the newest release, and it falls back to the newest image on the machine when PyPI does not answer. Set `DESFLOW_VERSION` in `.odctl/.env` or in the shell when a test or a CI job needs the same version each time ([Choose the Version](https://jaehyeon.me/odctl/latest/guides/desflow/#choose-the-version)).
+  - Wrong: `DESFLOW_VERSION=latest`, which odctl refuses, as it does a version below 1.6.0.
+  - Right: `DESFLOW_VERSION=1.7.0 odctl up desflow-lite`.
 - `-lite` profiles run one node of a tool; `-full` profiles run a cluster of it. Start one of the pair, not both.
   - Wrong: `odctl up kafka-lite kafka-full`.
   - Right: `odctl up kafka-lite`, or `odctl up kafka-full` when the task needs three brokers.
@@ -138,6 +141,7 @@ Global options go before the command, as in `odctl --workspace ../shared/.odctl 
 | --- | --- |
 | `TAG` | The tag of odctl's own images, set to the CLI version. A `TAG` in the shell overrides it. |
 | `TZ` | The time zone of the services that read it, `UTC` by default. |
+| `DESFLOW_VERSION` | The version of the desflow image, such as `1.7.0`; `1.6.0` is the first that has one. Empty, the default, means the newest release at each `odctl up`, `odctl pull` or `odctl recreate` of a desflow profile. A `DESFLOW_VERSION` in the shell overrides it. |
 | `_AIRFLOW_PIP_DEPS` | Extra Python packages installed in every new Airflow container. |
 | `_MLOPS_PIP_DEPS` | Extra Python packages installed in every new `mlflow` and `mlflow-serve` container. |
 | `AIRFLOW_OPENLINEAGE_TRANSPORT` | Where Airflow sends OpenLineage events, as JSON such as `{"type": "http", "url": "http://marquez-api:5000"}`; empty means Airflow sends none. |

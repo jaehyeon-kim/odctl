@@ -45,7 +45,7 @@ Valkey writes an append-only file and saves a snapshot every 60 seconds when at 
 
 ## From Another Container
 
-Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), connect to `valkey:6379` with the same user and password, for example `redis://user:password@valkey:6379` for a Redis client. Three profiles use this address: Feast's online store, as [Feast with Iceberg](feast-iceberg.md) shows; the MLflow AI Gateway's budget, as [MLflow](mlflow.md#share-a-budget-across-workers) shows; and Langfuse's queue of traces, as [Langfuse](langfuse.md) shows.
+Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), connect to `valkey:6379` with the same user and password, for example `redis://user:password@valkey:6379` for a Redis client. Three profiles start Valkey for a service of their own: Feast's online store, as [Feast with Iceberg](feast-iceberg.md) shows; the MLflow AI Gateway's budget, as [MLflow](mlflow-gateway.md#share-a-budget-across-workers) shows; and Langfuse's queue of traces, as [Langfuse](langfuse.md) shows.
 
 ## Runnable Example
 
@@ -72,3 +72,11 @@ docker exec valkey valkey-cli --no-auth-warning -u "$vk" del 'model:1' 'model:2'
 ```
 
 It prints `PONG`, `OK`, the two values, `OK`, `[5]` for the `stars` field and `3` for the three deleted keys.
+
+## Clean Up
+
+```bash
+odctl down valkey
+```
+
+This removes the containers of the profile and the data in them. The profiles that it depends on keep running; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.

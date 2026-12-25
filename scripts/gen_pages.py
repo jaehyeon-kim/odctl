@@ -34,9 +34,15 @@ REPO = Path(__file__).resolve().parent.parent
 _TAG_PATTERN = re.compile(r"\$\{TAG(?::?-[^}]*)?\}")
 CLI_VERSION_TEXT = "<CLI version>"
 
+# desflow's image has no fixed tag: the version comes from .env, the shell or PyPI.
+_DESFLOW_PATTERN = re.compile(r"\$\{DESFLOW_VERSION(?::?-[^}]*)?\}")
+DESFLOW_VERSION_TEXT = "<desflow version>"
+
 
 def _image(raw: str) -> str:
-    return _TAG_PATTERN.sub(CLI_VERSION_TEXT, raw)
+    return _DESFLOW_PATTERN.sub(
+        DESFLOW_VERSION_TEXT, _TAG_PATTERN.sub(CLI_VERSION_TEXT, raw)
+    )
 
 
 def _untagged(image: str) -> str:
@@ -126,11 +132,12 @@ TECH_GROUPS: List[Tuple[str, str, List[Tuple[str, List[str]]]]] = [
         ],
     ),
     (
-        "Orchestration",
-        "Apache Airflow, Temporal",
+        "Workflows and Simulation",
+        "Apache Airflow, Temporal, desflow",
         [
             ("Apache Airflow", ["airflow"]),
             ("Temporal", ["temporal"]),
+            ("desflow", ["desflow-lite", "desflow-full"]),
         ],
     ),
     (
@@ -174,6 +181,25 @@ TECH_GROUPS: List[Tuple[str, str, List[Tuple[str, List[str]]]]] = [
         [("Langfuse", ["langfuse"])],
     ),
 ]
+
+
+# The address of each page that moved or was removed, and the page that took its place, as a path
+# from the old page's folder. Each old address gets a page that opens the new one.
+MOVED_PAGES = {
+    "profiles/orchestration": "../workflows-and-simulation/",
+    "about/roadmap": "../changelog/",
+}
+
+
+def _redirect(target: str) -> str:
+    """The HTML of a page that sends its reader to another one."""
+    return (
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        "<title>This page moved</title>"
+        f'<link rel="canonical" href="{target}">'
+        f'<meta http-equiv="refresh" content="0; url={target}"></head>'
+        f'<body><a href="{target}">This page moved here.</a></body></html>\n'
+    )
 
 
 def _stack_of(registry: Registry, profile: str) -> Tuple[str, StackConfig]:
@@ -494,6 +520,7 @@ def command_options() -> List[Tuple[str, str, str]]:
 ENV_KEYS = {
     "TAG": "The tag of odctl's own images, set to the CLI version. A `TAG` in the shell overrides it.",
     "TZ": "The time zone of the services that read it, `UTC` by default.",
+    "DESFLOW_VERSION": "The version of the desflow image, such as `1.7.0`; `1.6.0` is the first that has one. Empty, the default, means the newest release at each `odctl up`, `odctl pull` or `odctl recreate` of a desflow profile. A `DESFLOW_VERSION` in the shell overrides it.",
     "_AIRFLOW_PIP_DEPS": "Extra Python packages installed in every new Airflow container.",
     "_MLOPS_PIP_DEPS": "Extra Python packages installed in every new `mlflow` and `mlflow-serve` container.",
     "AIRFLOW_OPENLINEAGE_TRANSPORT": 'Where Airflow sends OpenLineage events, as JSON such as `{"type": "http", "url": "http://marquez-api:5000"}`; empty means Airflow sends none.',
@@ -594,7 +621,22 @@ POSTGRES_DATABASES = {
     "openmetadata-ingestion": "omt",
     "langfuse-web": "langfuse",
     "langfuse-worker": "langfuse",
+    "desflow": "desflow",
+    "desflow-full": "desflow",
+    "desflow-worker-a": "desflow",
+    "desflow-worker-b": "desflow",
 }
+
+_DESFLOW_NOTE = (
+    "Runs: every API request except the health check needs the login, as in `curl -u user:password`. "
+    "After `PUT /api/v1/sims/<name>`, wait with a limit until `GET /api/v1/sims/<name>` returns the "
+    "`parse_status` `ok`, because `POST /api/v1/runs` before then answers 409. A run has ended when "
+    "`GET /api/v1/runs/<run_id>` returns the status `finished`, `failed`, `stopped`, `cancelled` or "
+    "`lost`. Simulations and the files of each run are in `s3://desflow` on `seaweed` (`storage`), so "
+    "`odctl down storage` loses them. A newer desflow brings the database up to date when it starts, and "
+    "an older one then refuses to open it, so a `DESFLOW_VERSION` lower than the last one used needs a "
+    "new `desflow` database."
+)
 
 # What a profile's notes leave out and a client needs: a login that is not the
 # usual user and password, or where a client writes.
@@ -602,6 +644,8 @@ PROFILE_NOTES = {
     "ch-lite": "Login: the user `default` with the password `password`, from the host and from a container (`CLICKHOUSE_PASSWORD` in `compose-analytics.yml`). A request with no password fails with `AUTHENTICATION_FAILED`.",
     "ch-full": "Login: the user `default` with the password `password`, from the host and from a container (`CLICKHOUSE_PASSWORD` in `compose-analytics.yml`). A request with no password fails with `AUTHENTICATION_FAILED`.",
     "airflow": 'DAGs: a new DAG starts paused (`AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION` in `compose-orch.yml`), and a run triggered on a paused DAG stays queued. After an upload, wait with a limit until Airflow lists the DAG, then unpause it (`airflow dags unpause <dag_id>`, or `PATCH /api/v2/dags/<dag_id>` with `{"is_paused": false}`) and trigger it. Unpausing a DAG that has a schedule also starts a scheduled run. On a stack where the DAG was uploaded before, Airflow lists the stored DAG before it parses the new file. To wait for the new file, note the UTC time once the upload has finished. Wait, with a limit, until `GET /api/v2/dagBundles/s3-dags` returns a `last_refreshed` later than that time. Then wait until `GET /api/v2/dags/<dag_id>` returns a `last_parsed_time` later than that `last_refreshed`, keep it, and wait for a later one. A refresh reads the bucket after the time it records. Airflow never parses a file while its previous parse is running, so the second parse started after the first was saved, and so after the refresh. The bundle refreshes every 15 seconds and each file is parsed every 30 seconds, so the wait takes about a minute.',
+    "desflow-lite": _DESFLOW_NOTE,
+    "desflow-full": _DESFLOW_NOTE,
     "metadata": "Agents: after `POST /api/v1/services/ingestionPipelines/deploy/<id>`, the ingestion Airflow parses the new DAG before `POST .../trigger/<id>` works, so repeat the trigger every 5 seconds, with a limit, until it answers that the workflow has been triggered.",
     "fluss": "Readiness: `fluss-tablet-1` registers in ZooKeeper a few seconds after it starts, and a `CREATE TABLE` before then fails. Wait, with a limit, until `docker exec fluss-zookeeper zkCli.sh -server localhost:2181 ls /fluss/tabletservers/ids` prints a list that holds `0`.",
     "langfuse": "Events: `langfuse-web` stores each event in the `langfuse` bucket of `seaweed` (`storage`) and queues it in `valkey`, and `langfuse-worker` writes it to the `langfuse` database of ClickHouse on `ch-11` (`ch-lite`) (`compose-aieng.yml`). `odctl down langfuse` and `odctl recreate langfuse` keep them while those profiles run; `odctl down storage`, `odctl down valkey` and `odctl down ch-lite` lose that part.",
@@ -990,6 +1034,10 @@ def areas_table() -> str:
 
 def _write_site_files() -> None:
     import mkdocs_gen_files
+
+    for old, new in MOVED_PAGES.items():
+        with mkdocs_gen_files.open(f"{old}/index.html", "w") as f:
+            f.write(_redirect(new))
 
     from mkdocs.structure.files import InclusionLevel
 

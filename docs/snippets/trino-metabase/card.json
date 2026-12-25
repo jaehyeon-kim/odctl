@@ -1,0 +1,15 @@
+{
+  "name": "Database sizes",
+  "display": "bar",
+  "dataset_query": {
+    "type": "native",
+    "database": "DATABASE_ID",
+    "native": {
+      "query": "SELECT datname AS database, pg_database_size(datname) / 1048576 AS size_mb FROM pg_database WHERE NOT datistemplate ORDER BY 2 DESC"
+    }
+  },
+  "visualization_settings": {
+    "graph.dimensions": ["database"],
+    "graph.metrics": ["size_mb"]
+  }
+}

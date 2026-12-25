@@ -2,7 +2,7 @@
 
 Feast is a feature store: it keeps the definitions of a model's input features and serves their values. The offline store holds the history of each feature, for training. The online store holds each entity's latest value, for serving a prediction quickly. Materialising copies values from the offline store to the online store. The `feast` profile runs the Feast UI, the online feature server, a registry server and a second feature server for vector search, which [Vector Retrieval with Feast](feast-vector-retrieval.md#serve-vectors-from-the-stack) covers. Feast stores no feature values of its own. Feature definitions live in a SQL registry in PostgreSQL, offline values come from Iceberg tables through the REST catalog, and online values are served from Valkey. You run `feast apply` and the other client commands from your own environment. The end-to-end tests run the steps below on every release.
 
-This guide builds on [Ingest into Iceberg](iceberg-ingestion.md), which writes Iceberg tables through the catalog, [Flink SQL](flink-sql.md), whose SQL client the Flink push uses, and [Airflow DAGs from S3](airflow-dags.md), which uploads and runs a DAG. Follow the arrows from the `feast` CLI on the left: definitions go to the registry, and values go from Iceberg to Valkey. An Airflow DAG at the bottom centre also materialises into Valkey, on a schedule. A client at the bottom right can also push a value through the feature server into Valkey.
+This guide builds on [Ingest into Iceberg](iceberg-ingestion.md), which writes Iceberg tables through the catalog. [Keep Feast Features Fresh](feast-refresh.md) follows it with the schedule and the push. Follow the arrows from the `feast` CLI on the left: definitions go to the registry, and values go from Iceberg to Valkey. An Airflow DAG at the bottom centre also materialises into Valkey, on a schedule. A client at the bottom right can also push a value through the feature server into Valkey.
 
 ![The feast CLI writes definitions to the registry in PostgreSQL, reads offline values from Iceberg and materialises them into Valkey; an Airflow DAG also materialises into Valkey; the Feast UI and feature server load the repository from SeaweedFS and the feature server reads and writes Valkey; a client pushes values to the feature server's /push route](../assets/diagrams/path-feast.png)
 
@@ -114,106 +114,6 @@ feast -c feature_repo materialize-incremental "$(date -u +%Y-%m-%dT%H:%M:%S)"
 
 `apply` prints `Applying changes for project demo` and `Deploying infrastructure for driver_stats`, and `materialize-incremental` names the feature view and the time range it copied.
 
-### On a Schedule
-
-The DAG uses the table and the feature view from the steps above, so run them first.
-
-Materialising by hand copies only the values that exist at that moment. An Airflow DAG can run `materialize_incremental` on a schedule. That method is the one behind `feast materialize-incremental`. It copies the rows whose `event_timestamp` falls between the end of the previous materialisation and `end_date`. A row written later with an older timestamp is therefore not copied.
-
-The `airflow` image already has the Feast client, so the DAG installs nothing. It builds the feature store in code from three settings:
-
-- the registry address in `FEAST_REGISTRY`, which the Airflow container sets;
-- the DuckDB offline store;
-- the Valkey online store at the container address `valkey:6379`.
-
-Save it as `feast_materialize.py`:
-
-```python title="docs/snippets/feast-iceberg/feast_materialize.py"
-from datetime import datetime, timezone
-
-from airflow.sdk import dag, task
-
-
-@dag(
-    dag_id="feast_materialize",
-    start_date=datetime(2026, 1, 1, tzinfo=timezone.utc),
-    schedule="@hourly",
-    catchup=False,
-)
-def feast_materialize():
-    """Copy the latest feature values to Valkey every hour."""
-
-    @task
-    def materialize():
-        """Materialise the feature views up to now."""
-        # Imported here so that parsing the file does not load Feast.
-        import os
-
-        from feast import FeatureStore, RepoConfig
-
-        store = FeatureStore(config=RepoConfig(
-            project="demo",
-            provider="local",
-            registry={"registry_type": "sql", "path": os.environ["FEAST_REGISTRY"]},
-            offline_store={"type": "duckdb"},
-            online_store={
-                "type": "redis",
-                "connection_string": "valkey:6379,username=user,password=password",
-            },
-            entity_key_serialization_version=3,
-        ))
-        store.materialize_incremental(end_date=datetime.now(timezone.utc))
-
-    materialize()
-
-
-feast_materialize()
-```
-
-`schedule="@hourly"` runs the DAG at the start of each hour. `catchup=False` skips the hours missed while Airflow was stopped, because one incremental run covers them. Start Airflow beside Feast:
-
-```bash title="docs/snippets/feast-iceberg/commands.sh:up-airflow"
-odctl up airflow
-```
-
-Copy the DAG into the Airflow container and upload it to `s3://airflow/dags`, as [Airflow DAGs from S3](airflow-dags.md#upload-a-dag) does:
-
-```bash title="docs/snippets/feast-iceberg/commands.sh:dag-upload"
-docker cp feast_materialize.py airflow:/tmp/feast_materialize.py
-docker exec airflow python -c '
-import boto3
-boto3.client("s3", endpoint_url="http://seaweed:8333").upload_file(
-    "/tmp/feast_materialize.py", "airflow", "dags/feast_materialize.py")'
-```
-
-Airflow reads the bucket every 15 seconds, so the DAG appears in its list a short time after the upload. To give the next run a value to copy, save this code as `append.py` and run it with `python append.py` in the shell where you set the catalog variables. It appends the value 0.6 for driver 1001, with the current time, to the Iceberg table:
-
-```python title="docs/snippets/feast-iceberg/steps.py:append"
-import datetime, pyarrow as pa
-from pyiceberg.catalog import load_catalog
-
-t = load_catalog("odctl").load_table("demo.driver_stats")
-now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
-t.append(pa.Table.from_pydict({
-    "driver_id": [1001],
-    "event_timestamp": [now],
-    "conv_rate": [0.6],
-}, schema=t.schema().as_arrow()))
-```
-
-Then unpause the DAG and trigger a run. Repeat the first command until it prints the DAG's line. Before that, `unpause` prints `No paused DAGs were found` and changes nothing, and `trigger` and `list-runs` fail. Unpausing also starts one scheduled run, for the latest hour that has ended, so the last command can list two runs:
-
-```bash title="docs/snippets/feast-iceberg/commands.sh:dag-run"
-docker exec airflow airflow dags list | grep feast_materialize
-docker exec airflow airflow dags unpause feast_materialize
-docker exec airflow airflow dags trigger feast_materialize
-docker exec airflow airflow dags list-runs feast_materialize
-```
-
-Run the last command again until each run shows `success`. Run the read from [Read the Features](#read-the-features) below. After the DAG run it prints `{'driver_id': [1001, 1002], 'conv_rate': [0.6000000238418579, 0.75]}`, because the DAG copied 0.6, which is a 32-bit float, into Valkey.
-
-![Airflow showing the feast_materialize DAG and its two successful runs](../images/feast-materialise.png){ .screenshot }
-
 ## Read the Features
 
 `FeatureStore(repo_path="feature_repo").get_historical_features(...)` takes a point-in-time join from Iceberg through DuckDB, for training. This reads the materialised values from Valkey instead, as a model server would:
@@ -228,7 +128,7 @@ print(fs.get_online_features(
 ).to_dict())
 ```
 
-It prints `{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}`. Driver 1001 reads `0.6000000238418579` instead if you ran the DAG in [On a Schedule](#on-a-schedule).
+It prints `{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}`. Driver 1001 reads `0.6000000238418579` instead if you ran `append.py` and the DAG in [Materialise on a Schedule](feast-refresh.md#materialise-on-a-schedule).
 
 ### Through Trino for Large Tables
 
@@ -309,24 +209,24 @@ hist = fs.get_historical_features(
 print(hist[["driver_id", "conv_rate"]].to_dict("list"))
 ```
 
-It prints `{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}`, or `0.6000000238418579` for driver 1001 after the DAG run. Without `TZ=UTC`, on a machine whose zone is ahead of UTC, it prints `nan` for both: Trino reads each entity time as local time, so the entity rows fall before the feature rows. Set `TZ` the same way in an Airflow task that reads through Trino.
+It prints `{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}`, or `0.6000000238418579` for driver 1001 after `append.py`. Without `TZ=UTC`, on a machine whose zone is ahead of UTC, it prints `nan` for both: Trino reads each entity time as local time, so the entity rows fall before the feature rows. Set `TZ` the same way in an Airflow task that reads through Trino.
 
 Feast sends the entity rows to Trino as one `INSERT ... VALUES` statement. Trino refuses a statement longer than its `query.max-length`, 1,000,000 characters by default, so odctl's `trino/config.properties` raises it to Trino's maximum. Reads of 1 to 115,000 entity rows returned the same values as the DuckDB read. The Airflow image has the `trino` extra, so a task builds the same store with `host: trino`.
 
 ## Serve from the Stack
 
-The UI at `http://127.0.0.1:8890`, the online feature server at `http://127.0.0.1:6566` and the registry server load their repository from `s3://feast/repo`. To serve your features, upload the repository there with container addresses in its `feature_store.yaml`: `postgres:5432` and `valkey:6379`. The definitions need no change, because the services take the catalog address from `PYICEBERG_CATALOG__ODCTL__URI`, which is `http://catalog:8181` in `x-feast-env` of `.odctl/compose-mlops.yml` today. The services check that prefix every 15 seconds and restart Feast when it changes. The interval is set today by `time.sleep(15)` in `x-feast-repo-sync` in `.odctl/compose-mlops.yml`. Two other profiles also read their code from a bucket; [How It Works](../how-it-works.md#where-data-lives) compares the three.
+The UI at `http://127.0.0.1:8890`, the online feature server at `http://127.0.0.1:6566` and the registry server load a repository of their own. It is bundled with odctl, its project is `odctl` and not the `demo` of the steps above, and it has no feature views yet. This section adds yours to it. [Use Your Own Repository](#use-your-own-repository) replaces it instead.
 
-Once the repository is uploaded, the UI lists the project and its feature views:
-
-![Feast UI showing the driver_stats feature view](../images/feast-ui.png){ .screenshot }
-
-odctl's Feast image has the Iceberg and MLflow extras, so `feast-serve` can read the Iceberg table itself and materialise it, with no client on the host. The feature server serves the project that its own `feature_store.yaml` names. The steps below assume the bundled repository, whose project is `odctl`, which the services load while `s3://feast/repo` is empty. With your own repository uploaded, the project is the one its `feature_store.yaml` names, `demo` in this guide, so use that name in the registry client below. Copy the definitions from [Define the Feature Repository](#define-the-feature-repository) into the container and apply them there:
+odctl's Feast image has the Iceberg and MLflow extras, so `feast-serve` can read the Iceberg table itself and materialise it, with no client on the host. Copy the definitions from [Define the Feature Repository](#define-the-feature-repository) into the container and apply them there:
 
 ```bash title="docs/snippets/feast-iceberg/commands.sh:serve-apply"
 docker cp feature_repo/definitions.py feast-serve:/tmp/feature_repo/definitions.py
 docker exec feast-serve feast -c /tmp/feature_repo apply --skip-source-validation
 ```
+
+The UI now lists the feature view under project `odctl`:
+
+![Feast UI showing the driver_stats feature view](../images/feast-ui.png){ .screenshot }
 
 Then ask the feature server to materialise `driver_stats` up to now:
 
@@ -346,9 +246,9 @@ curl -s -X POST http://127.0.0.1:6566/get-online-features \
   -d '{"features": ["driver_stats:conv_rate"], "entities": {"driver_id": [1001, 1002]}}'
 ```
 
-The answer holds `0.5` and `0.75` for `conv_rate`. Driver 1001 reads `0.6000000238418579` instead if you ran the DAG in [On a Schedule](#on-a-schedule).
+The answer holds `0.5` and `0.75` for `conv_rate`. Driver 1001 reads `0.6000000238418579` instead if you ran `append.py` in [Materialise on a Schedule](feast-refresh.md#materialise-on-a-schedule).
 
-The bundled `feature_store.yaml` turns on Feast's MLflow integration, with `tracking_uri: http://mlflow:5000` and `ui_url: http://127.0.0.1:5004`. With `odctl up mlflow` running, the UI's MLflow page lists the MLflow runs that read features of project `odctl`, and links each one to the MLflow UI. A feature read inside an active MLflow run is logged to that run; outside one, Feast logs nothing. The page lists only the runs in the MLflow experiment named after the project, so set it with `mlflow.set_experiment("odctl")` before the run (`get_mlflow_runs` in `feast/ui_server.py` at Feast 0.69.0).
+The bundled `feature_store.yaml` turns on Feast's MLflow integration, with `tracking_uri: http://mlflow:5000` and `ui_url: http://127.0.0.1:5004`. With `odctl up mlflow` running, the UI's MLflow page lists the MLflow runs that read features of project `odctl`, and links each one to the MLflow UI. A feature read inside an active MLflow run is logged to that run; outside one, Feast logs nothing. The page lists only the runs in the MLflow experiment named after the project, so set it with `mlflow.set_experiment("odctl")` before the run (`get_mlflow_runs` in `feast/ui_server.py` at Feast 0.69.0). Each feature view's own page also names the runs that read it. This one is the `driver_pushed` view of [Push Features](feast-refresh.md#push-features):
 
 ![Feast UI showing the MLflow training runs that read the driver_pushed feature view](../images/feast-ui-mlflow.png){ .screenshot }
 
@@ -376,112 +276,36 @@ for view in store.list_feature_views():
     print(view.name)
 ```
 
-It prints `driver_stats`, and also `driver_pushed` once you have run [Push Features](#push-features). The registry server caches the registry for up to a minute, so a view applied just before can take that long to appear.
+It prints `driver_stats`, and also `driver_pushed` once you have run [Push Features](feast-refresh.md#push-features). The registry server caches the registry for up to a minute, so a view applied just before can take that long to appear.
 
-## Push Features
+### Use Your Own Repository
 
-A push source lets a client write a feature value straight to the online store through the feature server's `/push` endpoint, instead of materialising it. A client can be `curl`, a Flink SQL job, or a small Python process that reads Kafka and calls `FeatureStore.push` with `PushMode.ONLINE`. That mode writes to the online store only, as `"to": "online"` does over HTTP. [Keep Messages Longer](kafka.md#keep-messages-longer) says how long Kafka keeps a stream for such a process to replay.
+A repository in `s3://feast/repo` replaces the bundled one. It needs container addresses in its `feature_store.yaml`, so start from the bundled file, name your project in it and upload it with your definitions:
 
-The slower route writes the stream to Iceberg with Flink and runs `feast materialize-incremental` on a schedule, as [On a Schedule](#on-a-schedule) shows. A value then reaches the online store only after the next run.
-
-Feast needs a push source before it accepts a push. The feature server serves the project that its own `feature_store.yaml` names, `odctl`. You therefore apply the definitions from inside the `feast-serve` container. Save these definitions as `push_definitions.py`. They declare the push source `driver_push` and the feature view `driver_pushed`:
-
-```python title="docs/snippets/feast-iceberg/push_definitions.py"
-from datetime import timedelta
-from feast import Entity, FeatureView, Field, FileSource, PushSource
-from feast.types import Float32, Int64
-from feast.value_type import ValueType
-
-driver = Entity(name="driver", join_keys=["driver_id"], value_type=ValueType.INT64)
-# Nothing reads this file. A push source needs a batch source behind it.
-batch = FileSource(path="/tmp/driver_stats.parquet", timestamp_field="event_timestamp")
-push = PushSource(name="driver_push", batch_source=batch)
-driver_pushed = FeatureView(
-    name="driver_pushed",
-    entities=[driver],
-    ttl=timedelta(days=1),
-    schema=[Field(name="driver_id", dtype=Int64), Field(name="conv_rate", dtype=Float32)],
-    source=push,
-    online=True,
-)
+```bash title="docs/snippets/feast-iceberg/commands.sh:repo-upload"
+upload() {
+  docker exec -i feast-serve python -c '
+import boto3, sys
+boto3.client("s3", endpoint_url="http://seaweed:8333").put_object(
+    Bucket="feast", Key=sys.argv[1], Body=sys.stdin.buffer.read())' "$1"
+}
+sed 's/^project: .*/project: demo/' .odctl/feast/feature_store.yaml | upload repo/feature_store.yaml
+upload repo/definitions.py < feature_repo/definitions.py
 ```
 
-Copy the definitions into the Feast container and apply them. `--skip-source-validation` stops Feast from looking for the file behind the batch source:
+The services check that prefix every 15 seconds and restart Feast when it changes. The definitions need no change, because the services take the catalog address from `PYICEBERG_CATALOG__ODCTL__URI`, which odctl sets to `http://catalog:8181`. From then on the project is `demo`, so use that name in `registry_client.py`. An upload does not register a feature view that is new or changed: once `docker logs feast-serve` shows `Feature repository: s3://feast/repo/`, run `docker exec feast-serve feast -c /tmp/feature_repo apply --skip-source-validation`. Two other profiles also read their code from a bucket; [How It Works](../how-it-works.md#where-data-lives) compares the three.
 
-```bash title="docs/snippets/feast-iceberg/commands.sh:push-apply"
-docker cp push_definitions.py feast-serve:/tmp/feature_repo/push_definitions.py
-docker exec feast-serve feast -c /tmp/feature_repo apply --skip-source-validation
+The sections below use the bundled repository. To go back to it, delete every file under the prefix:
+
+```bash title="docs/snippets/feast-iceberg/commands.sh:repo-remove"
+docker exec feast-serve python -c '
+import boto3
+s3 = boto3.client("s3", endpoint_url="http://seaweed:8333")
+keys = [o["Key"] for o in s3.list_objects_v2(Bucket="feast", Prefix="repo/").get("Contents", [])]
+# feature_store.yaml goes last: Feast does not start without it.
+for key in sorted(keys, key=lambda key: key.endswith("feature_store.yaml")):
+    s3.delete_object(Bucket="feast", Key=key)'
 ```
-
-`apply` prints `Applying changes for project odctl` and `Deploying infrastructure for driver_pushed`.
-
-`apply` makes the project match the folder, so it removes any feature view whose file is not in `/tmp/feature_repo`. A restart of `feast-serve` loads the folder again from `s3://feast/repo` or the bundled repository, and the copied files are gone. Copy both `definitions.py` and `push_definitions.py` back before you run `apply` again, or upload them to `s3://feast/repo` as [Serve from the Stack](#serve-from-the-stack) describes.
-
-### Over HTTP
-
-This sends the value 0.7 for driver 1001 to `/push`. The body names the push source and holds `df`, a table of columns in which each field is an array, and `"to": "online"` writes to the online store only:
-
-```bash title="docs/snippets/feast-iceberg/commands.sh:push-http"
-# Push 0.7 for driver 1001, stamped with the current time.
-curl -s -w '%{http_code}\n' -X POST http://127.0.0.1:6566/push \
-  -H 'Content-Type: application/json' -d @- <<JSON
-{"push_source_name": "driver_push", "allow_registry_cache": false, "to": "online",
- "df": {"driver_id": [1001], "conv_rate": [0.7], "event_timestamp": ["$(date -u +%Y-%m-%dT%H:%M:%S)"]}}
-JSON
-```
-
-It prints `200`. Feast caches its registry for up to a minute after `apply`, and `allow_registry_cache` set to `false` makes the push read the registry again, so it works at once. The timestamp must be new: a push with the same `event_timestamp` as the stored value does not replace it. Read the value back from the feature server:
-
-```bash title="docs/snippets/feast-iceberg/commands.sh:push-read"
-curl -s -X POST http://127.0.0.1:6566/get-online-features \
-  -H 'Content-Type: application/json' \
-  -d '{"features": ["driver_pushed:conv_rate"], "entities": {"driver_id": [1001]}}'
-```
-
-The answer holds `0.699999988079071` for `conv_rate`, which is 0.7 as a 32-bit float. The read also uses the cached registry, so right after `apply` it can answer that the feature view does not exist. Run it again after a minute.
-
-### From Flink SQL
-
-Flink's HTTP connector sends rows to a URL, so a Flink SQL job can push each value it computes. Start Flink beside Feast:
-
-```bash title="docs/snippets/feast-iceberg/commands.sh:up"
-odctl up flink-lite
-```
-
-Open the SQL client:
-
-```bash title="docs/snippets/feast-iceberg/commands.sh:sql-client"
-docker exec -it flink-jobmanager /opt/flink/bin/sql-client.sh
-```
-
-Then run these statements, which push the value 0.9 for driver 1001:
-
-```sql title="docs/snippets/feast-iceberg/steps.sql:feast-push"
-SET 'execution.runtime-mode' = 'batch';
-SET 'table.dml-sync' = 'true';
-CREATE TABLE feast_push (
-  push_source_name STRING,
-  df ROW<driver_id ARRAY<BIGINT>, conv_rate ARRAY<DOUBLE>, event_timestamp ARRAY<TIMESTAMP_LTZ(3)>>,
-  allow_registry_cache BOOLEAN
-) WITH (
-  'connector' = 'http-async-sink',
-  'url' = 'http://feast-serve:6566/push',
-  'format' = 'json',
-  'http.sink.writer.request.mode' = 'single',
-  'http.sink.header.Content-Type' = 'application/json'
-);
-INSERT INTO feast_push SELECT 'driver_push', ROW(ARRAY[CAST(1001 AS BIGINT)], ARRAY[CAST(0.9 AS DOUBLE)], ARRAY[CURRENT_TIMESTAMP]), FALSE;
-```
-
-The connector is `http-async-sink`. Each setting of the table has a reason:
-
-- `http.sink.writer.request.mode` is `single`, one request for each row, because Feast's `/push` takes one JSON object and the connector's default sends a batch as one array.
-- `http.sink.header.Content-Type` sets the header, because the sink sends none and Feast answers 422 without it.
-- The column names are the field names of the request body, and each field of `df` holds an array, as under Over HTTP.
-- `allow_registry_cache` is `FALSE` so that the push reads the registry again, as under Over HTTP.
-- The statement uses `CURRENT_TIMESTAMP` so that the timestamp is newer than the one the HTTP push stored.
-
-The Flink job finishes and prints `Complete execution of the SQL update statement.` whether or not Feast accepts the request. A rejected request shows only in the TaskManager log, as `Http Sink failed to write`. Run the read from Over HTTP again to check the push. The answer now holds `0.8999999761581421` for `conv_rate`, which is 0.9 as a 32-bit float.
 
 ## Connect an MCP Client
 
@@ -491,7 +315,7 @@ MCP, the Model Context Protocol, lets an AI agent discover and call the tools of
 pip install "mcp>=1.24,<2"
 ```
 
-Save this code as `mcp_client.py` and run it with `python mcp_client.py`. It lists the tools, then calls the tool for `/get-online-features` to read `driver_pushed:conv_rate`, the value pushed above. Run [Push Features](#push-features) first: without `driver_pushed`, the call fails and the script prints Feast's error, which names the missing feature view.
+Save this code as `mcp_client.py` and run it with `python mcp_client.py`. It lists the tools, then calls the tool for `/get-online-features` to read `driver_pushed:conv_rate`, the value that guide pushes. Run [Push Features](feast-refresh.md#push-features) first: without `driver_pushed`, the call fails and the script prints Feast's error, which names the missing feature view.
 
 ```python title="docs/snippets/feast-iceberg/mcp_client.py"
 import asyncio
@@ -714,4 +538,12 @@ if error:
 PY
 ```
 
-It prints `{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}`, the status `200` of the HTTP push and the feature server's answer with `0.8999999761581421`. Then it prints the name of each MCP tool and the value `[0.8999999761581421]`. Driver 1001 reads `0.6000000238418579` in the first value instead if you ran the DAG in [On a Schedule](#on-a-schedule).
+It prints `{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}`, the status `200` of the HTTP push and the feature server's answer with `0.8999999761581421`. Then it prints the name of each MCP tool and the value `[0.8999999761581421]`.
+
+## Clean Up
+
+```bash
+odctl down feast trino flink-lite
+```
+
+This removes the containers of the profiles and the data in them. The profiles that they depend on keep running; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.

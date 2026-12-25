@@ -7,7 +7,7 @@ Each section gives a profile's addresses from the host and from a container, its
 - Messaging: [kafka-lite](#kafka-lite), [kafka-full](#kafka-full)
 - Stream and Batch Processing: [flink-lite](#flink-lite), [flink-full](#flink-full), [spark-lite](#spark-lite), [spark-full](#spark-full)
 - Analytics: [ch-lite](#ch-lite), [ch-full](#ch-full), [trino](#trino), [metabase](#metabase)
-- Orchestration: [airflow](#airflow), [temporal](#temporal)
+- Workflows and Simulation: [airflow](#airflow), [temporal](#temporal), [desflow-lite](#desflow-lite), [desflow-full](#desflow-full)
 - MLOps: [mlflow](#mlflow), [feast](#feast), [evidently](#evidently), [label-studio](#label-studio)
 - Metadata and Lineage: [metadata](#metadata), [lineage](#lineage)
 - Observability: [telemetry](#telemetry)
@@ -24,6 +24,7 @@ Kafka: Distributed event streaming and schema registry. Lite uses 1 Broker; Full
 • Kafka UI:
   - External (host): http://127.0.0.1:8086
   - Internal (Docker): http://kafka-ui:8080
+  - MCP endpoint, over SSE: http://127.0.0.1:8086/mcp/sse
 • Schema Registry & Connect:
   - External (host): http://127.0.0.1:8081 / http://127.0.0.1:8083
 • Bootstrap Servers (1-Node Lite):
@@ -50,6 +51,7 @@ Kafka: Distributed event streaming and schema registry. Lite uses 1 Broker; Full
 • Kafka UI:
   - External (host): http://127.0.0.1:8086
   - Internal (Docker): http://kafka-ui:8080
+  - MCP endpoint, over SSE: http://127.0.0.1:8086/mcp/sse
 • Schema Registry & Connect:
   - External (host): http://127.0.0.1:8081 / http://127.0.0.1:8083
 • Bootstrap Servers (3-Node Cluster):
@@ -87,9 +89,9 @@ Apache Flink: Stateful, real-time stream processing engine. Lite uses 1 TaskMana
 
 | Service | Image | Host:container ports | Memory limit |
 | --- | --- | --- | --- |
-| `jobmanager` | `flink` | `8082:8081` | `1500m` |
-| `taskmanager-a` | `flink` | none | `3500m` |
-| `sql-gateway` | `flink` | `8084:8083` | `1g` |
+| `jobmanager` | `ghcr.io/jaehyeon-kim/odctl/flink` | `8082:8081` | `1500m` |
+| `taskmanager-a` | `ghcr.io/jaehyeon-kim/odctl/flink` | none | `3500m` |
+| `sql-gateway` | `ghcr.io/jaehyeon-kim/odctl/flink` | `8084:8083` | `1g` |
 
 Health: `odctl up` and `odctl recreate` return once `jobmanager` (`curl -f http://localhost:8081/config`) passes its health check, so call what the check tests with no wait loop. `taskmanager-a` and `sql-gateway` have no health check: the commands return once they run, so wait for what the task needs from them, with a limit.
 
@@ -110,11 +112,11 @@ Apache Flink: Stateful, real-time stream processing engine. Lite uses 1 TaskMana
 
 | Service | Image | Host:container ports | Memory limit |
 | --- | --- | --- | --- |
-| `jobmanager` | `flink` | `8082:8081` | `1500m` |
-| `taskmanager-a` | `flink` | none | `3500m` |
-| `taskmanager-b` | `flink` | none | `3500m` |
-| `taskmanager-c` | `flink` | none | `3500m` |
-| `sql-gateway` | `flink` | `8084:8083` | `1g` |
+| `jobmanager` | `ghcr.io/jaehyeon-kim/odctl/flink` | `8082:8081` | `1500m` |
+| `taskmanager-a` | `ghcr.io/jaehyeon-kim/odctl/flink` | none | `3500m` |
+| `taskmanager-b` | `ghcr.io/jaehyeon-kim/odctl/flink` | none | `3500m` |
+| `taskmanager-c` | `ghcr.io/jaehyeon-kim/odctl/flink` | none | `3500m` |
+| `sql-gateway` | `ghcr.io/jaehyeon-kim/odctl/flink` | `8084:8083` | `1g` |
 
 Health: `odctl up` and `odctl recreate` return once `jobmanager` (`curl -f http://localhost:8081/config`) passes its health check, so call what the check tests with no wait loop. `taskmanager-a`, `taskmanager-b`, `taskmanager-c` and `sql-gateway` have no health check: the commands return once they run, so wait for what the task needs from them, with a limit.
 
@@ -273,11 +275,11 @@ Health: `odctl up` and `odctl recreate` return once `metabase` (`curl -f http://
 
 Data: `metabase` keeps its data in the `metabase` database of the `postgres` profile, so `odctl down metabase` and `odctl recreate metabase` keep it while `postgres` runs, and `odctl down postgres` loses it.
 
-## Orchestration
+## Workflows and Simulation
 
 ### airflow
 
-Apache Airflow: Workflow orchestration and pipeline scheduling (Airflow), and durable workflows written in code (Temporal). `odctl up airflow` also starts: `deps`, `postgres`, `storage`.
+Apache Airflow: Workflow orchestration and pipeline scheduling (Airflow), durable workflows written in code (Temporal), and simulations that produce data (desflow). `odctl up airflow` also starts: `deps`, `postgres`, `storage`.
 
 ```text
 • Airflow Web UI (Credentials: user / password):
@@ -300,7 +302,7 @@ Data: `airflow` keeps its data in the `airflow` database of the `postgres` profi
 
 ### temporal
 
-Temporal: Workflow orchestration and pipeline scheduling (Airflow), and durable workflows written in code (Temporal). `odctl up temporal` also starts: `deps`.
+Temporal: Workflow orchestration and pipeline scheduling (Airflow), durable workflows written in code (Temporal), and simulations that produce data (desflow). `odctl up temporal` also starts: `deps`.
 
 ```text
 • Temporal Web UI:
@@ -325,6 +327,66 @@ Temporal: Workflow orchestration and pipeline scheduling (Airflow), and durable 
 Health: `odctl up` and `odctl recreate` return once `temporal` (`temporal operator cluster health --address 127.0.0.1:7233`) passes its health check, so call what the check tests with no wait loop.
 
 Data: Every service keeps its data inside its container, so `odctl recreate` and `odctl down` lose it, and `odctl restart` keeps it.
+
+### desflow-lite
+
+desflow: Workflow orchestration and pipeline scheduling (Airflow), durable workflows written in code (Temporal), and simulations that produce data (desflow). `odctl up desflow-lite` also starts: `deps`, `postgres`, `storage`.
+
+```text
+• desflow Web UI and API (Credentials: user / password, HTTP Basic on
+  the API):
+  * External (host): http://127.0.0.1:8090
+  * Internal (Docker): http://desflow:8090
+• Upload a simulation with `PUT /api/v1/sims/<name>` or in the UI. It is
+  kept at s3://desflow/sims/<name>/, and each run's files at
+  s3://desflow/runs/.
+• Up to 4 runs at once, inside the server's container.
+• A simulation reads its addresses from the environment:
+  KAFKA_BOOTSTRAP_SERVERS, SCHEMA_REGISTRY_URL, REDIS_URL,
+  POSTGRES_DSN, ICEBERG_URI, ICEBERG_WAREHOUSE and S3_ENDPOINT, with
+  S3_ACCESS_KEY, S3_SECRET_KEY and S3_REGION. Start the profiles those
+  services belong to.
+• DESFLOW_VERSION in .env fixes the version, 1.6.0 or later. Empty means
+  the newest release at each `odctl up`.
+```
+
+| Service | Image | Host:container ports | Memory limit |
+| --- | --- | --- | --- |
+| `desflow` | `ghcr.io/jaehyeon-kim/desflow` | `8090:8090` | `2g` |
+
+Health: `odctl up` and `odctl recreate` return once `desflow` (`python -c from urllib.request import urlopen; urlopen("http://127.0.0.1:8090/api/v1/health")`) passes its health check, so call what the check tests with no wait loop.
+
+Runs: every API request except the health check needs the login, as in `curl -u user:password`. After `PUT /api/v1/sims/<name>`, wait with a limit until `GET /api/v1/sims/<name>` returns the `parse_status` `ok`, because `POST /api/v1/runs` before then answers 409. A run has ended when `GET /api/v1/runs/<run_id>` returns the status `finished`, `failed`, `stopped`, `cancelled` or `lost`. Simulations and the files of each run are in `s3://desflow` on `seaweed` (`storage`), so `odctl down storage` loses them. A newer desflow brings the database up to date when it starts, and an older one then refuses to open it, so a `DESFLOW_VERSION` lower than the last one used needs a new `desflow` database.
+
+Data: `desflow` keeps its data in the `desflow` database of the `postgres` profile, so `odctl down desflow-lite` and `odctl recreate desflow-lite` keep it while `postgres` runs, and `odctl down postgres` loses it.
+
+### desflow-full
+
+desflow: Workflow orchestration and pipeline scheduling (Airflow), durable workflows written in code (Temporal), and simulations that produce data (desflow). `odctl up desflow-full` also starts: `deps`, `postgres`, `storage`.
+
+```text
+• desflow Web UI and API (Credentials: user / password, HTTP Basic on
+  the API):
+  * External (host): http://127.0.0.1:8090
+  * Internal (Docker): http://desflow:8090
+• The server queues each run in PostgreSQL, and desflow-worker-a and
+  desflow-worker-b run up to 4 each.
+• Uploads, files, the variables a simulation reads and DESFLOW_VERSION
+  are the same as in desflow-lite. Start one of the two, not both: they
+  share one container name, port, database and bucket.
+```
+
+| Service | Image | Host:container ports | Memory limit |
+| --- | --- | --- | --- |
+| `desflow-full` | `ghcr.io/jaehyeon-kim/desflow` | `8090:8090` | `1g` |
+| `desflow-worker-a` | `ghcr.io/jaehyeon-kim/desflow` | none | `2g` |
+| `desflow-worker-b` | `ghcr.io/jaehyeon-kim/desflow` | none | `2g` |
+
+Health: `odctl up` and `odctl recreate` return once `desflow-full` (`python -c from urllib.request import urlopen; urlopen("http://127.0.0.1:8090/api/v1/health")`) passes its health check, so call what the check tests with no wait loop. `desflow-worker-a` and `desflow-worker-b` have no health check: the commands return once they run, so wait for what the task needs from them, with a limit.
+
+Runs: every API request except the health check needs the login, as in `curl -u user:password`. After `PUT /api/v1/sims/<name>`, wait with a limit until `GET /api/v1/sims/<name>` returns the `parse_status` `ok`, because `POST /api/v1/runs` before then answers 409. A run has ended when `GET /api/v1/runs/<run_id>` returns the status `finished`, `failed`, `stopped`, `cancelled` or `lost`. Simulations and the files of each run are in `s3://desflow` on `seaweed` (`storage`), so `odctl down storage` loses them. A newer desflow brings the database up to date when it starts, and an older one then refuses to open it, so a `DESFLOW_VERSION` lower than the last one used needs a new `desflow` database.
+
+Data: `desflow-full`, `desflow-worker-a` and `desflow-worker-b` keep their data in the `desflow` database of the `postgres` profile, so `odctl down desflow-full` and `odctl recreate desflow-full` keep it while `postgres` runs, and `odctl down postgres` loses it.
 
 ## MLOps
 
@@ -532,6 +594,8 @@ Telemetry (grafana/otel-lgtm): System telemetry, monitoring, and data lineage. `
 • Grafana Dashboards (Credentials: user / password):
   * External (host): http://127.0.0.1:3004
   * Internal (Docker): http://grafana:3000
+  * MCP endpoint of Tempo, with Grafana's login:
+    http://127.0.0.1:3004/api/datasources/proxy/uid/tempo/api/mcp
   * A dashboard per service in the odctl folder, which fills in once
     that service's profile is up.
   * Alert rules from .odctl/grafana/alerting, loaded when telemetry
@@ -693,6 +757,8 @@ Langfuse: Tracing and evaluation of LLM and agent applications. `odctl up langfu
 • OTLP endpoint for traces, over HTTP:
   - External (host): http://127.0.0.1:3005/api/public/otel
   - Internal (Docker): http://langfuse-web:3000/api/public/otel
+• MCP endpoint, with the project keys as the login:
+  http://127.0.0.1:3005/api/public/mcp
 • Project keys: public key pk-lf-odctl, secret key sk-lf-odctl, sent as
   HTTP Basic auth. Send the header x-langfuse-ingestion-version: 4 so
   Langfuse shows a trace at once, not up to 10 minutes later.

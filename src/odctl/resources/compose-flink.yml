@@ -9,9 +9,9 @@ x-flink-common: &flink-common
 
 x-flink-base: &flink-base
   <<: *flink-common
-  # Pinned to 2.2, the newest minor with Kafka and JDBC connector releases. Keep
-  # it equal to FLINK_MINOR in deps/versions.env. See issue #9.
-  image: flink:2.2-java17
+  # The official Flink image with Python and PyFlink. docker/flink/Dockerfile
+  # holds the Flink version.
+  image: ghcr.io/jaehyeon-kim/odctl/flink:${TAG:-latest}
   environment:
     TZ: ${TZ:-UTC}
     # SeaweedFS ignores the region, but the AWS SDK refuses to build a client

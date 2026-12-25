@@ -95,7 +95,7 @@ The job prints a table with the values `{"n":1}`, `{"n":2}` and `{"n":3}`. Kafka
 
 ## Read Avro Records Written with the Schema Registry
 
-The `orders` topic that [Flink SQL](flink-sql.md#run-the-sql) fills holds Avro records written with the Karapace schema registry. Each value is a zero byte, the 4-byte id of the schema, and then the record in Avro's binary encoding, so Spark cannot read it as text. Save this job as `read_avro.py`. It gets the latest schema of the subject `orders-value` from Karapace, drops the 5 bytes and decodes the rest with `from_avro`, which needs no `--packages` option because the Avro module is in the shared volume. This works when all records were written with the subject's latest schema version. If the Flink section has not run, the job stops with `HTTP Error 404: Not Found`, because the subject does not exist yet.
+Run [Flink SQL](flink-sql.md#run-the-sql) first: this job reads the `orders` topic that it fills, and without it stops with `HTTP Error 404: Not Found`. The topic holds Avro records written with the Karapace schema registry. Each value is a zero byte, the 4-byte id of the schema, and then the record in Avro's binary encoding, so Spark cannot read it as text. Save this job as `read_avro.py`. It gets the latest schema of the subject `orders-value` from Karapace, drops the 5 bytes and decodes the rest with `from_avro`, which needs no `--packages` option because the Avro module is in the shared volume. This works when all records were written with the subject's latest schema version.
 
 ```python title="docs/snippets/spark/read_avro.py"
 import json
@@ -180,3 +180,11 @@ docker exec spark-master /opt/spark/bin/spark-submit "/tmp/read_kafka_$run.py" 2
 ```
 
 It prints `3`, `Created topic` with the topic's name, and a table with the values `{"n":1}`, `{"n":2}` and `{"n":3}`.
+
+## Clean Up
+
+```bash
+odctl down spark-lite kafka-lite
+```
+
+This removes the containers of the profiles and the data in them. The profiles that they depend on keep running; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.

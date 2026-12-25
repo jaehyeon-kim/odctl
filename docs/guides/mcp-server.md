@@ -211,6 +211,10 @@ It prints the result of each tool under a line with the tool's name. The output 
       "local": false
     },
     {
+      "reference": "ghcr.io/jaehyeon-kim/odctl/flink:<CLI version>",
+      "local": false
+    },
+    {
       "reference": "ghcr.io/jaehyeon-kim/odctl/mlflow:<CLI version>",
       "local": false
     },

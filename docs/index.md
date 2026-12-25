@@ -10,21 +10,22 @@ A Compose file of your own is enough for one small project. [Why odctl](about/wh
 
 ## Commands
 
-Each command has its own section in the CLI reference, with its options and examples. The Example column links to a page that runs the command and shows its output, and [Getting Started](getting-started.md) runs them in order on one profile.
+Each command has its own section in the CLI reference, with its options and examples. The Example column links to a page that runs the command and shows its output, and [Everyday Commands](everyday-commands.md) runs most of them on one profile.
 
 | Command | Use it to | Example |
 | --- | --- | --- |
-| [`odctl list`](cli.md#odctl-list) | See every profile and what it runs, as a table or, with `--json`, as JSON | [Getting Started](getting-started.md#start-a-profile) |
-| [`odctl explain`](cli.md#odctl-explain) | See a profile's services, images, ports and the profiles it depends on, as a panel or, with `--json`, as JSON | [Getting Started](getting-started.md#start-a-profile) |
-| [`odctl ps`](cli.md#odctl-ps) | See the running containers, their health and their ports, as a table or, with `--json`, as JSON | [Getting Started](getting-started.md#see-what-is-running) |
-| [`odctl info`](cli.md#odctl-info) | Check the installed odctl version and whether Docker is reachable; with `--json`, also the image tag, the workspace and odctl's own images | [Getting Started](getting-started.md#see-what-is-running) |
+| [`odctl list`](cli.md#odctl-list) | See every profile and what it runs, as a table or, with `--json`, as JSON | [Everyday Commands](everyday-commands.md#look-before-you-start) |
+| [`odctl explain`](cli.md#odctl-explain) | See a profile's services, images, ports and the profiles it depends on, as a panel or, with `--json`, as JSON | [Everyday Commands](everyday-commands.md#look-before-you-start) |
+| [`odctl ps`](cli.md#odctl-ps) | See the running containers, their health and their ports, as a table or, with `--json`, as JSON | [Everyday Commands](everyday-commands.md#see-the-state) |
+| [`odctl info`](cli.md#odctl-info) | Check the installed odctl version and whether Docker is reachable; with `--json`, also the image tag, the workspace and odctl's own images | [Everyday Commands](everyday-commands.md#see-the-state) |
+| [`odctl check llm`](cli.md#odctl-check-llm) | Check that containers reach a model server on your machine, such as Ollama; with `--json`, as JSON | [Host Model Access](guides/local-models.md) |
 | [`odctl init`](cli.md#odctl-init) | Copy the compose files and settings into `.odctl`, so you can edit them | [Getting Started](getting-started.md#create-a-workspace) |
 | [`odctl pull`](cli.md#odctl-pull) | Download a profile's images before you start it | [How It Works](how-it-works.md#which-images-run) |
 | [`odctl up`](cli.md#odctl-up) | Start profiles and the profiles they depend on | [Getting Started](getting-started.md#start-a-profile) |
 | [`odctl down`](cli.md#odctl-down) | Stop profiles and remove their containers | [Getting Started](getting-started.md#stop-a-profile) |
-| [`odctl logs`](cli.md#odctl-logs) | Read the logs of a profile's containers | [Getting Started](getting-started.md#see-what-is-running) |
-| [`odctl restart`](cli.md#odctl-restart) | Restart a profile's containers and keep them | [Getting Started](getting-started.md#restart-a-profile) |
-| [`odctl recreate`](cli.md#odctl-recreate) | Replace a profile's containers, to apply an edit to a compose file or `.env` | [How It Works](how-it-works.md#examples) |
+| [`odctl logs`](cli.md#odctl-logs) | Read the logs of a profile's containers | [Everyday Commands](everyday-commands.md#read-the-logs) |
+| [`odctl restart`](cli.md#odctl-restart) | Restart a profile's containers and keep them | [Everyday Commands](everyday-commands.md#restart-a-profile) |
+| [`odctl recreate`](cli.md#odctl-recreate) | Replace a profile's containers, to apply an edit to a compose file or `.env` | [Change the Stack's Settings](guides/customise.md) |
 | [`odctl mcp`](cli.md#odctl-mcp) | Give an AI agent odctl's commands as MCP tools; needs the `mcp` extra | [MCP Server](guides/mcp-server.md) |
 
 ## What It Runs
@@ -36,9 +37,9 @@ Kafka Connect comes with a set of connectors, such as the Iceberg sink and the D
 ## Where to Go Next
 
 - [Why odctl](about/why-odctl.md) says why odctl exists and what it is for.
-- [Getting Started](getting-started.md) installs odctl and starts a first profile.
+- [Getting Started](getting-started.md) installs odctl and starts a first profile, and [Everyday Commands](everyday-commands.md) shows what you use after it.
 - [Profiles](profiles/index.md) lists every profile with its ports, images and memory limits.
-- [Guides](guides/kafka.md) show how to use each service, starting with Kafka.
+- [Guides](guides/index.md) show how to use each service, in groups by area.
 
 ## Projects That Use odctl
 

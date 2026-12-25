@@ -32,3 +32,7 @@ docker exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server broker-1:190
 docker exec kafka /opt/kafka/bin/kafka-configs.sh --bootstrap-server broker-1:19092 \
   --describe --entity-type topics --entity-name history
 # --8<-- [end:retention-unlimited]
+
+# --8<-- [start:mcp-add]
+claude mcp add --transport sse kafka-ui http://127.0.0.1:8086/mcp/sse
+# --8<-- [end:mcp-add]

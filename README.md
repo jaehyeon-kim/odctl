@@ -39,7 +39,7 @@ odctl down --all
 
 ## Commands
 
-Each command has its own section in the CLI reference, with its options and examples. [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/) runs them in order on one profile.
+Each command has its own section in the CLI reference, with its options and examples. [Everyday Commands](https://jaehyeon.me/odctl/latest/everyday-commands/) runs most of them on one profile.
 
 - **See the stack:** [`odctl list`](https://jaehyeon.me/odctl/latest/cli/#odctl-list) shows every profile, [`odctl explain`](https://jaehyeon.me/odctl/latest/cli/#odctl-explain) shows one profile's services, images and ports, [`odctl ps`](https://jaehyeon.me/odctl/latest/cli/#odctl-ps) shows the running containers, [`odctl info`](https://jaehyeon.me/odctl/latest/cli/#odctl-info) checks the odctl version and Docker, [`odctl logs`](https://jaehyeon.me/odctl/latest/cli/#odctl-logs) reads a profile's logs, and [`odctl check llm`](https://jaehyeon.me/odctl/latest/cli/#odctl-check-llm) checks that containers reach a model server on the host. The first four and `odctl check llm` print JSON with `--json`.
 - **Run it:** [`odctl init`](https://jaehyeon.me/odctl/latest/cli/#odctl-init) copies the compose files and settings into `.odctl`, [`odctl pull`](https://jaehyeon.me/odctl/latest/cli/#odctl-pull) downloads images, [`odctl up`](https://jaehyeon.me/odctl/latest/cli/#odctl-up) starts profiles, [`odctl down`](https://jaehyeon.me/odctl/latest/cli/#odctl-down) stops them, [`odctl restart`](https://jaehyeon.me/odctl/latest/cli/#odctl-restart) restarts their containers, and [`odctl recreate`](https://jaehyeon.me/odctl/latest/cli/#odctl-recreate) replaces them to apply an edit.
@@ -65,9 +65,9 @@ agy plugin install https://github.com/jaehyeon-kim/odctl                        
 
 [AI Assistants](https://jaehyeon.me/odctl/latest/ai/) covers the plugin, the skill, the MCP server and `llms.txt`.
 
-## Roadmap
+## Versions
 
-odctl follows semantic versioning from 1.0, so a later 1.x release does not break a project that pins `odctl>=1.0,<2`; [What Stays Stable in 1.x](https://jaehyeon.me/odctl/latest/how-it-works/#what-stays-stable-in-1x) lists what that covers. The [roadmap page](https://jaehyeon.me/odctl/latest/about/roadmap/) shows the work being built and the work planned.
+odctl follows semantic versioning from 1.0, so a later 1.x release does not break a project that pins `odctl>=1.0,<2`; [What Stays Stable in 1.x](https://jaehyeon.me/odctl/latest/how-it-works/#what-stays-stable-in-1x) lists what that covers. The [Changelog](https://jaehyeon.me/odctl/latest/about/changelog/) shows what each release changed.
 
 ## Related Reading
 

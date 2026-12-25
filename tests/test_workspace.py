@@ -260,6 +260,11 @@ def test_init_writes_the_env_file_byte_for_byte(tmp_path, monkeypatch):
         "TAG=9.9.9\n"
         "TZ=UTC\n"
         "\n"
+        "# desflow server version. A value fixes it, 1.6.0 or later. Empty means\n"
+        "# the newest release at each `odctl up` of a desflow profile.\n"
+        '# DESFLOW_VERSION="1.7.0"\n'
+        'DESFLOW_VERSION=""\n'
+        "\n"
         "# Airflow Additional Dependencies\n"
         '# _AIRFLOW_PIP_DEPS="scikit-learn"\n'
         '_AIRFLOW_PIP_DEPS=""\n'

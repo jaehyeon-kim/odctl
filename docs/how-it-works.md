@@ -89,7 +89,7 @@ Three profiles read their code from a SeaweedFS bucket, so uploading a file depl
 
 ## Which Images Run
 
-Most services run their project's official image, pinned to an exact version. odctl builds six images of its own and publishes them to `ghcr.io/jaehyeon-kim/odctl/`:
+Most services run their project's official image, pinned to an exact version; [desflow](guides/desflow.md) is the exception below. odctl builds seven images of its own and publishes them to `ghcr.io/jaehyeon-kim/odctl/`:
 
 | Image | Contents |
 | --- | --- |
@@ -97,10 +97,11 @@ Most services run their project's official image, pinned to an exact version. od
 | `postgres` | PostgreSQL 19 with pgvector, pg_textsearch and PostGIS |
 | `airflow` | Airflow with the MLflow and Feast clients, the model runtimes, the Apache Kafka provider, and Evidently, Optuna, SHAP, desflow, PydanticAI and dateparser |
 | `feast` | Feast's feature server image with the Iceberg, MLflow and Trino extras, for the feature servers, the registry server and the UI |
+| `flink` | Flink with Python 3.12 and PyFlink, for [functions written in Python](guides/flink-python.md) |
 | `mlflow` | The MLflow server and model server with the model runtimes |
 | `spark` | Spark with the Python clients jobs use |
 
-These six are tagged with the CLI version through `TAG`. [Workspace](#workspace) explains how `TAG` is set with and without `odctl init`.
+These seven are tagged with the CLI version through `TAG`. [Workspace](#workspace) explains how `TAG` is set with and without `odctl init`.
 
 `odctl up` downloads the images it does not have. To download them first, for example before you go offline, pull a profile and the profiles it depends on:
 
@@ -113,6 +114,8 @@ It prints `Fetching images for` each compose file, a `Pulled` line for each imag
 ```bash title="docs/snippets/how-it-works/commands.sh:up-pull"
 odctl up catalog --pull
 ```
+
+The desflow image is the one image with no version in the compose files. `DESFLOW_VERSION` in `.env` or in the shell fixes its version, and while it is empty, `odctl up` of a desflow profile runs the newest release, whose number it reads from PyPI. It never runs a `latest` tag, because Docker does not pull a tag it already has. [Choose the Version](guides/desflow.md#choose-the-version) says what happens without a network, and why an older version needs a new database.
 
 ## Workspace
 
@@ -151,7 +154,7 @@ odctl --workspace ./.odctl ps catalog
 | --- | --- |
 | `compose-*.yml` | Host ports, memory limits and environment variables of each service |
 | `registry.yml` | The profiles, their compose files and their dependencies |
-| `.env` | `TAG`, the time zone of the services that read it (`TZ`, `UTC` by default), extra Python packages for Airflow (`_AIRFLOW_PIP_DEPS`), the MLflow services (`_MLOPS_PIP_DEPS`), the OpenMetadata ingestion container (`_METADATA_PIP_DEPS`), where Airflow sends its OpenLineage events (`AIRFLOW_OPENLINEAGE_TRANSPORT`, empty by default, so Airflow sends none; [Lineage from Airflow](guides/lineage.md#lineage-from-airflow) sets it), whether OpenMetadata's AutoPilot creates default agents for a service added in its UI (`METADATA_AUTOPILOT`, off by default), the model the MLflow model server serves (`MODEL_URI`), the address of a model server on the host as the containers reach it (`LLM_BASE_URL`, empty for Ollama on the host), the model the services call on it by default (`LLM_MODEL`, empty by default, so Trino starts without its `ai` catalog), and whether odctl maps `host.docker.internal` to the host (`ODCTL_HOST_GATEWAY`, off by default; [Host Model Access](guides/local-models.md)) |
+| `.env` | `TAG`, the time zone of the services that read it (`TZ`, `UTC` by default), the version of the desflow image (`DESFLOW_VERSION`, empty for the newest release), extra Python packages for Airflow (`_AIRFLOW_PIP_DEPS`), the MLflow services (`_MLOPS_PIP_DEPS`), the OpenMetadata ingestion container (`_METADATA_PIP_DEPS`), where Airflow sends its OpenLineage events (`AIRFLOW_OPENLINEAGE_TRANSPORT`, empty by default, so Airflow sends none; [Lineage from Airflow](guides/lineage.md#lineage-from-airflow) sets it), whether OpenMetadata's AutoPilot creates default agents for a service added in its UI (`METADATA_AUTOPILOT`, off by default), the model the MLflow model server serves (`MODEL_URI`), the address of a model server on the host as the containers reach it (`LLM_BASE_URL`, empty for Ollama on the host), the model the services call on it by default (`LLM_MODEL`, empty by default, so Trino starts without its `ai` catalog), and whether odctl maps `host.docker.internal` to the host (`ODCTL_HOST_GATEWAY`, off by default; [Host Model Access](guides/local-models.md)) |
 | `grafana/dashboards/` | The Grafana dashboard for each service |
 | `grafana/alerting/` | Grafana alert rules, contact points and notification policies, loaded at start |
 | `trino/rules.json` | Trino's file-based access control |
@@ -168,121 +171,7 @@ A restart keeps the container, so it does not apply an edited compose file or `.
 odctl recreate catalog --pull
 ```
 
-Recreating discards the data inside those containers, with the exceptions that [Where Data Lives](#where-data-lives) lists. `odctl restart <profile>` is enough for files a service reads when it starts, such as `trino/rules.json`, the Grafana dashboards and the Grafana alert rules. Removing an alerting file needs `odctl down telemetry` and then `odctl up telemetry`, as [Add an Alert Rule](guides/telemetry.md#add-an-alert-rule) explains.
-
-### Examples
-
-Each example edits the workspace, then applies the change. `sed -i.bak` works with both GNU and macOS `sed`, and keeps the original as a `.bak` file.
-
-Give SeaweedFS 2 GB instead of 1 GB, for example when several projects share it. SeaweedFS is a Go program, and `GOMEMLIMIT` is a soft memory limit: as the memory the Go runtime manages nears it, the garbage collector runs more often and returns memory to the system sooner. It is three quarters of `mem_limit`, so change both:
-
-```bash title="docs/snippets/how-it-works/commands.sh:seaweed-memory"
-sed -i.bak -e '/^  seaweed:/,/^  [a-z]/ s/mem_limit: 1024m/mem_limit: 2g/' \
-  -e '/^  seaweed:/,/^  [a-z]/ s/GOMEMLIMIT: 768MiB/GOMEMLIMIT: 1536MiB/' .odctl/compose-infra.yml
-odctl recreate storage
-docker inspect seaweed --format '{{.HostConfig.Memory}}'
-```
-
-The last command prints `2147483648`, which is 2 GB in bytes.
-
-Raise the memory limit of a running container with `docker update`, for example when a large ingestion runs out of memory in `openmetadata-ingestion` at its `mem_limit` of `1500m`:
-
-```bash title="docs/snippets/how-it-works/commands.sh:ingestion-memory"
-docker update --memory 3g --memory-swap 6g openmetadata-ingestion
-docker inspect openmetadata-ingestion --format '{{.HostConfig.Memory}}'
-```
-
-The last command prints `3221225472`, which is 3 GB in bytes. `docker update` works differently from the edits above:
-
-- It sets `HostConfig.Memory`, the same field that `mem_limit` sets.
-- It applies at once, with no recreate, so the container keeps its data.
-- The new limit stays after `docker restart`.
-- It lasts until the container is recreated: `odctl recreate`, or `odctl down` and then `odctl up`, makes a new container with the limit of the compose file.
-- It changes only resource limits, such as memory, swap and CPU, and the restart policy. It does not change environment variables or ports, so it does not fit SeaweedFS, whose `GOMEMLIMIT` must change with `mem_limit`.
-- The compose file sets no swap limit, so Docker gives the container a limit on memory and swap together of twice `mem_limit`. Docker refuses a memory limit above that, so `--memory-swap` raises it at the same time.
-
-Publish Trino on port 8180 instead of 8080, when another program already uses 8080:
-
-```bash title="docs/snippets/how-it-works/commands.sh:trino-port"
-sed -i.bak 's/"127.0.0.1:8080:8080" # Trino/"127.0.0.1:8180:8080" # Trino/' .odctl/compose-analytics.yml
-odctl recreate trino
-docker port trino
-```
-
-The last command prints `8080/tcp -> 127.0.0.1:8180`.
-
-The shipped `trino/rules.json` grants every identity full table privileges and denies `analyst` schema ownership. Add your own table rules there for row filtering and column masking, then restart Trino.
-
-Install extra Python packages in the Airflow container, for DAGs that import them:
-
-```bash title="docs/snippets/how-it-works/commands.sh:airflow-deps"
-sed -i.bak 's/^_AIRFLOW_PIP_DEPS=.*/_AIRFLOW_PIP_DEPS="semver==3.0.4"/' .odctl/.env
-odctl recreate airflow
-docker exec airflow python -c "import semver; print(semver.__version__)"
-```
-
-The last command prints `3.0.4`.
-
-Install an extra Python package in the OpenMetadata ingestion container, for a custom connector that imports it:
-
-```bash title="docs/snippets/how-it-works/commands.sh:metadata-deps"
-sed -i.bak 's/^_METADATA_PIP_DEPS=.*/_METADATA_PIP_DEPS="dateparser==1.4.3"/' .odctl/.env
-odctl recreate metadata
-docker exec openmetadata-ingestion python -c "import dateparser; print(dateparser.__version__)"
-```
-
-The last command prints `1.4.3`.
-
-Turn on OpenMetadata's AutoPilot, which creates and runs default agents for a service added in the OpenMetadata UI and is off by default. The `openmetadata-init` service applies the key each time `metadata` starts, and prints the result:
-
-```bash title="docs/snippets/how-it-works/commands.sh:metadata-autopilot"
-sed -i.bak 's/^METADATA_AUTOPILOT=.*/METADATA_AUTOPILOT="true"/' .odctl/.env
-odctl recreate metadata
-docker logs openmetadata-init 2>&1 | grep 'AutoPilot active'
-```
-
-The last command prints `AutoPilot active: true`.
-
-Install an extra Python package in the MLflow containers, for a model that imports it:
-
-```bash title="docs/snippets/how-it-works/commands.sh:mlops-deps"
-sed -i.bak 's/^_MLOPS_PIP_DEPS=.*/_MLOPS_PIP_DEPS="tabulate==0.9.0"/' .odctl/.env
-odctl recreate mlflow
-docker exec mlflow-serve python -c "import tabulate; print(tabulate.__version__)"
-```
-
-The last command prints `0.9.0`. Each key installs its packages for its own containers:
-
-- `_AIRFLOW_PIP_DEPS`: the Airflow containers.
-- `_MLOPS_PIP_DEPS`: the `mlflow` and `mlflow-serve` containers, for example a library a served model needs to load.
-- `_METADATA_PIP_DEPS`: the `openmetadata-ingestion` container, for example a library a custom connector imports.
-
-All three install their packages from PyPI again in every new container: at the first `odctl up`, after `odctl recreate`, and after `odctl down` and `odctl up`. `odctl restart` keeps the container, so the packages stay. Each new container needs PyPI, and pinned versions (`transformers==5.20.2`) keep the installed packages the same.
-
-Set the time zone of the services that read `TZ`, here the MLflow containers:
-
-```bash title="docs/snippets/how-it-works/commands.sh:timezone"
-sed -i.bak 's/^TZ=.*/TZ=Australia\/Sydney/' .odctl/.env
-odctl recreate mlflow
-docker exec mlflow date +%Z
-```
-
-The last command prints `AEDT` from October to April and `AEST` for the rest of the year. PostgreSQL reads `TZ` only when it creates its data folder, and a recreate keeps that folder, so its time zone changes after `odctl down postgres` and `odctl up postgres`. `MODEL_URI`, in the shell or in `.env`, sets the model `mlflow-serve` serves, as [MLflow Tracking and Model Serving](guides/mlflow.md#serve-the-model) shows.
-
-Create a bucket before its profile exists, for example for a project that has no profile. `seaweed-init` creates a fixed list of buckets, and `.odctl/seaweed/s3.json` gives the login `user` the `Admin` action, which creating a bucket needs. This runs boto3 in a container on the `odctl` network, where `seaweed:8333` resolves, and prints the buckets, which now include `desflow`:
-
-```bash title="docs/snippets/how-it-works/commands.sh:create-bucket"
-docker run --rm -i --network odctl python:3.12-slim \
-  sh -c 'pip install -q --root-user-action=ignore boto3==1.43.118 && python -' <<'PY'
-import boto3
-s3 = boto3.client("s3", endpoint_url="http://seaweed:8333", region_name="us-east-1",
-                  aws_access_key_id="user", aws_secret_access_key="password")
-s3.create_bucket(Bucket="desflow")
-print(sorted(b["Name"] for b in s3.list_buckets()["Buckets"]))
-PY
-```
-
-Two other ways exist. `weed shell` inside the `seaweed` container runs `s3.bucket.create -name desflow`, the command `seaweed-init` runs. Adding the name to `BUCKETS` in `.odctl/compose-infra.yml` creates it at every start of the `storage` profile. An upgrade needs `odctl init --force`, which removes that edit.
+Recreating discards the data inside those containers, with the exceptions that [Where Data Lives](#where-data-lives) lists. `odctl restart <profile>` is enough for files a service reads when it starts, such as `trino/rules.json`, the Grafana dashboards and the Grafana alert rules. Removing an alerting file needs `odctl down telemetry` and then `odctl up telemetry`, as [Alert Rules in Grafana](guides/alert-rules.md#get-a-notification) explains. [Change the Stack's Settings](guides/customise.md) has a tested example of each kind of edit.
 
 ### Start Again
 

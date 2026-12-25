@@ -57,6 +57,8 @@ GROUPS = [
     "catalog",
     "valkey",
     "temporal",
+    # The two share an image, a database and a bucket, and each runs the same guide.
+    "desflow-lite desflow-full",
     "postgres",
     # evidently brings up postgres and storage, and its assertion round-trips a
     # dataset through SeaweedFS as well as a report through Postgres.
@@ -122,6 +124,8 @@ SNIPPET_GROUPS = {
     "iceberg-ingestion": ["kafka-lite kafka-full", "flink-lite flink-full"],
     "flink-sql": ["flink-lite flink-full"],
     "rolling-windows": ["flink-lite flink-full"],
+    "flink-patterns": ["flink-lite flink-full"],
+    "flink-python": ["flink-lite flink-full"],
     "fluss": ["fluss"],
     "spark": ["spark-lite spark-full"],
     "clickhouse": ["ch-lite ch-full"],
@@ -130,6 +134,7 @@ SNIPPET_GROUPS = {
     "valkey": ["valkey"],
     "airflow-dags": ["airflow"],
     "temporal-workers": ["temporal"],
+    "desflow": ["desflow-lite desflow-full"],
     "mlflow": ["mlflow"],
     "feast-iceberg": ["feast", "flink-lite flink-full", "mlflow", "airflow", "lineage"],
     "feast-vector-retrieval": ["feast"],

@@ -120,7 +120,7 @@ curl -s "http://127.0.0.1:8088/api/projects/$PROJECT_ID/export?exportType=JSON" 
 
 The label table, `dev.labels`, has four columns: the sample ID, the label, the source of the label and its arrival time, which is when the label reached the table. Labels can come from more than one source, such as people in Label Studio and a script that labels by rule, so the table's primary key is the sample ID and the source together.
 
-The table is in the `dev` schema of the `odctl` database. The database's search path starts with `cdc`, and a Debezium source reads every table in `cdc`, as the [Kafka Connect guide](kafka-connect.md) shows, so the SQL names `dev`. Save this script as `load.py`. It creates the label table if it does not exist, and writes one row for each labelled task, from its latest annotation, with the source `label-studio`. A task you skipped in the UI gives no row. Loading a later export again changes a row only when its label changed, and then sets its arrival time again:
+The table is in the `dev` schema of the `odctl` database. The database's search path starts with `cdc`, and a Debezium source reads every table in `cdc`, as [Kafka Connect](kafka-connect.md#read-database-changes-with-debezium) shows, so the SQL names `dev`. Save this script as `load.py`. It creates the label table if it does not exist, and writes one row for each labelled task, from its latest annotation, with the source `label-studio`. A task you skipped in the UI gives no row. Loading a later export again changes a row only when its label changed, and then sets its arrival time again:
 
 ```python title="docs/snippets/label-studio/steps.py:load" hl_lines="12-18 33-35"
 import json
@@ -329,3 +329,11 @@ It prints the two rows it loaded:
  e-2       | 0     | label-studio
 (2 rows)
 ```
+
+## Clean Up
+
+```bash
+odctl down label-studio
+```
+
+This removes the containers of the profile and the data in them. The profiles that it depends on keep running; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.

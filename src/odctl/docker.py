@@ -445,6 +445,27 @@ def image_is_local(reference: str) -> bool:
         return False
 
 
+def local_image_tags(repository: str) -> List[str]:
+    """
+    List the tags of a repository's images that are on the Docker host.
+
+    Args:
+        repository (str): An image name without a tag, such as
+            `ghcr.io/jaehyeon-kim/desflow`.
+
+    Returns:
+        List[str]: The tags, in no order. Empty when there is none, or when Docker
+        cannot answer.
+    """
+    try:
+        images = client.image.list(repository)
+        references = [tag for image in images for tag in image.repo_tags or []]
+    except _DOCKER_ERRORS:
+        return []
+    prefix = f"{repository}:"
+    return [ref.removeprefix(prefix) for ref in references if ref.startswith(prefix)]
+
+
 def _registry_has_image(reference: str) -> Optional[bool]:
     """
     Ask the registry whether an image tag is published.

@@ -44,6 +44,7 @@ CONTAINER_ROLES: Dict[str, str] = {
     "odctl/mlflow": "MLflow Tracking and Model Server",
     "evidently-service": "ML Monitoring (Evidently UI)",
     "temporalio/temporal": "Temporal Development Server and Web UI",
+    "jaehyeon-kim/desflow": "Simulation Server and Workers (desflow)",
     "marquez-web": "Lineage Dashboard",
     "marquezproject/marquez": "Lineage API Server",
     "otel-lgtm": "Telemetry: OTLP, Prometheus, Tempo, Loki, Grafana",

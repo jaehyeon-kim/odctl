@@ -100,7 +100,16 @@ These services get `LLM_BASE_URL` and `LLM_MODEL`, and the host gateway when the
 - `trino`, for its `ai` catalog;
 - `metabase`, for its AI features, which gets `LLM_BASE_URL` only, because Metabase picks the model in its own settings.
 
-Start Airflow. If it was already running when you changed `.env`, run `odctl recreate airflow` instead, so that it gets the new keys:
+Make the first model the server lists the default in `.env`, so that it is set in `MODEL` and in `LLM_MODEL`:
+
+```bash title="docs/snippets/local-models/commands.sh:model"
+# The first model the server lists, made the services' default in .env. A server
+# that lists none leaves .env as it is.
+MODEL=$(odctl check llm --json | python3 -c 'import json, sys; m = json.load(sys.stdin)["models"]; print(m[0]) if m else sys.exit("The server lists no model: pull one first, such as ollama pull llama3.2")')
+[ -n "$MODEL" ] && sed -i.bak "s|^LLM_MODEL=.*|LLM_MODEL=\"$MODEL\"|" .odctl/.env
+```
+
+Then start Airflow. If it was already running when you changed `.env`, run `odctl recreate airflow` instead, so that it gets the new keys:
 
 ```bash
 odctl up airflow
@@ -149,24 +158,15 @@ if __name__ == "__main__":
     print(ask("Say hello in five words."))
 ```
 
-Make the first model the server lists the default in `.env`, so that it is set in `MODEL` and in `LLM_MODEL`:
-
-```bash title="docs/snippets/local-models/commands.sh:model"
-# The first model the server lists, made the services' default in .env. A server
-# that lists none leaves .env as it is.
-MODEL=$(odctl check llm --json | python3 -c 'import json, sys; m = json.load(sys.stdin)["models"]; print(m[0]) if m else sys.exit("The server lists no model: pull one first, such as ollama pull llama3.2")')
-[ -n "$MODEL" ] && sed -i.bak "s|^LLM_MODEL=.*|LLM_MODEL=\"$MODEL\"|" .odctl/.env
-```
-
 Save the function as `llm_task.py` and run it once in the `airflow` container:
 
 ```bash title="docs/snippets/local-models/commands.sh:task"
-# Run the task's function once in the airflow container, with that model. The
-# running container still has the old LLM_MODEL until it is recreated.
+# Run the task's function once in the airflow container. -e gives it the model
+# even when the container was created before LLM_MODEL was set.
 docker exec -i -e LLM_MODEL="$MODEL" airflow python - < llm_task.py
 ```
 
-It prints the model's reply. In a DAG, call `ask` from a task, as [Airflow DAGs from S3](airflow-dags.md) shows for any task. Run `odctl recreate airflow` first, so that the DAG's tasks read the new `LLM_MODEL`.
+It prints the model's reply. In a DAG, call `ask` from a task, as [Airflow DAGs from S3](airflow-dags.md) shows for any task.
 
 ## Use the Model in Langfuse
 
@@ -195,7 +195,7 @@ The connection is named `host` and offers only that model:
 
 ## Use the Model in MLflow
 
-MLflow's AI Gateway can route an endpoint to the server on the host. [Call a Model on the Host](mlflow.md#call-a-model-on-the-host) in the MLflow guide creates one.
+MLflow's AI Gateway can route an endpoint to the server on the host. [Call a Model on the Host](mlflow-gateway.md#call-a-model-on-the-host) in the MLflow guide creates one.
 
 ## Use the Model in Trino
 

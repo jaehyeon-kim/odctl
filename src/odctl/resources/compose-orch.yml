@@ -84,6 +84,61 @@ x-airflow-common: &airflow-common
     # The OpenLineage transformer that the OpenMetadata guide's transport names.
     - ./airflow/odctl_openlineage.py:/opt/airflow/config/odctl_openlineage.py:ro
 
+# ==========================================
+# Shared desflow settings
+# ==========================================
+x-desflow-common: &desflow-common
+  # No fixed tag: odctl sets DESFLOW_VERSION from .env, the shell or the newest desflow
+  # release on PyPI (desflow.py). `newest-release` is never a published tag. It is what
+  # `odctl list` shows when no version is set, and it keeps Compose from warning about
+  # an unset variable when only airflow or temporal starts.
+  image: ghcr.io/jaehyeon-kim/desflow:${DESFLOW_VERSION:-newest-release}
+  networks:
+    - odctl
+  restart: unless-stopped
+  # On a stop, active runs get up to 60 seconds to end. Docker's default of 10 would
+  # kill them.
+  stop_grace_period: 90s
+  environment: &desflow-common-env
+    DESFLOW_DATABASE_URL: postgresql://${POSTGRES_USER:-user}:${POSTGRES_PASSWORD:-password}@postgres:5432/desflow
+    # The server and every worker read simulations from this bucket and copy each run's
+    # files to it. The keys are those of seaweed/s3.json.
+    DESFLOW_STORAGE_URI: s3://desflow?endpoint_override=http://seaweed:8333&scheme=http
+    DESFLOW_STORAGE_ACCESS_KEY_ID: user
+    DESFLOW_STORAGE_SECRET_ACCESS_KEY: password
+    # Runs at the same time in one container. The default is the number of CPU cores.
+    DESFLOW_MAX_RUNS: "4"
+    # A run gets the variables below, not the DESFLOW_ ones, so a blueprint reads
+    # ${KAFKA_BOOTSTRAP_SERVERS}. The names are those of desflow's own examples.
+    KAFKA_BOOTSTRAP_SERVERS: broker-1:19092
+    SCHEMA_REGISTRY_URL: http://karapace:8081
+    REDIS_URL: redis://user:password@valkey:6379/0
+    POSTGRES_DSN: postgresql://${POSTGRES_USER:-user}:${POSTGRES_PASSWORD:-password}@postgres:5432/${POSTGRES_DB:-odctl}
+    ICEBERG_URI: http://catalog:8181
+    ICEBERG_WAREHOUSE: s3://warehouse/
+    S3_ENDPOINT: http://seaweed:8333
+    S3_ACCESS_KEY: user
+    S3_SECRET_KEY: password
+    S3_REGION: us-east-1
+
+x-desflow-server: &desflow-server
+  <<: *desflow-common
+  # One name in both profiles, which are mutually exclusive, so http://desflow:8090 is
+  # the address in both.
+  container_name: desflow
+  ports:
+    - "127.0.0.1:8090:8090"
+  healthcheck:
+    test:
+      - CMD
+      - python
+      - -c
+      - from urllib.request import urlopen; urlopen("http://127.0.0.1:8090/api/v1/health")
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 30s
+
 services:
   # ==========================================
   # [PROFILE: airflow] Orchestration
@@ -172,6 +227,53 @@ services:
       timeout: 5s
       retries: 12
       start_period: 10s
+
+  # ==========================================
+  # [PROFILE: desflow-lite, desflow-full] Simulations
+  # ==========================================
+  # desflow-lite is one container that serves the UI and the API and runs the
+  # simulations. In desflow-full the server runs none: it queues each run in
+  # PostgreSQL, and the two workers take them. Both keep their state in the same
+  # database and bucket, so they show the same simulations and runs.
+  desflow:
+    <<: *desflow-server
+    profiles: ["desflow-lite"]
+    mem_limit: 2g
+    environment:
+      <<: *desflow-common-env
+      DESFLOW_EXECUTOR: local
+      DESFLOW_USER: user
+      DESFLOW_PASSWORD: password
+      # The server refuses its default password on 0.0.0.0 without this. The port is
+      # published on 127.0.0.1 only.
+      DESFLOW_ALLOW_DEFAULT_PASSWORD: "true"
+
+  desflow-full:
+    <<: *desflow-server
+    profiles: ["desflow-full"]
+    mem_limit: 1g
+    environment:
+      <<: *desflow-common-env
+      DESFLOW_EXECUTOR: postgres
+      DESFLOW_USER: user
+      DESFLOW_PASSWORD: password
+      DESFLOW_ALLOW_DEFAULT_PASSWORD: "true"
+
+  # A worker has no port and no health check: it reports to the server through
+  # PostgreSQL. It waits until the server has brought the database up to date.
+  desflow-worker-a: &desflow-worker
+    <<: *desflow-common
+    container_name: desflow-worker-a
+    profiles: ["desflow-full"]
+    command: ["desflow", "worker"]
+    mem_limit: 2g
+    environment:
+      <<: *desflow-common-env
+      DESFLOW_EXECUTOR: postgres
+
+  desflow-worker-b:
+    <<: *desflow-worker
+    container_name: desflow-worker-b
 
 networks:
   odctl:

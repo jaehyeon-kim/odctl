@@ -334,3 +334,11 @@ curl -s http://127.0.0.1:5002/api/v1/namespaces/demo/jobs/demo-job \
 ```
 
 It prints the new run's id and `COMPLETED`.
+
+## Clean Up
+
+```bash
+odctl down lineage airflow spark-lite
+```
+
+This removes the containers of the profiles and the data in them. The profiles that they depend on keep running; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.

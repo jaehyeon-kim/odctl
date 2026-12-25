@@ -102,6 +102,17 @@ ENV_FILE: Tuple[Tuple[Tuple[Tuple[str, ...], str, Optional[str]], ...], ...] = (
     (((), "TAG", None), ((), "TZ", "UTC")),
     (
         (
+            (
+                "desflow server version. A value fixes it, 1.6.0 or later. Empty means",
+                "the newest release at each `odctl up` of a desflow profile.",
+                'DESFLOW_VERSION="1.7.0"',
+            ),
+            "DESFLOW_VERSION",
+            '""',
+        ),
+    ),
+    (
+        (
             ("Airflow Additional Dependencies", '_AIRFLOW_PIP_DEPS="scikit-learn"'),
             "_AIRFLOW_PIP_DEPS",
             '""',

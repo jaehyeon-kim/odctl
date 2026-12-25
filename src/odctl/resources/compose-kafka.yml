@@ -232,6 +232,9 @@ services:
       KAFKA_CLUSTERS_0_SCHEMAREGISTRY: "http://karapace:8081"
       KAFKA_CLUSTERS_0_READONLY: "false"
       DYNAMIC_CONFIG_ENABLED: "true"
+      # Serves MCP at /mcp/sse, off by default. Like the UI, it has no login and can
+      # change and delete topics.
+      MCP_ENABLED: "true"
 
 networks:
   odctl:

@@ -6,6 +6,11 @@
 odctl up mlflow
 # --8<-- [end:up]
 
+# smoke.sh runs the Python steps with the same versions, read from the image.
+# --8<-- [start:install]
+pip install "mlflow==3.18.0" "xgboost~=3.2.0"
+# --8<-- [end:install]
+
 # --8<-- [start:serve]
 MODEL_URI="models:/demo-model@champion" odctl recreate mlflow
 curl -X POST http://127.0.0.1:5003/invocations \
@@ -49,3 +54,8 @@ curl -X POST http://127.0.0.1:5003/invocations \
   -H 'Content-Type: application/json' \
   -d '{"dataframe_split": {"columns": ["driver_id"], "data": [[1001]]}}'
 # --8<-- [end:features-score]
+
+# --8<-- [start:mcp-add]
+claude mcp add mlflow -e MLFLOW_TRACKING_URI=http://127.0.0.1:5004 -- \
+  uv run --no-project --python 3.12 --with "mlflow[mcp]==3.18.0" mlflow mcp run
+# --8<-- [end:mcp-add]

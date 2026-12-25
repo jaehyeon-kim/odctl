@@ -1,0 +1,33 @@
+# A shop that packs orders. An order comes every 2 seconds on average, and two packers
+# take 3 seconds on average to pack one. Each packed order is a row in PostgreSQL.
+simulation: {sim_id: Shop}
+
+resources:
+  packers: {current_cap: 2, max_cap: 5}
+
+services:
+  packing: {dist: normal, mean: 3 s, std: 0.5 s}
+
+arrivals:
+  orders: {dist: exponential, rate: 0.5, spawn: pack}
+
+tasks:
+  pack:
+    service: packing
+    resource: packers
+    payload: {status: packed}
+    id_field: order_id
+
+egress:
+  - type: Postgres
+    # Only the packed orders, not each step of an order
+    envelope: false
+    config:
+      # odctl sets POSTGRES_DSN for every simulation
+      connection_dsn: ${POSTGRES_DSN}
+      # Each run starts with an empty table
+      table_policy: drop_and_create
+      tables:
+        dev.shop_orders:
+          columns: {order_id: INT, status: TEXT}
+          primary_key: order_id

@@ -47,8 +47,8 @@ MODEL=$(odctl check llm --json | python3 -c 'import json, sys; m = json.load(sys
 # --8<-- [end:model]
 
 # --8<-- [start:task]
-# Run the task's function once in the airflow container, with that model. The
-# running container still has the old LLM_MODEL until it is recreated.
+# Run the task's function once in the airflow container. -e gives it the model
+# even when the container was created before LLM_MODEL was set.
 docker exec -i -e LLM_MODEL="$MODEL" airflow python - < llm_task.py
 # --8<-- [end:task]
 

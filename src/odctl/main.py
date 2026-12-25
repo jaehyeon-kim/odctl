@@ -8,6 +8,7 @@ from rich.markup import escape
 from typer.core import TyperGroup
 
 from odctl import config, reports, ui
+from odctl.desflow import DesflowVersionError, version_for
 from odctl.docker import (
     compose_project,
     compose_service,
@@ -42,12 +43,13 @@ from odctl.workspace import (
 _JSON_HELP = "Print the output as JSON, for scripts and AI assistants."
 
 
-def _stops_on_unreadable_files(command: Callable) -> Callable:
+def _stops_on_input_errors(command: Callable) -> Callable:
     """
-    Make a command report a file it cannot read, and exit 1.
+    Make a command report a file it cannot read, or a desflow version it cannot use, and exit 1.
 
     `load_registry` and `read_compose` raise UnreadableFileError with a message that
-    names the file and the reason, so the command prints that message instead of a
+    names the file and the reason, and `version_for` raises DesflowVersionError with one
+    that names DESFLOW_VERSION, so the command prints that message instead of a
     traceback. Any other exception raises as itself.
     The MCP server calls the command functions directly, and gets the same exit.
 
@@ -62,7 +64,7 @@ def _stops_on_unreadable_files(command: Callable) -> Callable:
     def run(*args, **kwargs):
         try:
             return command(*args, **kwargs)
-        except config.UnreadableFileError as e:
+        except (config.UnreadableFileError, DesflowVersionError) as e:
             ui.print_error(str(e))
             raise typer.Exit(1)
 
@@ -344,7 +346,7 @@ def init(
   $ [bold cyan]odctl pull flink-lite kafka-lite[/bold cyan]
 """,
 )
-@_stops_on_unreadable_files
+@_stops_on_input_errors
 def pull(
     profiles: Optional[List[str]] = typer.Argument(
         None, help="Specific profiles to pull images for."
@@ -367,25 +369,27 @@ def pull(
         all (bool): Pull the images of every profile in the registry.
 
     Raises:
-        typer.Exit: With code 1 when Docker is not reachable or a pull fails.
+        typer.Exit: With code 1 when Docker is not reachable, a pull fails, or a
+            desflow profile has no usable version.
     """
     _require_docker()
 
     execution_plan = build_execution_plan(profiles, all, resolve_deps=True)
     ui.print_info("📥 Pre-fetching Docker images...")
 
-    for file, profs in execution_plan.items():
-        ui.print_info(
-            f"Fetching images for [yellow]{escape(file)}[/yellow]...", style="white"
-        )
-        try:
-            pull_stack_images(file, profs)
-        except Exception as e:
-            ui.print_error(
-                f"Failed to pull images for {file}",
-                details=ui.format_docker_error(e),
+    with version_for(execution_plan, pull=True):
+        for file, profs in execution_plan.items():
+            ui.print_info(
+                f"Fetching images for [yellow]{escape(file)}[/yellow]...", style="white"
             )
-            raise typer.Exit(1)
+            try:
+                pull_stack_images(file, profs)
+            except Exception as e:
+                ui.print_error(
+                    f"Failed to pull images for {file}",
+                    details=ui.format_docker_error(e),
+                )
+                raise typer.Exit(1)
     ui.print_success("All images pulled successfully!")
 
 
@@ -401,7 +405,7 @@ def pull(
   $ [bold cyan]odctl up kafka-lite --pull[/bold cyan]
 """,
 )
-@_stops_on_unreadable_files
+@_stops_on_input_errors
 def up(
     profiles: List[str] = typer.Argument(
         ...,
@@ -436,7 +440,8 @@ def up(
 
     Raises:
         typer.Exit: With code 1 when Docker is not reachable, an image for TAG is not
-            published, or a compose file fails to start.
+            published, a desflow profile has no usable version, or a compose file
+            fails to start.
     """
     if not dry_run:
         _require_docker()
@@ -467,35 +472,36 @@ def up(
         )
         raise typer.Exit(1)
 
-    for file, profs in plan.items():
-        is_base = any(x in profs for x in ui.INFRASTRUCTURE_PROFILES)
-        prefix = "🧱 Infrastructure" if is_base else "🚀 Target"
+    with version_for(plan, pull=pull):
+        for file, profs in plan.items():
+            is_base = any(x in profs for x in ui.INFRASTRUCTURE_PROFILES)
+            prefix = "🧱 Infrastructure" if is_base else "🚀 Target"
 
-        if pull:
+            if pull:
+                ui.print_info(
+                    f"📥 Pulling images for {prefix} ([cyan]{escape(', '.join(profs))}[/cyan])..."
+                )
+                try:
+                    pull_stack_images(file, profs)
+                except Exception as e:
+                    ui.print_error(
+                        f"Failed to pull images for {file}",
+                        details=ui.format_docker_error(e),
+                    )
+                    raise typer.Exit(1)
+
             ui.print_info(
-                f"📥 Pulling images for {prefix} ([cyan]{escape(', '.join(profs))}[/cyan])..."
+                f"⚙️  Launching {prefix} ([cyan]{escape(', '.join(profs))}[/cyan])..."
             )
             try:
-                pull_stack_images(file, profs)
+                launch_stack(file, profs)
             except Exception as e:
                 ui.print_error(
-                    f"Failed to pull images for {file}",
+                    f"Failed to start {file}",
                     details=ui.format_docker_error(e),
+                    show_tip=True,
                 )
                 raise typer.Exit(1)
-
-        ui.print_info(
-            f"⚙️  Launching {prefix} ([cyan]{escape(', '.join(profs))}[/cyan])..."
-        )
-        try:
-            launch_stack(file, profs)
-        except Exception as e:
-            ui.print_error(
-                f"Failed to start {file}",
-                details=ui.format_docker_error(e),
-                show_tip=True,
-            )
-            raise typer.Exit(1)
 
     ui.print_success("All requested profiles successfully started!")
 
@@ -790,7 +796,7 @@ def _dry_run_volumes(
   $ [bold cyan]odctl down --all -v --yes[/bold cyan]
 """,
 )
-@_stops_on_unreadable_files
+@_stops_on_input_errors
 def down(
     profiles: Optional[List[str]] = typer.Argument(
         None, help="Specific profiles to stop."
@@ -956,7 +962,7 @@ def down(
   $ [bold cyan]odctl ps kafka-lite spark-lite[/bold cyan]
 """,
 )
-@_stops_on_unreadable_files
+@_stops_on_input_errors
 def ps(
     profiles: Optional[List[str]] = typer.Argument(
         None, help="Specific profiles to inspect."
@@ -1027,7 +1033,7 @@ def info(
   $ [bold cyan]odctl logs kafka-lite --since 10m -t[/bold cyan]
 """,
 )
-@_stops_on_unreadable_files
+@_stops_on_input_errors
 def logs(
     profiles: List[str] = typer.Argument(..., help="Profiles to fetch logs for."),
     service: Optional[str] = typer.Option(
@@ -1093,7 +1099,7 @@ def logs(
 
 
 @app.command(name="restart", rich_help_panel="Management")
-@_stops_on_unreadable_files
+@_stops_on_input_errors
 def restart(profiles: List[str] = typer.Argument(..., help="Profiles to restart.")):
     """
     Restart one or more specific profiles.
@@ -1123,7 +1129,7 @@ def restart(profiles: List[str] = typer.Argument(..., help="Profiles to restart.
 
 
 @app.command(name="recreate", rich_help_panel="Management")
-@_stops_on_unreadable_files
+@_stops_on_input_errors
 def recreate(
     profiles: List[str] = typer.Argument(..., help="Profiles to recreate."),
     pull: bool = typer.Option(False, "--pull", help="Pull images before recreating."),
@@ -1137,8 +1143,9 @@ def recreate(
         pull (bool): Pull the images again before replacing the containers.
 
     Raises:
-        typer.Exit: With code 1 when Docker is not reachable or a compose file fails
-            to recreate. The files printed before it were already replaced.
+        typer.Exit: With code 1 when Docker is not reachable, a desflow profile has no
+            usable version, or a compose file fails to recreate. The files printed
+            before it were already replaced.
     """
     _require_docker()
 
@@ -1148,15 +1155,18 @@ def recreate(
         "Recreating replaces the containers. Data inside them is lost; PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper keep their volumes, and Label Studio keeps its files in label-studio-data.",
         style="yellow",
     )
-    for file, profs in plan.items():
-        ui.print_info(f"Recreating [yellow]{escape(file)}[/yellow]...", style="white")
-        try:
-            recreate_managed_containers({file: profs}, pull=pull)
-        except Exception as e:
-            ui.print_error(
-                f"Failed to recreate {file}", details=ui.format_docker_error(e)
+    with version_for(plan, pull=pull):
+        for file, profs in plan.items():
+            ui.print_info(
+                f"Recreating [yellow]{escape(file)}[/yellow]...", style="white"
             )
-            raise typer.Exit(1)
+            try:
+                recreate_managed_containers({file: profs}, pull=pull)
+            except Exception as e:
+                ui.print_error(
+                    f"Failed to recreate {file}", details=ui.format_docker_error(e)
+                )
+                raise typer.Exit(1)
     ui.print_success("Recreate complete.")
 
 
