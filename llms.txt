@@ -10,6 +10,10 @@
 
 - [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/index.md)
 
+## Everyday Commands
+
+- [Everyday Commands](https://jaehyeon.me/odctl/latest/everyday-commands/index.md)
+
 ## How It Works
 
 - [How It Works](https://jaehyeon.me/odctl/latest/how-it-works/index.md)
@@ -23,17 +27,20 @@
 - [Metadata and Lineage](https://jaehyeon.me/odctl/latest/profiles/metadata-and-lineage/index.md)
 - [MLOps](https://jaehyeon.me/odctl/latest/profiles/mlops/index.md)
 - [Observability](https://jaehyeon.me/odctl/latest/profiles/observability/index.md)
-- [Orchestration](https://jaehyeon.me/odctl/latest/profiles/orchestration/index.md)
 - [Storage and Catalog](https://jaehyeon.me/odctl/latest/profiles/storage-and-catalog/index.md)
 - [Stream and Batch Processing](https://jaehyeon.me/odctl/latest/profiles/stream-and-batch-processing/index.md)
+- [Workflows and Simulation](https://jaehyeon.me/odctl/latest/profiles/workflows-and-simulation/index.md)
 
 ## Guides
 
 - [Guides](https://jaehyeon.me/odctl/latest/guides/index.md)
+- [Stack Settings](https://jaehyeon.me/odctl/latest/guides/customise/index.md)
 - [Kafka](https://jaehyeon.me/odctl/latest/guides/kafka/index.md)
 - [Kafka Connect](https://jaehyeon.me/odctl/latest/guides/kafka-connect/index.md)
 - [Flink SQL](https://jaehyeon.me/odctl/latest/guides/flink-sql/index.md)
 - [Rolling Windows](https://jaehyeon.me/odctl/latest/guides/rolling-windows/index.md)
+- [Patterns in Flink SQL](https://jaehyeon.me/odctl/latest/guides/flink-patterns/index.md)
+- [Python in Flink SQL](https://jaehyeon.me/odctl/latest/guides/flink-python/index.md)
 - [Fluss](https://jaehyeon.me/odctl/latest/guides/fluss/index.md)
 - [Ingest into Iceberg](https://jaehyeon.me/odctl/latest/guides/iceberg-ingestion/index.md)
 - [Spark](https://jaehyeon.me/odctl/latest/guides/spark/index.md)
@@ -41,9 +48,13 @@
 - [Trino and Metabase](https://jaehyeon.me/odctl/latest/guides/trino-metabase/index.md)
 - [Airflow DAGs from S3](https://jaehyeon.me/odctl/latest/guides/airflow-dags/index.md)
 - [Temporal Workers](https://jaehyeon.me/odctl/latest/guides/temporal-workers/index.md)
+- [desflow Simulations](https://jaehyeon.me/odctl/latest/guides/desflow/index.md)
 - [Feast with Iceberg](https://jaehyeon.me/odctl/latest/guides/feast-iceberg/index.md)
+- [Feast Refresh](https://jaehyeon.me/odctl/latest/guides/feast-refresh/index.md)
 - [Feast Vector Retrieval](https://jaehyeon.me/odctl/latest/guides/feast-vector-retrieval/index.md)
 - [MLflow](https://jaehyeon.me/odctl/latest/guides/mlflow/index.md)
+- [MLflow Webhooks](https://jaehyeon.me/odctl/latest/guides/mlflow-webhooks/index.md)
+- [MLflow AI Gateway](https://jaehyeon.me/odctl/latest/guides/mlflow-gateway/index.md)
 - [Evidently Reports](https://jaehyeon.me/odctl/latest/guides/evidently-reports/index.md)
 - [Label Studio](https://jaehyeon.me/odctl/latest/guides/label-studio/index.md)
 - [Hybrid Search](https://jaehyeon.me/odctl/latest/guides/hybrid-search/index.md)
@@ -52,7 +63,9 @@
 - [Host Model Access](https://jaehyeon.me/odctl/latest/guides/local-models/index.md)
 - [OpenLineage and Marquez](https://jaehyeon.me/odctl/latest/guides/lineage/index.md)
 - [OpenMetadata](https://jaehyeon.me/odctl/latest/guides/openmetadata/index.md)
+- [OpenMetadata Connectors](https://jaehyeon.me/odctl/latest/guides/openmetadata-connectors/index.md)
 - [Telemetry](https://jaehyeon.me/odctl/latest/guides/telemetry/index.md)
+- [Alert Rules](https://jaehyeon.me/odctl/latest/guides/alert-rules/index.md)
 
 ## AI Assistants
 
@@ -60,6 +73,7 @@
 - [Plugin](https://jaehyeon.me/odctl/latest/ai/plugin/index.md)
 - [Agent Skill](https://jaehyeon.me/odctl/latest/ai/agent-skill/index.md)
 - [MCP Server](https://jaehyeon.me/odctl/latest/guides/mcp-server/index.md)
+- [APIs, CLIs and MCP](https://jaehyeon.me/odctl/latest/ai/service-access/index.md)
 
 ## CLI Reference
 
@@ -76,6 +90,5 @@
 ## About
 
 - [Why odctl](https://jaehyeon.me/odctl/latest/about/why-odctl/index.md)
-- [Roadmap](https://jaehyeon.me/odctl/latest/about/roadmap/index.md)
 - [Changelog](https://jaehyeon.me/odctl/latest/about/changelog/index.md)
 
