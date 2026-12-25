@@ -99,3 +99,11 @@ SQL
 ```
 
 It prints the same three rows as the `SELECT` above.
+
+## Clean Up
+
+```bash
+odctl down flink-lite fluss
+```
+
+This removes the containers of the profiles and the data in them. The profiles that they depend on keep running; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.

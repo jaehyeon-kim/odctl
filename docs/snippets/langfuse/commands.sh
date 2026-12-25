@@ -32,3 +32,8 @@ docker run --rm --network odctl curlimages/curl:8.17.0 -s -o /dev/null -w "%{htt
   -H "Content-Type: application/json" -d '{"resourceSpans":[]}' \
   http://langfuse-web:3000/api/public/otel/v1/traces
 # --8<-- [end:container]
+
+# --8<-- [start:mcp-add]
+claude mcp add --transport http langfuse http://127.0.0.1:3005/api/public/mcp \
+  --header "Authorization: Basic $(printf 'pk-lf-odctl:sk-lf-odctl' | base64)"
+# --8<-- [end:mcp-add]

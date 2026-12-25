@@ -89,6 +89,9 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-password}
       # The collector also reads odctl's receivers for PostgreSQL and Valkey.
       OTELCOL_EXTRA_ARGS: --config=file:./odctl-receivers.yaml
+      # Tempo serves MCP at /api/mcp, off by default. Clients reach it through
+      # Grafana's data source proxy, behind Grafana's login.
+      TEMPO_EXTRA_ARGS: -query-frontend.mcp-server.enabled=true
       ODCTL_POSTGRES_USER: ${POSTGRES_USER:-user}
       ODCTL_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
       ODCTL_VALKEY_USER: user

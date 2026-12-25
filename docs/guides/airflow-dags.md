@@ -64,7 +64,17 @@ The first command prints the `hello` line of the list. The last lists the run wi
 
 Plugins are copied from `s3://airflow/plugins` when the container starts, because Airflow loads plugins only once. Run `odctl restart airflow` after changing one.
 
-Tasks already have the MLflow and Feast clients, the Apache Kafka provider with `confluent-kafka`, Evidently, Optuna, SHAP, desflow, PydanticAI and dateparser. `MLFLOW_TRACKING_URI` points at the `mlflow` profile. `LLM_BASE_URL` and `LLM_MODEL` give a task the address of a model server on your machine and the model to call, as [Host Model Access](local-models.md#call-the-model-from-a-container) shows. [How It Works](../how-it-works.md#examples) shows how to install extra Python packages with `_AIRFLOW_PIP_DEPS`.
+Tasks already have the MLflow and Feast clients, the Apache Kafka provider with `confluent-kafka`, Evidently, Optuna, SHAP, desflow, PydanticAI and dateparser. `MLFLOW_TRACKING_URI` points at the `mlflow` profile. `LLM_BASE_URL` and `LLM_MODEL` give a task the address of a model server on your machine and the model to call, as [Host Model Access](local-models.md#call-the-model-from-a-container) shows.
+
+`_AIRFLOW_PIP_DEPS` in `.odctl/.env` installs extra Python packages, for DAGs that import them:
+
+```bash title="docs/snippets/how-it-works/commands.sh:airflow-deps"
+sed -i.bak 's/^_AIRFLOW_PIP_DEPS=.*/_AIRFLOW_PIP_DEPS="semver==3.0.4"/' .odctl/.env
+odctl recreate airflow
+docker exec airflow python -c "import semver; print(semver.__version__)"
+```
+
+The last command prints `3.0.4`. [Install Extra Python Packages](customise.md#install-extra-python-packages) says when the packages are installed again.
 
 ## From Another Container
 
@@ -111,3 +121,11 @@ docker exec airflow airflow dags list-runs hello -o plain
 ```
 
 It prints the `hello` line from `airflow dags unpause` and then the run, in state `success`.
+
+## Clean Up
+
+```bash
+odctl down airflow
+```
+
+This removes the containers of the profile and the data in them. The profiles that it depends on keep running; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.

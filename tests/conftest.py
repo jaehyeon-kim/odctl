@@ -1,3 +1,5 @@
+import io
+
 import pytest
 
 from odctl.registry import Registry, StackConfig
@@ -48,3 +50,17 @@ def _no_tag_in_environment(monkeypatch):
     """CLI commands set TAG in the process when there is no workspace (#127).
     Each test starts without it, and monkeypatch restores the original after."""
     monkeypatch.delenv("TAG", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _no_desflow_lookup(monkeypatch):
+    """A command that starts a desflow profile asks PyPI for the newest desflow release.
+    No test needs the network: the lookup answers 1.7.0, and a test that needs another
+    answer replaces `urllib.request.urlopen` itself."""
+    monkeypatch.delenv("DESFLOW_VERSION", raising=False)
+
+    def answer(request, timeout):
+        assert request.full_url == "https://pypi.org/pypi/desflow/json"
+        return io.BytesIO(b'{"info": {"version": "1.7.0"}}')
+
+    monkeypatch.setattr("urllib.request.urlopen", answer)

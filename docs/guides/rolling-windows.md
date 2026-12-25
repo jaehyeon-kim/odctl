@@ -1,6 +1,6 @@
 # Rolling Windows in Flink SQL
 
-A feature such as the sum of a card's payments over the last 10 minutes, 1 hour and 1 day needs one rolling window for each size. A rolling window, or `OVER` window in SQL, aggregates the rows of a key that fall within a time range before each new row. Flink SQL refuses two different `OVER` windows in one streaming query, so this guide shows the two ways around it. The end-to-end tests run the SQL below on every release.
+A feature such as the sum of a card's payments over the last 10 minutes and the last hour needs one rolling window for each size. A rolling window, or `OVER` window in SQL, aggregates the rows of a key that fall within a time range before each new row. Flink SQL refuses two different `OVER` windows in one streaming query, so this guide shows the two ways around it. The end-to-end tests run the SQL below on every release.
 
 This guide builds on [Flink SQL](flink-sql.md), which opens the SQL client and writes to PostgreSQL over JDBC. It needs only `flink-lite`, which starts PostgreSQL through the catalog:
 
@@ -35,7 +35,7 @@ org.apache.flink.table.api.TableException: Over Agg: Unsupported use of OVER win
 
 ## One Statement for Each Window Size
 
-The first route is one statement for each window size, each writing its own table. This creates the two PostgreSQL tables:
+The first route is one statement for each window size, each writing its own table. Type `QUIT;` to leave the client, then create the two PostgreSQL tables:
 
 ```bash title="docs/snippets/rolling-windows/commands.sh:create-window-tables"
 docker exec postgres psql -U user -d odctl -c "
@@ -55,7 +55,7 @@ INSERT INTO sum_10m SELECT card, SUM(amount) OVER (PARTITION BY card ORDER BY ts
 INSERT INTO sum_1h SELECT card, SUM(amount) OVER (PARTITION BY card ORDER BY ts RANGE BETWEEN INTERVAL '1' HOUR PRECEDING AND CURRENT ROW) FROM payments;
 ```
 
-Each `INSERT` prints `[INFO] Complete execution of the SQL update statement.` once its job ends. This counts the rows of both tables:
+Each `INSERT` prints `[INFO] Complete execution of the SQL update statement.` once its job ends. Type `QUIT;` to leave the client, then count the rows of both tables:
 
 ```bash title="docs/snippets/rolling-windows/commands.sh:check-windows"
 docker exec postgres psql -U user -d odctl -c "
@@ -98,7 +98,7 @@ FROM (
   FROM payments);
 ```
 
-This counts the rows, and the rows that hold both sums:
+Type `QUIT;` to leave the client, then count the rows, and the rows that hold both sums:
 
 ```bash title="docs/snippets/rolling-windows/commands.sh:check-nested"
 docker exec postgres psql -U user -d odctl -c "
@@ -153,3 +153,11 @@ docker exec postgres psql -U user -d odctl -c "
 ```
 
 It prints `rows_10m` and `rows_1h` as `20` and `20`.
+
+## Clean Up
+
+```bash
+odctl down flink-lite
+```
+
+This removes the containers of the profile and the data in them. The profiles that it depends on keep running; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.

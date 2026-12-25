@@ -1,6 +1,6 @@
 # Ingest into Iceberg
 
-Kafka Connect, Flink and Spark all write Iceberg tables through the same REST catalog, `http://catalog:8181`, with the files on SeaweedFS under `s3://warehouse`. SeaweedFS is an object store with an S3 API, which odctl's `storage` profile runs. The end-to-end tests run the commands below on every release.
+This guide writes Iceberg tables from Kafka Connect and from Flink through the same REST catalog, `http://catalog:8181`, with the files on SeaweedFS under `s3://warehouse`. SeaweedFS is an object store with an S3 API, which odctl's `storage` profile runs. The end-to-end tests run the commands below on every release.
 
 This guide builds on [Kafka Connect](kafka-connect.md), which registers a connector, and [Flink SQL](flink-sql.md), which runs statements in the SQL client.
 
@@ -114,7 +114,7 @@ odctl up flink-lite
 docker exec -it flink-jobmanager /opt/flink/bin/sql-client.sh
 ```
 
-These statements register the catalog as `ice`, create a table, insert three rows and count them:
+These statements register the catalog as `ice`, create a table, insert three rows and count them. A second run adds three more:
 
 ```sql title="docs/snippets/iceberg-ingestion/steps.sql:flink"
 SET 'execution.runtime-mode' = 'batch';
@@ -122,12 +122,12 @@ SET 'table.dml-sync' = 'true';
 SET 'sql-client.execution.result-mode' = 'tableau';
 CREATE CATALOG ice WITH ('type'='iceberg','catalog-type'='rest','uri'='http://catalog:8181','warehouse'='s3://warehouse','s3.endpoint'='http://seaweed:8333','s3.path-style-access'='true','s3.access-key-id'='user','s3.secret-access-key'='password');
 CREATE DATABASE IF NOT EXISTS ice.demo_flink;
-CREATE TABLE ice.demo_flink.t (id BIGINT, name STRING);
+CREATE TABLE IF NOT EXISTS ice.demo_flink.t (id BIGINT, name STRING);
 INSERT INTO ice.demo_flink.t VALUES (1, 'a'), (2, 'b'), (3, 'c');
 SELECT COUNT(*) FROM ice.demo_flink.t;
 ```
 
-The `SELECT` prints `3`.
+The `SELECT` prints `3`. Type `QUIT;` to leave the client.
 
 ## Spark SQL
 
@@ -218,3 +218,11 @@ SQL
 ```
 
 It prints `5 records written by the Kafka Connect sink` with the table's name, then a table with `flink_rows` equal to `3`. The SQL client also prints warnings about the JVM and the terminal on its error output, which do not affect the result.
+
+## Clean Up
+
+```bash
+odctl down flink-lite kafka-lite catalog
+```
+
+This removes the containers of the profiles and the data in them. The profiles that they depend on keep running; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.

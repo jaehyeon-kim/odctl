@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 CONFIRMED = {
-    "docs/about/why-odctl.md": "9f81315125fe88e95f6419e65ae470a07a57ff635c1cde1c5fbacc01770a57d8",
+    "docs/about/why-odctl.md": "6f0b49ca4e0484401d163ce6c7a7a2f265c8f4a365f094daf790450a604f4cb1",
 }
 
 

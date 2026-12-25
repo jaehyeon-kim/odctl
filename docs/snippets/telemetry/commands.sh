@@ -76,3 +76,19 @@ docker exec airflow airflow dags trigger drift_check --run-id steady --conf '{"s
 cp token_budget.yaml .odctl/grafana/alerting/
 odctl restart telemetry
 # --8<-- [end:add-rule]
+
+# --8<-- [start:gcx]
+export GRAFANA_SERVER=http://127.0.0.1:3004 GRAFANA_ORG_ID=1
+export GRAFANA_USER=user GRAFANA_PASSWORD=password
+export GCX_TELEMETRY=disabled
+
+gcx datasources list
+gcx metrics query 'count(up)' --datasource prometheus
+gcx resources get dashboards
+# --8<-- [end:gcx]
+
+# --8<-- [start:mcp-add]
+claude mcp add --transport http tempo \
+  http://127.0.0.1:3004/api/datasources/proxy/uid/tempo/api/mcp \
+  --header "Authorization: Basic $(printf 'user:password' | base64)"
+# --8<-- [end:mcp-add]

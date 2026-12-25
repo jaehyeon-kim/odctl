@@ -89,12 +89,90 @@ docker logs --tail 40 connect
 
 After the delete, the last lines of the log say that the worker stopped the task of `demo-datagen`. Kafka UI at `http://127.0.0.1:8086` lists the registered connectors under Kafka Connect, Connectors. [Ingest into Iceberg](iceberg-ingestion.md#kafka-connect-sink) registers a sink connector, the Iceberg sink.
 
-## PostgreSQL for Debezium
+## Read Database Changes with Debezium
 
-The `postgres` profile runs PostgreSQL with `wal_level=logical`. Its init script creates the `cdc` schema and the `cdc_pub` publication for every table in that schema, so a Debezium source can read changes to tables you create in `cdc`. Start both profiles to use it:
+Debezium reads each change to a PostgreSQL table and writes it to a topic. The `postgres` profile is ready for it: PostgreSQL runs with `wal_level=logical`, and its init script creates the `cdc` schema and the publication `cdc_pub`, which covers every table in that schema. Start both profiles:
 
 ```bash title="docs/snippets/kafka-connect/commands.sh:up-postgres"
 odctl up postgres kafka-lite
+```
+
+Create a table in `cdc` with one row:
+
+```bash title="docs/snippets/kafka-connect/commands.sh:cdc-table"
+docker exec postgres psql -U user -d odctl -c "
+  CREATE TABLE cdc.stock (item TEXT PRIMARY KEY, quantity INT);" -c "
+  INSERT INTO cdc.stock VALUES ('tea', 10);"
+```
+
+Save this configuration as `demo-cdc.json`. `slot.name` is the replication slot in which PostgreSQL remembers how far the connector has read, and `topic.prefix` starts the name of each topic, here `shop.cdc.stock`:
+
+```json title="docs/snippets/kafka-connect/demo-cdc.json"
+{
+  "name": "demo-cdc",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+    "database.hostname": "postgres",
+    "database.port": "5432",
+    "database.user": "user",
+    "database.password": "password",
+    "database.dbname": "odctl",
+    "plugin.name": "pgoutput",
+    "publication.name": "cdc_pub",
+    "publication.autocreate.mode": "disabled",
+    "slot.name": "demo_cdc",
+    "schema.include.list": "cdc",
+    "topic.prefix": "shop",
+    "key.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "key.converter.schemas.enable": "false",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter.schemas.enable": "false"
+  }
+}
+```
+
+Post it from the folder that holds the file:
+
+```bash title="docs/snippets/kafka-connect/commands.sh:cdc-register"
+curl -X POST -H 'Content-Type: application/json' \
+  --data @demo-cdc.json http://127.0.0.1:8083/connectors
+```
+
+The connector first copies the rows that the table already holds. Read the first record:
+
+```bash title="docs/snippets/kafka-connect/commands.sh:cdc-first"
+docker exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server broker-1:19092 \
+  --topic shop.cdc.stock --from-beginning --max-messages 1 --timeout-ms 60000
+```
+
+The record holds `"after":{"item":"tea","quantity":10}` and `"op":"r"`, for a row that was read and not changed. Now change the row and read both records:
+
+```bash title="docs/snippets/kafka-connect/commands.sh:cdc-change"
+docker exec postgres psql -U user -d odctl -c "
+  UPDATE cdc.stock SET quantity = 9 WHERE item = 'tea';"
+
+docker exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server broker-1:19092 \
+  --topic shop.cdc.stock --from-beginning --max-messages 2 --timeout-ms 60000
+```
+
+The second record holds `"after":{"item":"tea","quantity":9}` and `"op":"u"`, for an update. An insert has `"op":"c"` and a delete `"op":"d"`.
+
+This removes the connector and what it leaves behind. Without the first two requests, a connector registered later under the same name would look for a position that PostgreSQL no longer holds, and stop with an error:
+
+```bash title="docs/snippets/kafka-connect/commands.sh:cdc-remove"
+# Connect keeps how far a connector has read. Only a stopped one can forget it.
+curl -X PUT http://127.0.0.1:8083/connectors/demo-cdc/stop
+until curl -s http://127.0.0.1:8083/connectors/demo-cdc/status | grep -q '"tasks":\[\]'; do sleep 1; done
+curl -X DELETE http://127.0.0.1:8083/connectors/demo-cdc/offsets
+curl -X DELETE http://127.0.0.1:8083/connectors/demo-cdc
+
+# The slot makes PostgreSQL keep its log for the connector, so drop it as well.
+docker exec postgres psql "dbname=odctl user=user replication=database" \
+  -c "DROP_REPLICATION_SLOT demo_cdc WAIT"
+docker exec postgres psql -U user -d odctl -c "DROP TABLE cdc.stock;"
+docker exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server broker-1:19092 \
+  --delete --topic shop.cdc.stock
 ```
 
 ## From Another Container
@@ -144,3 +222,11 @@ curl -s -X DELETE http://127.0.0.1:8083/connectors/demo-datagen
 ```
 
 It prints the reply to the registration, three records, `Processed a total of 3 messages` and the status with `"state":"RUNNING"`.
+
+## Clean Up
+
+```bash
+odctl down kafka-lite postgres
+```
+
+This removes the containers of the profiles and the data in them. The profiles that they depend on keep running; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.

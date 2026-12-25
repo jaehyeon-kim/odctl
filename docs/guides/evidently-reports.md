@@ -47,7 +47,7 @@ Open the report under the project's Reports tab:
 
 ## Store a Dataset
 
-This stores a small table as a dataset in the same project and reads it back:
+This stores a small table as a dataset in the same project and reads it back. It uses `ws`, `project` and `pd` from the code above, so add it to the end of the same file:
 
 ```python title="docs/snippets/evidently-reports/steps.py:dataset"
 from evidently import DataDefinition, Dataset
@@ -102,3 +102,11 @@ print(ws.load_dataset(dataset_id).as_dataframe())
 ```
 
 It prints `report pushed to project` with the project's id, and then the dataset with its three rows.
+
+## Clean Up
+
+```bash
+odctl down evidently
+```
+
+This removes the containers of the profile and the data in them. The profiles that it depends on keep running; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.

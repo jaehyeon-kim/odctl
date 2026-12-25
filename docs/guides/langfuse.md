@@ -15,6 +15,7 @@ odctl up langfuse
 | UI from the host (user `user@odctl.io`, password `password`) | `http://127.0.0.1:3005` |
 | OTLP endpoint from the host | `http://127.0.0.1:3005/api/public/otel` |
 | OTLP endpoint inside the `odctl` network | `http://langfuse-web:3000/api/public/otel` |
+| MCP endpoint from the host | `http://127.0.0.1:3005/api/public/mcp` |
 | Project keys | public `pk-lf-odctl`, secret `sk-lf-odctl` |
 
 Three facts about the profile:
@@ -23,7 +24,7 @@ Three facts about the profile:
 - Langfuse needs its databases in UTC, so keep `TZ` in `.odctl/.env` at its default, `UTC`.
 - `ch-lite` and `ch-full` use the same container names, so stop `ch-full` with `odctl down ch-full` before `odctl up langfuse`.
 
-PostgreSQL reads `TZ` only when it creates its data folder, as [How It Works](../how-it-works.md#examples) explains.
+PostgreSQL reads `TZ` only when it creates its data folder, as [Change the Stack's Settings](customise.md) explains.
 
 A trace takes this path. `langfuse-web` writes each event it receives to SeaweedFS and puts a reference on a Valkey queue. `langfuse-worker` takes the reference, reads the event and writes it to ClickHouse:
 
@@ -147,6 +148,17 @@ docker exec otel-lgtm curl -s -o /dev/null -w "%{http_code}\n" "http://localhost
 
 The read command above returns the same two observations for this ID, so the trace is in both places. Tempo can answer 404 for a few seconds after the script ends.
 
+## Connect an AI Assistant
+
+Langfuse serves an MCP endpoint, with tools for observations, scores, prompts, datasets and evaluators. It takes the project's keys, as the API does. This adds it to Claude Code:
+
+```bash title="docs/snippets/langfuse/commands.sh:mcp-add"
+claude mcp add --transport http langfuse http://127.0.0.1:3005/api/public/mcp \
+  --header "Authorization: Basic $(printf 'pk-lf-odctl:sk-lf-odctl' | base64)"
+```
+
+Another assistant needs the same address and header with the Streamable HTTP transport. Some tools create, change or delete records of the project, so let your assistant ask before it calls one of them. [APIs, CLIs and MCP Servers](../ai/service-access.md) lists every service's.
+
 ## From Another Container
 
 Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), send OTLP to `http://langfuse-web:3000/api/public/otel`, with the same keys and header. The container sends to port 3000, which `langfuse-web` listens on, and not to the host port 3005.
@@ -229,3 +241,11 @@ It prints the trace ID and the number of observations Langfuse returned for it:
 ```text
 trace 731b2cf2f10d39660f7e4bb75ff472eb has 2 observations
 ```
+
+## Clean Up
+
+```bash
+odctl down langfuse telemetry
+```
+
+This removes the containers of the profiles and the data in them. The profiles that they depend on keep running; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.

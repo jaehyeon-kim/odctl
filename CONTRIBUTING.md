@@ -1,6 +1,6 @@
 # Contributing to odctl
 
-This file is for people who change odctl itself: the CLI, its compose files and images, its tests and its documentation. To use odctl, start with the [documentation](https://jaehyeon.me/odctl/). For a change larger than a fix, such as a new profile, open an issue first, so the design is agreed before the work starts. The [roadmap](https://jaehyeon.me/odctl/latest/about/roadmap/) shows what is planned, and [How It Works](https://jaehyeon.me/odctl/latest/how-it-works/) shows how the parts fit together.
+This file is for people who change odctl itself: the CLI, its compose files and images, its tests and its documentation. To use odctl, start with the [documentation](https://jaehyeon.me/odctl/). For a change larger than a fix, such as a new profile, open an issue first, so the design is agreed before the work starts. [How It Works](https://jaehyeon.me/odctl/latest/how-it-works/) shows how the parts fit together.
 
 ## Set Up
 
@@ -24,8 +24,9 @@ Exporting the diagrams also needs draw.io, Chrome and ffmpeg.
 | `src/odctl/models.py`, `reports.py` | the models of the `--json` output of `list`, `explain`, `ps`, `info` and `check llm`, and the functions that build them; `ui.py` renders the same models as tables and panels |
 | `src/odctl/registry.py`, `resources/registry.yml` | profiles, the services in each, dependencies, ports and usage text |
 | `src/odctl/planner.py`, `docker.py`, `projects.py`, `logs.py`, `workspace.py`, `config.py`, `ui.py` | startup order, Docker Compose calls with the host gateway override, `restart` and `recreate`, and `logs`, each with one Compose project per file as `up` runs them, the `.odctl` workspace, settings, terminal output |
+| `src/odctl/desflow.py` | the version of the desflow image for `up`, `pull` and `recreate`: `DESFLOW_VERSION`, or the newest release on PyPI, or the newest image on the machine |
 | `src/odctl/resources/compose-*.yml` | one compose file per area (kafka, flink, spark, store, analytics, mlops, orch, obsv, metadata, aieng, infra, deps) |
-| `src/odctl/resources/docker/` | odctl's own images (postgres, mlflow, airflow, spark, feast), published to `ghcr.io/jaehyeon-kim/odctl/<name>:<version>` |
+| `src/odctl/resources/docker/` | odctl's own images (postgres, mlflow, airflow, spark, flink, feast), published to `ghcr.io/jaehyeon-kim/odctl/<name>:<version>` |
 | `src/odctl/resources/deps/` | the `deps` image: connector and engine jars built or downloaded into the `odctl-shared-deps` volume; versions in `versions.env` |
 | `scripts/gen_pages.py` | builds a page per technology, the CLI reference and the JSON Output page at docs build time, from `registry.yml`, the compose files, `--help` and the models in `src/odctl/models.py`; run directly, it writes the folder `skills/odctl/` and the plugin's manifests and MCP files, which tests keep in step |
 | `scripts/local_links.py`, `scripts/llmstxt_sections.py`, `scripts/release_links.py` | MkDocs hooks: clickable local addresses, the `llms.txt` sections from the nav, and links to files on `main` pointed at the release tag `v<version>` |
@@ -33,12 +34,13 @@ Exporting the diagrams also needs draw.io, Chrome and ffmpeg.
 | `docs/images/` | screenshots of the services' web UIs and the terminal |
 | `image/` | the README's diagram and recording, with the recording's still; they stay here because the PyPI page of every released version links them on `main` |
 | `.github/scripts/smoke.sh` | the e2e assertions per profile group, which run the guide snippets and each guide's Runnable Example; `select-profiles.py` chooses the groups |
-| `docs/snippets/` | the code each guide, Getting Started, How It Works and the AI Assistants pages show, one folder per page |
+| `.github/scripts/mcp_check.py` | takes the place of `claude` when `smoke.sh` runs a guide's `claude mcp add` line: it connects to the server and calls one of its tools |
+| `docs/snippets/` | the code each guide, Getting Started, Everyday Commands and the AI Assistants pages show, one folder per topic: guides that continue one another share a folder |
 | `scripts/skill/` | the hand-written sources of the skill: `SKILL.md` with its rules and `references/testing.md`; `scripts/skill/evals/` holds the evaluation of the skill, which is not shipped |
 | `skills/odctl/` | the odctl skill for AI assistants, a folder generated and copied by `scripts/gen_pages.py` from `scripts/skill/`, the registry, the compose files and the CLI: `SKILL.md` and `references/` |
 | `.claude-plugin/`, `.codex-plugin/`, `.antigravity-plugin/`, `.agents/plugins/` | the plugin's manifest for each tool and the marketplace files of Claude Code and Codex, written by `scripts/gen_pages.py` with the version of `pyproject.toml`; edit them there, not by hand |
 | `mcp_config.json` | the MCP server entry that Antigravity reads at the plugin root, written by `scripts/gen_pages.py`; Claude Code and Codex read the same entry from their `plugin.json`, because a root `.mcp.json` would also be this repository's own project MCP file |
-| `docs/` | MkDocs Material site, versioned with mike, one version per minor release, which `scripts/deploy_docs.sh` deploys from `main`; `docs/about/` holds the public Roadmap and the Changelog |
+| `docs/` | MkDocs Material site, versioned with mike, one version per minor release, which `scripts/deploy_docs.sh` deploys from `main`; `docs/about/` holds the Changelog |
 | `scripts/release_notes.py` | prints one version's Changelog section, the text of its GitHub release |
 
 ## Tests
@@ -82,7 +84,7 @@ For a group name with a colon, such as `metadata:examples`, the e2e job starts t
 
 ## Rules
 
-- **Images follow the CLI version.** odctl runs its own images at its own version (`TAG`), never `latest`: Docker does not pull a tag it already has, so a cached `latest` keeps running old code. Third-party images are pinned to a version and updated by Renovate.
+- **Images follow the CLI version.** odctl runs its own images at its own version (`TAG`), never `latest`: Docker does not pull a tag it already has, so a cached `latest` keeps running old code. Third-party images are pinned to a version and updated by Renovate. The desflow image is the exception: `DESFLOW_VERSION`, or the newest release on PyPI, sets its version (`src/odctl/desflow.py`).
 - **Bind to 127.0.0.1.** Every published port binds to `127.0.0.1`, not all interfaces.
 - **One profile per tool**, with `-lite` and `-full` variants where a tool has a small and a clustered form (`kafka-lite`, `kafka-full`).
 - **Fixed container names.** Every service has a `container_name`, so `odctl up` cannot scale a service; several copies are separate named services (Flink's `taskmanager-a` and `taskmanager-b`).
@@ -105,7 +107,7 @@ Add it to `src/odctl/main.py` with its `--help` text, which the CLI reference is
 ## Write the Docs
 
 - **Generated pages.** The profile pages, the CLI reference and the JSON Output page are generated by `scripts/gen_pages.py` during the build, from `registry.yml`, the compose files, the commands and the models in `src/odctl/models.py`. Change those, not the pages, and do not copy versions or ports into hand-written guides.
-- **Code blocks are copies.** Guide code lives in `docs/snippets/<guide>/`, one section per step (`# --8<-- [start:name]`), and Getting Started, How It Works and the AI Assistants pages follow the same rule (`docs/snippets/ai/commands.sh`, which `smoke.sh` does not run, because its commands install tools into your home folder). A block labelled `title="path:section"` or `title="path"` is a copy of that section or file, checked by `tests/test_docs.py`. Pages use copies, not `--8<--` includes, so the Markdown reads correctly on GitHub. Every guide ends with a Runnable Example, `example.sh` or `example.py` in its folder. `smoke.sh` runs the same sections and examples, and `select-profiles.py` maps each snippet folder to the e2e groups that run it.
+- **Code blocks are copies.** Guide code lives in `docs/snippets/<guide>/`, one section per step (`# --8<-- [start:name]`), and Getting Started, How It Works and the AI Assistants pages follow the same rule (`docs/snippets/ai/commands.sh`, which `smoke.sh` does not run, because its commands install tools into your home folder). A block labelled `title="path:section"` or `title="path"` is a copy of that section or file, checked by `tests/test_docs.py`. Pages use copies, not `--8<--` includes, so the Markdown reads correctly on GitHub. A topic has a Runnable Example, `example.sh` or `example.py` in its folder. `smoke.sh` runs the same sections and examples, and `select-profiles.py` maps each snippet folder to the e2e groups that run it.
 - **Guides.** Each guide says which pages it builds on, the output of every step, and where a value it quotes is set. A page has at most 10 `##` headings and 15 in all.
 - **Writing.** Plain English for readers whose first language is not English. Headings use title case, keeping product names such as `odctl` as they are, and do not start with "The". No em or en dashes. Each Markdown paragraph is one line, never hard-wrapped.
 - **Diagrams.** Copy shapes from `docs/assets/diagrams/_legend.drawio`, and export with `scripts/diagrams.py`.
@@ -118,6 +120,6 @@ Work on a branch from `main` and open a pull request against `main`. Before you 
 
 The maintainer releases. These steps are written down so that each release is the same:
 
-1. Bump `version` in `pyproject.toml`, run `uv lock`, run `uv run python scripts/gen_pages.py`, which writes the new version into the plugin manifests (`tests/test_plugin.py` fails while one differs), and add the release to `docs/about/changelog.md`, with an Upgrading line for any change to ports, profiles, `.env` keys, volumes or workspace files. The same commit updates the public roadmap, `docs/about/roadmap.md`: the release moves from Now to Released, and the next item moves into Now with its issue. No entry still to come names a version, and `tests/test_roadmap.py` fails otherwise. When it reaches `main`, the docs deploy as its minor version, such as 1.9, with `latest` on it, and replace that minor's earlier docs; no patch version is listed on the site.
+1. Bump `version` in `pyproject.toml`, run `uv lock`, run `uv run python scripts/gen_pages.py`, which writes the new version into the plugin manifests (`tests/test_plugin.py` fails while one differs), and add the release to `docs/about/changelog.md`, with an Upgrading line for any change to ports, profiles, `.env` keys, volumes or workspace files. When it reaches `main`, the docs deploy as its minor version, such as 1.9, with `latest` on it, and replace that minor's earlier docs; no patch version is listed on the site.
 2. Once the `main` pipeline for that commit is green, push tag `vX.Y.Z` on it. A tag on a commit whose checks fail builds no images and cannot be released until it is moved. The tag pipeline builds and pushes the `X.Y.Z` images, then runs e2e for every profile group (about 25 minutes).
 3. Publish the GitHub release with that version's Changelog section as its text, so the two never differ: `python scripts/release_notes.py X.Y.Z > /tmp/notes.md`, then `gh release create vX.Y.Z --title vX.Y.Z --notes-file /tmp/notes.md`. `publish.yml` waits for the tag pipeline and uploads to PyPI only when every unit test job and every e2e job in it passed and every `X.Y.Z` image is in ghcr; neither check can be skipped.

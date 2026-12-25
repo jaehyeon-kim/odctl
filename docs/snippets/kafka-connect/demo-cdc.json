@@ -1,0 +1,22 @@
+{
+  "name": "demo-cdc",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+    "database.hostname": "postgres",
+    "database.port": "5432",
+    "database.user": "user",
+    "database.password": "password",
+    "database.dbname": "odctl",
+    "plugin.name": "pgoutput",
+    "publication.name": "cdc_pub",
+    "publication.autocreate.mode": "disabled",
+    "slot.name": "demo_cdc",
+    "schema.include.list": "cdc",
+    "topic.prefix": "shop",
+    "key.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "key.converter.schemas.enable": "false",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter.schemas.enable": "false"
+  }
+}

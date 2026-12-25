@@ -105,6 +105,27 @@ curl -s -X POST http://127.0.0.1:6566/get-online-features \
   -d '{"features": ["driver_stats:conv_rate"], "entities": {"driver_id": [1001, 1002]}}'
 # --8<-- [end:serve-read]
 
+# --8<-- [start:repo-upload]
+upload() {
+  docker exec -i feast-serve python -c '
+import boto3, sys
+boto3.client("s3", endpoint_url="http://seaweed:8333").put_object(
+    Bucket="feast", Key=sys.argv[1], Body=sys.stdin.buffer.read())' "$1"
+}
+sed 's/^project: .*/project: demo/' .odctl/feast/feature_store.yaml | upload repo/feature_store.yaml
+upload repo/definitions.py < feature_repo/definitions.py
+# --8<-- [end:repo-upload]
+
+# --8<-- [start:repo-remove]
+docker exec feast-serve python -c '
+import boto3
+s3 = boto3.client("s3", endpoint_url="http://seaweed:8333")
+keys = [o["Key"] for o in s3.list_objects_v2(Bucket="feast", Prefix="repo/").get("Contents", [])]
+# feature_store.yaml goes last: Feast does not start without it.
+for key in sorted(keys, key=lambda key: key.endswith("feature_store.yaml")):
+    s3.delete_object(Bucket="feast", Key=key)'
+# --8<-- [end:repo-remove]
+
 # --8<-- [start:registry-install]
 pip install "feast[remote]==0.69.0"
 # --8<-- [end:registry-install]

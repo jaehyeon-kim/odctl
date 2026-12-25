@@ -2,6 +2,36 @@
 
 Each release, newest first: what changed, then under Upgrading what to change in commands, workspaces or clients that use the previous release. Releases up to 1.0.2 are described on [GitHub Releases](https://github.com/jaehyeon-kim/odctl/releases).
 
+## Version 1.15.0
+
+Two profiles run the desflow simulation server, Flink runs functions written in Python, and Airflow and the Debezium PostgreSQL connector are updated.
+
+- `desflow-lite` runs the [desflow](https://jaehyeon.me/desflow/) server, with a web UI and an API on port 8090, in one container. `desflow-full` runs the server with two workers. Both keep their state in the `desflow` database of PostgreSQL and the `desflow` bucket of SeaweedFS, and give each simulation the addresses of Kafka, PostgreSQL, Valkey, the Iceberg catalog and SeaweedFS ([Simulations with desflow](../guides/desflow.md)).
+- The new `.env` key `DESFLOW_VERSION` fixes the version of the desflow image. While it is empty, `odctl up`, `odctl pull` and `odctl recreate` of a desflow profile use the newest release, whose number they read from PyPI. When PyPI does not answer, `odctl up` and `odctl recreate` use the newest desflow image on your machine, with a warning ([Choose the Version](../guides/desflow.md#choose-the-version)).
+- The `storage` profile creates the bucket `desflow`, and PostgreSQL the database `desflow`.
+- `flink-lite` and `flink-full` run odctl's own Flink image, which adds Python 3.12 and PyFlink to the official one, so Flink SQL can call a function written in Python ([Python in Flink SQL](../guides/flink-python.md)). [Patterns in Flink SQL](../guides/flink-patterns.md) finds a sequence of rows with `MATCH_RECOGNIZE`.
+- Airflow is 3.4.1.
+- The Debezium PostgreSQL connector in the Connect image is 3.8.0. An array of an ENUM type keeps its NULL elements, where the whole array became NULL before, and an empty `VARBIT(1)` no longer becomes NULL or stops the connector.
+- [Hybrid Search](../guides/hybrid-search.md) combines its vector and keyword rankings in one query, and [Kafka Connect](../guides/kafka-connect.md#read-database-changes-with-debezium) reads a table's changes with Debezium from start to clean-up. [Feast with Iceberg](../guides/feast-iceberg.md#use-your-own-repository) has the commands that upload a repository of your own.
+- [Metabase from Code](../guides/trino-metabase.md#metabase-from-code) builds a dashboard from JSON files with Metabase's command line client, and connects an AI assistant to its MCP server. Metabase's site URL is set to `http://127.0.0.1:3000`, where the MCP server sends its clients to log in.
+- Kafka UI and Tempo serve MCP, which both had switched off, so an AI assistant can list topics and search traces ([Kafka](../guides/kafka.md#connect-an-ai-assistant), [Telemetry](../guides/telemetry.md#connect-an-ai-assistant)). The [ClickHouse](../guides/clickhouse.md#connect-an-ai-assistant), [MLflow](../guides/mlflow.md#connect-an-ai-assistant) and [Langfuse](../guides/langfuse.md#connect-an-ai-assistant) guides show how to connect one, and [Telemetry](../guides/telemetry.md#query-from-the-terminal) shows Grafana's command line client `gcx`.
+- A new page lists the API, the command line and the MCP server of every service ([APIs, CLIs and MCP Servers](../ai/service-access.md)).
+- Steps that stopped a reader are corrected in several guides, among them ClickHouse, MLflow, Host Model Access and Trino and Metabase.
+- [Getting Started](../getting-started.md) is shorter, and [Everyday Commands](../everyday-commands.md) shows the commands that follow it. The longest guides are split: [Alert Rules in Grafana](../guides/alert-rules.md), [Keep Feast Features Fresh](../guides/feast-refresh.md), [Receive MLflow Webhooks](../guides/mlflow-webhooks.md), [MLflow's AI Gateway](../guides/mlflow-gateway.md) and [Add a Connector to OpenMetadata](../guides/openmetadata-connectors.md) are guides of their own. The examples of How It Works are in [Change the Stack's Settings](../guides/customise.md). The guides of the services end with the command that stops what they started.
+- The Orchestration section is named Workflows and Simulation. The old address of its Profiles page leads to the new one.
+- The Roadmap page is removed. Its list of releases repeated this Changelog, and its old address leads here.
+
+### Upgrading
+
+- `odctl up storage` creates the bucket `desflow`. A project that creates a bucket of that name itself must accept that it exists.
+- In the Debezium source's records, the elements of an ENUM array are now optional in the schema. A consumer that keeps a schema of its own for such a column has to allow NULL elements.
+- The Flink image is about 125 MB larger to download than the official one it replaces.
+- In Airflow 3.4.1, a user without the role `op` or `admin` needs the new permission for DAG bundles to read `/api/v2/dagBundles`. odctl's login `user` is an admin, so nothing changes for it.
+- Kafka UI's MCP endpoint, `http://127.0.0.1:8086/mcp/sse`, has no login, as its web page and API have none, and its tools can change and delete topics. To switch it off, set `MCP_ENABLED` to `"false"` in `.odctl/compose-kafka.yml`. Tempo's endpoint only reads, behind Grafana's login.
+- `MB_SITE_URL` fixes Metabase's site URL, so it can no longer be changed in the Admin settings. If you open Metabase at another address, set it in `.odctl/compose-analytics.yml`.
+- A `DESFLOW_VERSION` lower than the last one used needs a new `desflow` database, because an older desflow refuses a database that a newer one brought up to date.
+- A workspace made by `odctl init` before 1.15.0 keeps its old compose files and `.env`, and has no desflow profiles. Run `odctl init --force` to copy the new files; it replaces your edits. A running profile gets the new files when it is next started with `odctl up`, or at once with `odctl recreate <profile>`.
+
 ## Version 1.14.0
 
 The Airflow image holds the libraries that machine learning DAGs commonly import, Feast reads large Iceberg tables through Trino, no model is set by default, and the stack moves to Feast 0.69.0 and PostgreSQL 19.
@@ -11,7 +41,7 @@ The Airflow image holds the libraries that machine learning DAGs commonly import
 - The Airflow image and the Feast image install Feast's `trino` extra. A feature repository can use Feast's Trino offline store, which runs the point-in-time join in odctl's Trino instead of copying each Iceberg table into the caller's memory ([Through Trino for Large Tables](../guides/feast-iceberg.md#through-trino-for-large-tables)). Trino's `query.max-length` is raised to 1,000,000,000 characters, because Feast sends a read's entity rows as one statement.
 - `MODEL_URI` can be set in the shell for `odctl up mlflow` and `odctl recreate mlflow`, as `TAG` can, with or without a workspace. A line in `.env` still works, and the shell value overrides it ([Serve the Model](../guides/mlflow.md#serve-the-model)).
 - `feast-serve` runs with `--max-requests 0`. By default its one worker restarted after 1000 requests, and a `/push` sent during the restart was lost.
-- `LLM_MODEL` has no default, and Trino starts without its `ai` catalog until a model is set ([Local Models](../guides/local-models.md)). The `.env` template writes `LLM_BASE_URL` empty, which reaches Ollama on your machine, and leaves out the webhook encryption key, which MLflow takes from its compose file.
+- `LLM_MODEL` has no default, and Trino starts without its `ai` catalog until a model is set ([Host Model Access](../guides/local-models.md)). The `.env` template writes `LLM_BASE_URL` empty, which reaches Ollama on your machine, and leaves out the webhook encryption key, which MLflow takes from its compose file.
 - Kafka, Kafka Connect, OpenMetadata's server and its Elasticsearch no longer take their whole heap at start (`-Xms` removed). Each heap grows as the service needs it, up to the same maximum as before. In a `kafka-lite` stack with no connectors, Connect fell from 1.66 GiB to 0.83 GiB and Kafka from 0.68 GiB to 0.43 GiB.
 - Feast is 0.69.0, PostgreSQL is 19 with pgvector 1.0.0, the Iceberg REST catalog runs on Zulu 25, and the deps image resolves its jars with Gradle 9.9.
 
@@ -33,7 +63,7 @@ OpenMetadata 2.1.1 with a new password for its four logins, updated SeaweedFS, P
 - OpenMetadata is 2.1.1. The Domains filter of the Explore page lists each domain once. On 2.0.8 it listed a domain once for each spelling of its name, such as `Sales` and `sales`.
 - The four OpenMetadata logins, `admin@odctl.io`, `user@odctl.io`, `steward@odctl.io` and `viewer@odctl.io`, have the password `Passw0rd!` ([OpenMetadata](../guides/openmetadata.md)). `openmetadata-init` sets the two admins' password, and its log says for each admin whether it changed it.
 - SeaweedFS is 4.56, `pg_textsearch` in the PostgreSQL image is 1.6.1, and `otel-lgtm` is 0.42.0.
-- How It Works shows how to raise a running container's memory limit with `docker update`, for example for the OpenMetadata ingestion container, until the next recreate ([Examples](../how-it-works.md#examples)).
+- How It Works shows how to raise a running container's memory limit with `docker update`, for example for the OpenMetadata ingestion container, until the next recreate ([Change the Stack's Settings](../guides/customise.md)).
 - Renovate opens every due update's pull request in its Monday run. Its default limit of two pull requests an hour had left OpenMetadata 2.0.9 to 2.1.1 and other updates waiting.
 
 ### Upgrading
@@ -46,8 +76,8 @@ OpenMetadata 2.1.1 with a new password for its four logins, updated SeaweedFS, P
 
 MLflow webhooks and a shared gateway budget, an odctl Feast image with a vector feature server and a registry server, Label Studio data that lasts across a recreate, Airflow lineage in OpenMetadata, and containers that call a model server on your machine.
 
-- MLflow delivers webhooks to receivers on the `odctl` network, and encrypts each webhook's secret with a fixed key, `MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY` in `.env`, so both workers read it ([Receive a Webhook](../guides/mlflow.md#receive-a-webhook)).
-- The MLflow AI Gateway keeps its budget spend in Valkey, so both workers count against one budget ([Share a Budget Across Workers](../guides/mlflow.md#share-a-budget-across-workers)), and a gateway endpoint can call a model server on your machine ([Call a Model on the Host](../guides/mlflow.md#call-a-model-on-the-host)).
+- MLflow delivers webhooks to receivers on the `odctl` network, and encrypts each webhook's secret with a fixed key, `MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY` in `.env`, so both workers read it ([Receive a Webhook](../guides/mlflow-webhooks.md)).
+- The MLflow AI Gateway keeps its budget spend in Valkey, so both workers count against one budget ([Share a Budget Across Workers](../guides/mlflow-gateway.md#share-a-budget-across-workers)), and a gateway endpoint can call a model server on your machine ([Call a Model on the Host](../guides/mlflow-gateway.md#call-a-model-on-the-host)).
 - The Feast services run odctl's own image, `ghcr.io/jaehyeon-kim/odctl/feast`, which adds Feast's Iceberg and MLflow extras. `feast-serve` materialises from the Iceberg offline store, and the Feast UI's MLflow page lists the runs that read features ([Feast with Iceberg](../guides/feast-iceberg.md)).
 - `odctl up feast` also starts `feast-vector`, a feature server on port 6568 that serves vector search and MCP from the `vector` database ([Serve Vectors from the Stack](../guides/feast-vector-retrieval.md#serve-vectors-from-the-stack)), and `feast-registry`, a registry server on port 6571 for clients that read Feast definitions over gRPC. Prometheus scrapes `feast-vector`, and the Feast dashboard in Grafana has a filter for the feature server.
 - Label Studio keeps its data folder, with uploaded files, in the named volume `label-studio-data`, so a recreate keeps it ([Keep Data Across a Recreate](../guides/label-studio.md#keep-data-across-a-recreate)). It no longer sends error reports to Sentry or asks PyPI for its latest version.
@@ -178,7 +208,7 @@ Lineage from Airflow, Spark and Feast in Marquez, and Grafana alert rules in the
 - Airflow sends each DAG run's lineage to Marquez when `AIRFLOW_OPENLINEAGE_TRANSPORT` is set in `.env`; the key is empty by default ([Lineage from Airflow](../guides/lineage.md#lineage-from-airflow)).
 - A Spark job sends its lineage to Marquez through the OpenLineage Spark listener, whose jar the Spark containers already load ([Lineage from Spark](../guides/lineage.md#lineage-from-spark)).
 - `feast apply` sends the feature views it applies to Marquez when `feature_store.yaml` enables it, and the `airflow` image has Feast's `openlineage` extra for that ([Lineage from Feast](../guides/lineage.md#lineage-from-feast)).
-- The `telemetry` profile loads Grafana alert rules from `.odctl/grafana/alerting/` and ships one that fires when an Airflow DAG run fails ([Add an Alert Rule](../guides/telemetry.md#add-an-alert-rule)).
+- The `telemetry` profile loads Grafana alert rules from `.odctl/grafana/alerting/` and ships one that fires when an Airflow DAG run fails ([Add an Alert Rule](../guides/alert-rules.md)).
 - The Telemetry guide has two sample rules: one for data drift found by an Evidently check in an Airflow DAG, and one for a budget of model tokens.
 
 ### Upgrading
@@ -236,8 +266,8 @@ JSON output from `list`, `explain`, `ps` and `info`, a written list of what 1.x 
 Feast's MCP endpoint, pushing features over HTTP and from Flink, materialising from Airflow, and vector retrieval on PostgreSQL.
 
 - `feast-serve` serves an MCP endpoint at `http://127.0.0.1:6566/mcp` with each route of the feature server as a tool ([Connect an MCP Client](../guides/feast-iceberg.md#connect-an-mcp-client)).
-- [Push Features](../guides/feast-iceberg.md#push-features) pushes a value to the feature server [Over HTTP](../guides/feast-iceberg.md#over-http) and [From Flink SQL](../guides/feast-iceberg.md#from-flink-sql), then reads it back.
-- [On a Schedule](../guides/feast-iceberg.md#on-a-schedule) materialises the feature view into Valkey from an Airflow DAG every hour.
+- [Push Features](../guides/feast-refresh.md#push-features) pushes a value to the feature server [Over HTTP](../guides/feast-refresh.md#over-http) and [From Flink SQL](../guides/feast-refresh.md#from-flink-sql), then reads it back.
+- [On a Schedule](../guides/feast-refresh.md#materialise-on-a-schedule) materialises the feature view into Valkey from an Airflow DAG every hour.
 - [Vector Retrieval with Feast](../guides/feast-vector-retrieval.md) writes document embeddings to PostgreSQL with pgvector and retrieves the nearest rows.
 - `feast apply` in the Feast guide now runs with `--skip-source-validation`, so the same definitions work from your shell and from the Airflow container.
 
@@ -250,9 +280,9 @@ Feast's MCP endpoint, pushing features over HTTP and from Flink, materialising f
 
 Custom connectors for OpenMetadata, extra packages for its ingestion container, AutoPilot off by default, OpenMetadata 2.0.7, and newer Kafka and Metabase images.
 
-- A Python connector uploaded to `s3://openmetadata/connectors` is importable in the ingestion container within about 15 seconds, and a change to it is used by the next agent run with no restart. [Add a Custom Connector](../guides/openmetadata.md#add-a-custom-connector) creates its service and agent through the API.
+- A Python connector uploaded to `s3://openmetadata/connectors` is importable in the ingestion container within about 15 seconds, and a change to it is used by the next agent run with no restart. [Add a Custom Connector](../guides/openmetadata-connectors.md) creates its service and agent through the API.
 - OpenMetadata's AutoPilot, which creates and runs default agents for a service added in the UI, is off by default. The new `.env` key `METADATA_AUTOPILOT` turns it on, and the new `openmetadata-init` service applies it each time `metadata` starts. See [Register PostgreSQL as a Database Service](../guides/openmetadata.md#register-postgresql-as-a-database-service).
-- `_METADATA_PIP_DEPS` in `.odctl/.env` installs extra Python packages in the `openmetadata-ingestion` container, as `_AIRFLOW_PIP_DEPS` does for Airflow. See [Examples](../how-it-works.md#examples).
+- `_METADATA_PIP_DEPS` in `.odctl/.env` installs extra Python packages in the `openmetadata-ingestion` container, as `_AIRFLOW_PIP_DEPS` does for Airflow. See [Change the Stack's Settings](../guides/customise.md).
 - `openmetadata-ingestion` has a healthcheck, so `odctl up` and `odctl recreate` return once its Airflow answers.
 - [Where Data Lives](../how-it-works.md#where-data-lives) shows the three profiles that read their code from a bucket: `airflow`, `feast` and `metadata`.
 - OpenMetadata and its ingestion container run 2.0.7, up from 2.0.1.
@@ -285,9 +315,9 @@ Newer images for Trino, Metabase and the observability stack.
 `recreate`, `restart` and `logs` work on profiles from several compose files, `init` and `down` can skip their prompt, and the docs show every command with a runnable example.
 
 - `odctl recreate`, `odctl restart` and `odctl logs` work on profiles from more than one compose file, such as `odctl recreate storage kafka-lite`. They ran every file as one project, so `recreate` failed with `Conflict. The container name "/seaweed" is already in use`, and `restart` and `logs` left out the containers of all but one file. Each file now runs as its own project, as with `odctl up`. [Apply a Change](../how-it-works.md#apply-a-change) uses `odctl recreate`.
-- `odctl init --force --yes` and `odctl down --all --volumes --yes` run without asking `Are you sure?`, for scripts and CI. `-y` is the short form. See [Stop a Profile](../getting-started.md#stop-a-profile) and [Start Again](../how-it-works.md#start-again).
+- `odctl init --force --yes` and `odctl down --all --volumes --yes` run without asking `Are you sure?`, for scripts and CI. `-y` is the short form. See [Stop Everything](../everyday-commands.md#stop-everything) and [Start Again](../how-it-works.md#start-again).
 - [Getting Started](../getting-started.md) runs every command on `kafka-lite`, with its output, and the [home page](../index.md#commands) lists each command with a link to its example.
-- Every guide ends with a Runnable Example that names the files to run. [Rolling Windows](../guides/rolling-windows.md) is a page of its own, and the Flink push to Feast moved to [From Flink SQL](../guides/feast-iceberg.md#from-flink-sql) on the Feast guide.
+- Every guide ends with a Runnable Example that names the files to run. [Rolling Windows](../guides/rolling-windows.md) is a page of its own, and the Flink push to Feast moved to [From Flink SQL](../guides/feast-refresh.md#from-flink-sql) on the Feast guide.
 - The animation on [How It Works](../how-it-works.md#what-odctl-up-does) shows its four steps again. Since 1.1.0 it showed steps 1 to 3 for a moment each and then stayed on step 4, because one step was exported 2 pixels narrower and ffmpeg stopped at the change in size.
 - The Labs page is hidden until its first lab is published.
 
@@ -295,13 +325,13 @@ Newer images for Trino, Metabase and the observability stack.
 
 Flink can send rows to an HTTP API, Spark reads Kafka with no extra options, SeaweedFS survives uploads of large models, and the guides cover cases that real projects met.
 
-- Flink's SQL client has the HTTP connector. [From Flink SQL](../guides/feast-iceberg.md#from-flink-sql) on the Feast guide pushes a feature value to Feast.
+- Flink's SQL client has the HTTP connector. [From Flink SQL](../guides/feast-refresh.md#from-flink-sql) on the Feast guide pushes a feature value to Feast.
 - Spark has the Kafka connector and the Avro module, so a job reads a topic, including Avro records written with the schema registry, with no `--packages` option. See [Read a Kafka Topic](../guides/spark.md#read-a-kafka-topic) and [Read Avro Records Written with the Schema Registry](../guides/spark.md#read-avro-records-written-with-the-schema-registry).
 - [Keep Messages Longer](../guides/kafka.md#keep-messages-longer) shows the broker's one-day and 500 MB retention and how to turn both off for a topic. [Troubleshooting](../troubleshooting.md#older-messages-are-missing) lists the symptom.
-- `seaweed` sets `GOMEMLIMIT` to three quarters of its memory limit, so uploads of a model of a few hundred MB no longer end with HTTP 500 and a killed container. [Troubleshooting](../troubleshooting.md#uploads-fail-with-http-500-and-seaweed-exited-with-code-137) says what to do when the limit is still reached, and [How It Works](../how-it-works.md#examples) changes both values together.
+- `seaweed` sets `GOMEMLIMIT` to three quarters of its memory limit, so uploads of a model of a few hundred MB no longer end with HTTP 500 and a killed container. [Troubleshooting](../troubleshooting.md#uploads-fail-with-http-500-and-seaweed-exited-with-code-137) says what to do when the limit is still reached, and [Change the Stack's Settings](../guides/customise.md) changes both values together.
 - The [MLflow guide](../guides/mlflow.md) has three new sections: [Move the Alias to a New Version](../guides/mlflow.md#move-the-alias-to-a-new-version), which needs `odctl restart mlflow`, [Load a Model from Your Machine](../guides/mlflow.md#load-a-model-from-your-machine) and [Serve a Model That Reads Online Features](../guides/mlflow.md#serve-a-model-that-reads-online-features).
-- The docs now say that the packages in `_MLOPS_PIP_DEPS` are installed from PyPI again in every new `mlflow` and `mlflow-serve` container. [How It Works](../how-it-works.md#examples) lists when a new container is made.
-- [How It Works](../how-it-works.md#examples) shows how to create a bucket before its profile exists.
+- The docs now say that the packages in `_MLOPS_PIP_DEPS` are installed from PyPI again in every new `mlflow` and `mlflow-serve` container. [Change the Stack's Settings](../guides/customise.md) lists when a new container is made.
+- [Change the Stack's Settings](../guides/customise.md) shows how to create a bucket before its profile exists.
 - [Rolling Windows](../guides/rolling-windows.md) shows that Flink SQL refuses two different `OVER` windows in one streaming query, and the two ways around it.
 - The [Evidently guide](../guides/evidently-reports.md) says what Evidently does not estimate and why NannyML needs Python 3.12.
 
@@ -311,7 +341,7 @@ Flink can send rows to an HTTP API, Spark reads Kafka with no extra options, Sea
 
 ## Version 1.1.0
 
-Every service is now reachable from your machine only, and the docs have a [Roadmap](roadmap.md) and a [Changelog](changelog.md).
+Every service is now reachable from your machine only, and the docs have a roadmap and a [Changelog](changelog.md).
 
 - Every published port binds to `127.0.0.1`, on macOS, Linux and WSL2, so other machines on your network cannot reach the services. [How You Reach a Service](../how-it-works.md#how-you-reach-a-service) says how to open a port when you need to.
 - Kafka no longer publishes ports 29092, 29093 and 29094, which were listeners for a minikube cluster.

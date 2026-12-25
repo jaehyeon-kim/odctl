@@ -39,11 +39,16 @@ ClickHouse also serves a query page at `http://127.0.0.1:8123/play`. Enter `defa
 
 ## Replicate Across the Cluster
 
+Both profiles name their first two servers `ch-11` and `ch-12`, so only one of them can run at a time. Stop `ch-lite` before you start `ch-full`:
+
+```bash title="docs/snippets/clickhouse/commands.sh:up-full"
+odctl down ch-lite
+odctl up ch-full
+```
+
 In `ch-full`, `{cluster}` names `odctl_cluster`, which has two shards of two replicas. A table created `ON CLUSTER` with `ReplicatedMergeTree` is created on all four servers, and Keeper keeps the two replicas of each shard in step:
 
 ```bash title="docs/snippets/clickhouse/commands.sh:replicated"
-odctl up ch-full
-
 docker exec ch-11 clickhouse-client --password password -q \
   "CREATE TABLE default.repl ON CLUSTER '{cluster}' (id UInt32) ENGINE=ReplicatedMergeTree ORDER BY id"
 docker exec ch-11 clickhouse-client --password password -q \
@@ -57,13 +62,26 @@ The `CREATE` prints one line for each of the four servers, with status `0` for s
 
 In `ch-lite`, `{cluster}` names `odctl_single_shard`, which holds `ch-11` and `ch-12` only, so `ON CLUSTER` statements finish without waiting for the missing shard.
 
+## Connect an AI Assistant
+
+ClickHouse publishes an MCP server, [mcp-clickhouse](https://github.com/ClickHouse/mcp-clickhouse), that runs on your machine. Its tools list the databases and tables and run a query. This adds it to Claude Code, which starts it with [uv](https://docs.astral.sh/uv/) when it needs it:
+
+```bash title="docs/snippets/clickhouse/commands.sh:mcp-add"
+claude mcp add clickhouse \
+  -e CLICKHOUSE_HOST=127.0.0.1 -e CLICKHOUSE_PORT=8123 -e CLICKHOUSE_SECURE=false \
+  -e CLICKHOUSE_USER=default -e CLICKHOUSE_PASSWORD=password \
+  -- uvx mcp-clickhouse@0.10.0
+```
+
+The server refuses a statement that writes, unless you add `-e CLICKHOUSE_ALLOW_WRITE_ACCESS=true`. [APIs, CLIs and MCP Servers](../ai/service-access.md) lists every service's.
+
 ## From Another Container
 
 Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), connect to `ch-11:8123` over HTTP or `ch-11:9000` with the native protocol, with the same users. Trino's `clickhouse` catalog reads the `feature_store` database on `ch-11`, as [Trino and Metabase](trino-metabase.md) shows.
 
 ## Runnable Example
 
-Save this file as `example.sh` and run it with `bash example.sh` in the folder that holds your `.odctl` workspace. It runs on `ch-lite`, where `{cluster}` holds the two replicas of one shard, and uses tables of its own for each run:
+Save this file as `example.sh` and run it with `bash example.sh` in the folder that holds your `.odctl` workspace. It runs on `ch-lite`, where `{cluster}` holds the two replicas of one shard, and uses tables of its own for each run. If `ch-full` is running, stop it first with `odctl down ch-full`:
 
 ```bash title="docs/snippets/clickhouse/example.sh"
 #!/usr/bin/env bash
@@ -89,3 +107,11 @@ echo "ch-12 holds 50 rows of repl_$run"
 ```
 
 It prints `10`, then `ch-12 holds 50 rows of` with the replicated table's name.
+
+## Clean Up
+
+```bash
+odctl down ch-lite
+```
+
+If you started `ch-full`, name it instead. This removes the containers of the profile and the data in them. The profiles that it depends on keep running; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.

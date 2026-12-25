@@ -87,7 +87,7 @@ docker run --rm -i --network odctl python:3.12-slim \
 import boto3
 s3 = boto3.client("s3", endpoint_url="http://seaweed:8333", region_name="us-east-1",
                   aws_access_key_id="user", aws_secret_access_key="password")
-s3.create_bucket(Bucket="desflow")
+s3.create_bucket(Bucket="my-project")
 print(sorted(b["Name"] for b in s3.list_buckets()["Buckets"]))
 PY
 # --8<-- [end:create-bucket]

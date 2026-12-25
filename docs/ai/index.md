@@ -11,7 +11,9 @@ The parts relate as follows:
 | Plugin | one install for Claude Code, Codex or Antigravity that adds the skill and the MCP server together | [Plugin](plugin.md) |
 | `llms.txt` | the pages of this site as text, for an assistant that reads documentation | below |
 
-The plugin is a package of the other two parts. It starts the MCP server read-only, so the assistant can list, explain, inspect and read logs, and cannot run `up` or `down`. Install the skill without the plugin when your tool has no plugin support, and set up the MCP server by hand to allow `up` and `down`. The plugin does not install odctl, and its MCP server needs the `mcp` extra: see [Before You Install](plugin.md#before-you-install).
+These parts are about odctl itself. [APIs, CLIs and MCP Servers](service-access.md) lists how an assistant reaches the services that odctl runs, such as Kafka, ClickHouse and Langfuse.
+
+The plugin is a package of the skill and the MCP server. It starts the MCP server read-only, so the assistant can list, explain, inspect and read logs, and cannot run `up` or `down`. Install the skill without the plugin when your tool has no plugin support, and set up the MCP server by hand to allow `up` and `down`. The plugin does not install odctl, and its MCP server needs the `mcp` extra: see [Before You Install](plugin.md#before-you-install).
 
 ## Documentation as Text
 

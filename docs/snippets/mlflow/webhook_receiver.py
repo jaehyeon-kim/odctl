@@ -25,7 +25,7 @@ class Receiver(BaseHTTPRequestHandler):
         digest = hmac.new(SECRET, signed, hashlib.sha256).digest()
         expected = "v1," + base64.b64encode(digest).decode()
         if not hmac.compare_digest(expected, self.headers.get("X-MLflow-Signature", "")):
-            # Answer before reading the body, which an unsigned request may not hold as JSON.
+            # Answer before parsing the body, which an unsigned request may not hold as JSON.
             print("signature BAD")
             self.send_response(401)
             self.end_headers()

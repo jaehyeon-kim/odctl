@@ -3,8 +3,8 @@
 # service and runs a metadata ingestion of the omt database. Then it uploads a
 # custom connector, runs its agent, reads its table, counts the searchable
 # tables and removes both services and the connector again. Run it in the folder
-# that holds .odctl and demo_connector.py, the file of the Add a Custom
-# Connector section.
+# that holds .odctl and demo_connector.py, the file of the guide Add a
+# Connector to OpenMetadata.
 set -euo pipefail
 
 odctl up metadata

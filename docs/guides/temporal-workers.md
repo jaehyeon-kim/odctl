@@ -93,7 +93,7 @@ async def main() -> None:
 
 The script prints `hello odctl` and then `approved by alice`. The complete file is the [runnable example](#runnable-example) below. Until the signal arrives, the Web UI lists the workflow as running.
 
-The Web UI at `http://127.0.0.1:8233` lists each workflow. Here `approval-2` was started without a signal, so it is still running:
+The Web UI at `http://127.0.0.1:8233` lists each workflow. The picture also shows `approval-2`, a workflow that was started the same way and got no signal, so it is still running:
 
 ![Temporal Web UI with two completed workflows and one waiting for its signal](../images/temporal.png){ .screenshot }
 
@@ -169,3 +169,11 @@ if __name__ == "__main__":
 ```
 
 It prints `hello odctl` and then `approved by alice`. It can run again, because Temporal accepts a new run of a workflow id whose last run has completed.
+
+## Clean Up
+
+```bash
+odctl down temporal
+```
+
+This removes the containers of the profile and the data in them. The profiles that it depends on keep running; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.

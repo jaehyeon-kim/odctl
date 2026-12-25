@@ -237,6 +237,9 @@ services:
     x-odctl-host-gateway: true
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx1G"
+      # The address a browser uses. The MCP server sends its clients here to log in,
+      # and Metabase would otherwise take it from the first admin's request.
+      MB_SITE_URL: http://127.0.0.1:3000
       # An OpenAI-compatible model server on the host, such as Ollama or LM Studio.
       LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
       # The server as Metabase's vLLM connection, which takes any OpenAI-compatible

@@ -222,6 +222,22 @@ def test_home_page_table_comes_from_the_area_list(gen_pages):
         )
 
 
+def test_service_access_page_lists_every_technology(gen_pages):
+    """The page of APIs, command lines and MCP servers has a row for each one."""
+    page = (REPO / "docs" / "ai" / "service-access.md").read_text()
+    rows = {
+        re.sub(r" \(.*\)", "", line.split(" | ")[0].strip("| "))
+        for line in page.splitlines()
+        if line.startswith("| ")
+    } - {"Service"}
+    names = {
+        re.sub(r" \(.*\)", "", name)
+        for _, _, technologies in gen_pages.TECH_GROUPS
+        for name, _ in technologies
+    } - {"Shared Dependencies"}
+    assert rows == names
+
+
 def test_readme_diagram_names_every_technology(gen_pages):
     """The README diagram is drawn by hand, so a profile added to the area list
     has to be added to it too. Each technology counts as shown when the diagram
@@ -284,6 +300,7 @@ def test_client_versions_in_guides_match_the_stack():
         assert set(re.findall(r"feast\[[^\]]*\]==([\d.]+)", text)) == {feast}, page
     text = (guides / "mlflow.md").read_text()
     assert set(re.findall(r"MLflow (\d[\d.]*)", text)) == {mlflow}
+    assert set(re.findall(r"mlflow\[mcp\]==([\d.]+)", text)) == {mlflow}
     assert set(re.findall(r"XGBoost (\d[\d.]*)", text)) == {xgboost}
 
 

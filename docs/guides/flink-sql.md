@@ -2,7 +2,7 @@
 
 The `flink-lite` profile runs a Flink JobManager, one TaskManager and the SQL Gateway. `flink-full` runs three TaskManagers. Flink's connector jars for Kafka, Avro with the schema registry, JDBC, Iceberg and HTTP come from the shared volume that the `deps` profile fills. The end-to-end tests run the commands below on every release.
 
-This guide reads Avro records from Kafka through the Karapace schema registry and writes an aggregate to PostgreSQL over JDBC. It builds on [Kafka](kafka.md), which starts `kafka-lite` and creates a topic. [Ingest into Iceberg](iceberg-ingestion.md) shows Flink writing an Iceberg table, [Rolling Windows](rolling-windows.md) computes features over several window sizes, and [Feast with Iceberg](feast-iceberg.md#push-features) sends rows to Feast over HTTP.
+This guide reads Avro records from Kafka through the Karapace schema registry and writes an aggregate to PostgreSQL over JDBC. It builds on [Kafka](kafka.md), which starts `kafka-lite` and creates a topic. [Ingest into Iceberg](iceberg-ingestion.md) shows Flink writing an Iceberg table, [Rolling Windows](rolling-windows.md) computes features over several window sizes, [Patterns](flink-patterns.md) finds a sequence of rows, [Python in Flink SQL](flink-python.md) adds a function of your own, and [Feast with Iceberg](feast-refresh.md#push-features) sends rows to Feast over HTTP.
 
 Follow the arrows from the TaskManager: it writes Avro records to the `orders` topic, reads them back and writes the totals to PostgreSQL.
 
@@ -62,7 +62,7 @@ Right after Kafka starts, Karapace can answer its health check and still time ou
 
 ## Check the Result
 
-This reads the table the job wrote:
+Type `QUIT;` to leave the client, then read the table the job wrote:
 
 ```bash title="docs/snippets/flink-sql/commands.sh:check"
 docker exec postgres psql -U user -d odctl -c "SELECT * FROM supplier_stats ORDER BY supplier"
@@ -127,3 +127,11 @@ docker exec postgres psql -U user -d odctl -c "SELECT * FROM supplier_stats_$run
 ```
 
 It prints the same two rows as Check the Result: `a` with 2 orders totalling 15, and `b` with 1 order totalling 7.5.
+
+## Clean Up
+
+```bash
+odctl down flink-lite kafka-lite
+```
+
+This removes the containers of the profiles and the data in them. The profiles that they depend on keep running; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.

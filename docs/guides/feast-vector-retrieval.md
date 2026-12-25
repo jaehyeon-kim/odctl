@@ -119,7 +119,13 @@ It prints `['Feast', 'Iceberg']`. The query is `[1, 0, 0]`, the same vector as `
 
 ## Serve Vectors from the Stack
 
-`odctl up feast` also starts `feast-vector`, a second feature server whose repository keeps its online store in the `vector` database. It loads that repository from `s3://feast/vector-repo`, or uses the one bundled in `.odctl/feast-vector` while that prefix is empty. The bundled repository names project `odctl_vector`, the container addresses `postgres:5432`, and no feature views. Feast computes no embeddings here: your client computes the query vector and sends it.
+The `feast` profile runs the feature servers. Start it:
+
+```bash
+odctl up feast
+```
+
+It also starts `feast-vector`, a second feature server whose repository keeps its online store in the `vector` database. It loads that repository from `s3://feast/vector-repo`, or uses the one bundled in `.odctl/feast-vector` while that prefix is empty. The bundled repository names project `odctl_vector`, the container addresses `postgres:5432`, and no feature views. Feast computes no embeddings here: your client computes the query vector and sends it.
 
 Copy the definitions from [Define a Second Repository](#define-a-second-repository) into the container and apply them there. `apply` creates the table for `docs` in the `vector` database:
 
@@ -289,3 +295,11 @@ PY
 ```
 
 It prints the lines of `apply` and then `['Feast', 'Iceberg']`.
+
+## Clean Up
+
+```bash
+odctl down feast postgres
+```
+
+This removes the containers of the profiles and the data in them. PostgreSQL holds the databases of other profiles too, such as Airflow and MLflow, so leave `postgres` out of the command while you use one of them. The profiles that they depend on keep running; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.

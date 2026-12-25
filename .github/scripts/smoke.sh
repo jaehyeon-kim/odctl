@@ -96,6 +96,28 @@ run_example() {
   pass "the $guide guide's runnable example printed '$want'"
 }
 
+# Run a guide's mcp-add section with mcp_check.py in the place of claude, so the
+# line on the page connects to the running server and one of its tools is called:
+# mcp_add kafka getTopics '{"clusterName":"odctl-cluster"}' prints the answer.
+mcp_add() {
+  local bin
+  bin=$(mktemp -d)
+  cat >"$bin/claude" <<SH
+#!/usr/bin/env bash
+exec uv run --no-project --quiet --python 3.12 --with "mcp>=1.24,<2" \\
+  python "$SNIPPETS/../../.github/scripts/mcp_check.py" "\$@"
+SH
+  chmod +x "$bin/claude"
+  PATH="$bin:$PATH" MCP_TOOL="$2" MCP_ARGUMENTS="$3" run_snippet "$1/commands.sh" mcp-add 2>&1
+}
+
+# mcp_says <guide> <tool> <arguments> <extended regular expression in the answer>
+mcp_says() {
+  local out
+  out=$(mcp_add "$1" "$2" "$3") || { echo "$out" | tail -20; return 1; }
+  grep -qE -- "$4" <<<"$out" || { echo "$out" | tail -20; return 1; }
+}
+
 # The commands that run the MLflow and Evidently examples: a Python 3.12 with
 # the client versions the images pin, as the guides tell the reader to install.
 mlflow_runner() {
@@ -211,6 +233,13 @@ guide_kafka() {
   pass "a topic created with retention.ms and retention.bytes at -1 keeps both"
 }
 
+# The topic list that Kafka UI reads is refreshed on a timer, so this retries.
+smoke_kafka_mcp() {
+  retry 12 5 mcp_says kafka getTopics '{"clusterName":"odctl-cluster"}' '"name": *"demo"' \
+    || fail "Kafka UI's MCP server did not list the topic demo"
+  pass "Kafka UI's MCP server listed the topic demo"
+}
+
 smoke_kafka() {
   local container="$1"
   retry 30 5 docker exec "$container" /opt/kafka/bin/kafka-topics.sh \
@@ -259,6 +288,23 @@ connect_datagen() {
   curl -fsS "http://127.0.0.1:8083/connectors/demo-datagen" >/dev/null 2>&1 \
     && fail "the data generator is still registered after the delete"
   pass "the data generator wrote records to customers, and was checked and removed"
+}
+
+# The Kafka Connect guide's Debezium section: a row that is there before the
+# connector, a change to it, and a clean-up that leaves no slot behind.
+connect_debezium() {
+  local got
+  odctl up postgres >/dev/null 2>&1 || fail "could not start postgres for the Debezium check"
+  run_snippet kafka-connect/commands.sh cdc-table >/dev/null 2>&1 || fail "could not create the cdc table"
+  (cd "$SNIPPETS/kafka-connect" && run_snippet kafka-connect/commands.sh cdc-register) >/dev/null 2>&1 \
+    || fail "Connect rejected the Debezium configuration"
+  got=$(run_snippet kafka-connect/commands.sh cdc-first 2>/dev/null)
+  grep -q '"quantity":10}.*"op":"r"' <<<"$got" || fail "Debezium did not copy the first row: $got"
+  got=$(run_snippet kafka-connect/commands.sh cdc-change 2>/dev/null)
+  grep -q '"quantity":9}.*"op":"u"' <<<"$got" || fail "Debezium did not write the update: $got"
+  got=$(run_snippet kafka-connect/commands.sh cdc-remove 2>&1)
+  grep -q "DROP_REPLICATION_SLOT" <<<"$got" || fail "the replication slot was not dropped: $(tail -5 <<<"$got")"
+  pass "Debezium wrote a row and its change to a topic, and was removed with its slot"
 }
 
 # Getting Started runs each read-only command on kafka-lite, with and without
@@ -415,6 +461,29 @@ smoke_flink_kafka_jdbc() {
   pass "one statement with nested OVER windows wrote both sums to one table"
 }
 
+# MATCH_RECOGNIZE needs flink-cep, which the official image holds. The Python
+# function needs PyFlink in odctl's image and installs a package from PyPI.
+smoke_flink_patterns_python() {
+  local out rows
+  out=$(snippet flink-patterns/steps.sql payments; snippet flink-patterns/steps.sql pattern)
+  out=$(docker exec -i flink-jobmanager /opt/flink/bin/sql-client.sh 2>&1 <<<"$out")
+  { grep -qE '\| +card-1 \| +3 \| +900 \|' <<<"$out" && ! grep -qE '^\| \+I \| +card-2 ' <<<"$out"; } \
+    || { echo "$out" | tail -20; fail "MATCH_RECOGNIZE did not find the one pattern of card-1"; }
+  pass "Flink found the pattern of three small payments and a large one with MATCH_RECOGNIZE"
+
+  (cd "$SNIPPETS/flink-python" && run_snippet flink-python/commands.sh copy) >/dev/null 2>&1 \
+    || fail "could not copy the Python function into the JobManager"
+  run_snippet flink-python/commands.sh create-table >/dev/null 2>&1 || fail "could not create the latency table"
+  out=$(snippet flink-python/steps.sql function; snippet flink-python/steps.sql query)
+  out=$(docker exec -i flink-jobmanager /opt/flink/bin/sql-client.sh 2>&1 <<<"$out")
+  run_snippet flink-python/commands.sh check >/dev/null 2>&1 || fail "the guide's latency check query failed"
+  rows=$(docker exec postgres psql -U user -d odctl -tAc \
+    "SELECT string_agg(service || '=' || requests || '/' || p95_ms, ',' ORDER BY service) FROM service_latency" 2>/dev/null)
+  [ "$rows" = "orders=100/192,payments=100/191" ] \
+    || { echo "$out" | grep -iE "error|exception" | tail -10; fail "the Python function gave '$rows', expected orders=100/192,payments=100/191"; }
+  pass "Flink SQL called an aggregate function written in Python, with a package from requirements.txt"
+}
+
 # The HTTP jar comes from the deps image. Push a feature value to Feast's /push
 # through the HTTP sink and read it back. The Flink job finishes even when Feast
 # rejects the request, so the read-back is the only proof. Feast caches its
@@ -479,6 +548,9 @@ smoke_ch_lite() {
   grep -qx feature_store <<<"$out" || fail "feature_store database missing"
   [ "$(tail -1 <<<"$out")" = "10" ] || { echo "$out"; fail "MergeTree round trip failed"; }
   pass "databases initialised and MergeTree round trip works"
+  mcp_says clickhouse run_query '{"query":"SELECT count() FROM default.demo"}' '\[\[10\]\]' \
+    || fail "ClickHouse's MCP server did not count the 10 rows"
+  pass "ClickHouse's MCP server counted the 10 rows"
   assert_metrics http://ch-11:9363/metrics http://ch-12:9363/metrics
 }
 
@@ -538,7 +610,7 @@ smoke_infra() {
       local nearest
       nearest=$(snippet hybrid-search/steps.sql vector \
         | docker exec -i postgres psql -U user -d vector -v ON_ERROR_STOP=1 -tAq 2>/dev/null | tr -d '[:space:]')
-      [ "$nearest" = "1" ] || fail "pgvector similarity returned row '$nearest', expected 1"
+      [ "$nearest" = "3" ] || fail "pgvector similarity returned row '$nearest', expected 3"
       pass "pgvector: vector column, HNSW index and similarity ordering all work"
       # pg_textsearch only works when preloaded, so a BM25 index proves the
       # shared_preload_libraries setting as well as the extension. Its index
@@ -548,6 +620,11 @@ smoke_infra() {
         | docker exec -i postgres psql -U user -d vector -v ON_ERROR_STOP=1 -tAq 2>/dev/null | tr -d '[:space:]')
       [ "$bm25" = "2" ] || fail "pg_textsearch BM25 query returned '$bm25', expected 2"
       pass "pg_textsearch: BM25 index and ranking work"
+      local combined
+      combined=$(snippet hybrid-search/steps.sql combined \
+        | docker exec -i postgres psql -U user -d vector -v ON_ERROR_STOP=1 -tAq 2>/dev/null | cut -d'|' -f1 | tr -d '[:space:]')
+      [ "$combined" = "231" ] || fail "the combined ranking was '$combined', expected 231"
+      pass "the vector and BM25 rankings combine in one query"
       local metres
       metres=$(docker exec postgres psql -U user -d vector -tAc \
         "SELECT round(ST_Distance('POINT(151.2093 -33.8688)'::geography, 'POINT(144.9631 -37.8136)'::geography) / 1000)" \
@@ -557,7 +634,7 @@ smoke_infra() {
       pass "PostGIS: geography distance works"
       # Read by the telemetry collector's postgresql receiver.
       assert_pushed_metrics 'postgresql_.+' PostgreSQL
-      run_example hybrid-search '^ +2$' ;;
+      run_example hybrid-search '^ +2 \| 0\.0325$' ;;
     storage)
       retry 30 5 http_reachable "http://127.0.0.1:8333" || fail "S3 API never answered"
       # A port that answers is not a bucket that stores anything. Spark, Flink,
@@ -591,11 +668,11 @@ smoke_infra() {
         || fail "seaweed was killed or stopped during the large uploads"
       docker exec seaweed sh -c "curl -fsS $sig '$cred' -X DELETE '$big'; rm -f /tmp/odctl-big.bin" >/dev/null 2>&1 || true
       pass "three uploads of 268 MB passed and seaweed was not killed"
-      # How it works shows how to create a bucket before its profile exists.
+      # How It Works shows how to create a bucket of the reader's own.
       local buckets
       buckets=$(run_snippet how-it-works/commands.sh create-bucket 2>&1) || fail "the create-bucket example failed: $buckets"
-      grep -q "'desflow'" <<<"$buckets" || fail "the bucket list has no desflow: $buckets"
-      docker exec seaweed sh -c "curl -fsS $sig '$cred' -X DELETE 'http://localhost:8333/desflow'" >/dev/null 2>&1 || true
+      grep -q "'my-project'" <<<"$buckets" || fail "the bucket list has no my-project: $buckets"
+      docker exec seaweed sh -c "curl -fsS $sig '$cred' -X DELETE 'http://localhost:8333/my-project'" >/dev/null 2>&1 || true
       pass "the create-bucket example created a bucket with the S3 login"
       how_it_works_edit seaweed-memory .odctl/compose-infra.yml storage '^2147483648$'
       assert_metrics http://seaweed:9327/metrics ;;
@@ -742,6 +819,9 @@ smoke_mlflow() {
   grep -q "^mlflow-artifacts:" <<<"$out" || fail "artifact URI is not mlflow-artifacts:/: $out"
   grep -q "notes.txt" <<<"$out" || fail "artifact not listed back: $out"
   pass "logged a run with a proxied artifact and read it back"
+  mcp_says mlflow search_experiments '{}' 'mlflow-artifacts:/' \
+    || fail "MLflow's MCP server did not list the experiments"
+  pass "MLflow's MCP server listed the experiments"
   assert_metrics http://mlflow:5000/metrics
   smoke_model_server
   smoke_model_features
@@ -1061,6 +1141,36 @@ smoke_host_llm_trino() {
   retry 60 5 http_ok http://127.0.0.1:8080/v1/info || fail "trino did not answer after the restart"
   out=$(retry_out 24 5 local_models trino) || fail "ai.ai.ai_gen gave no reply from the model server"
   pass "ai.ai.ai_gen in Trino answered: $(tail -1 <<<"$out")"
+}
+
+# The guide's Metabase from Code section: a key, a login, a dashboard from the
+# JSON files, and the MCP server's login address. A runner has no keychain, so mb
+# keeps the key in a file of its own folder.
+smoke_metabase_code() {
+  local dir out
+  dir=$(mktemp -d)
+  cp "$SNIPPETS"/trino-metabase/{metabase_key.py,card.json,dashboard.json} "$dir/"
+  npm install --prefix "$dir/cli" --no-fund --no-audit \
+    "$(snippet trino-metabase/commands.sh mb-install | grep -o '@metabase/cli@[0-9.]*')" >/dev/null 2>&1 \
+    || fail "could not install Metabase's command line client"
+  out=$(
+    cd "$dir" || exit 1
+    export XDG_CONFIG_HOME="$dir/config" MB_CLI_DISABLE_KEYRING=1
+    export MB_EMAIL="$MB_USER" MB_PASSWORD="$MB_PASS"
+    PATH="$dir/cli/node_modules/.bin:$PATH" run_snippet trino-metabase/commands.sh mb-login >/dev/null 2>&1 \
+      || { echo "mb could not log in"; exit 1; }
+    PATH="$dir/cli/node_modules/.bin:$PATH" run_snippet trino-metabase/commands.sh mb-build 2>&1
+  ) || fail "Metabase from Code: $(tail -5 <<<"$out")"
+  rm -rf "$dir"
+  { grep -qE '^metabase,[0-9]+' <<<"$out" && grep -qE '/dashboard/[0-9]+$' <<<"$out"; } \
+    || fail "the dashboard's card returned no database sizes: $(tail -5 <<<"$out")"
+  pass "mb built a dashboard from the guide's files"
+
+  out=$(curl -s -i -X POST http://127.0.0.1:3000/api/metabase-mcp -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')
+  grep -qi 'resource_metadata="http://127.0.0.1:3000/' <<<"$out" \
+    || fail "the MCP server did not send its client to 127.0.0.1:3000 to log in: $(head -5 <<<"$out")"
+  pass "the MCP server is on and logs clients in at 127.0.0.1:3000"
 }
 
 # Metabase's vLLM connection comes from MB_LLM_VLLM_API_BASE_URL, and listing its
@@ -1425,7 +1535,44 @@ sys.exit(0 if sum(d.get(\"folderTitle\") == \"odctl\" for d in json.load(sys.std
   " || fail "grafana did not load all $want dashboards into the odctl folder"
   pass "grafana loaded all $want dashboards into the odctl folder"
 
+  smoke_telemetry_mcp
+  smoke_gcx
   smoke_telemetry_alerts
+}
+
+# Send one span to the collector and find it with Tempo's MCP server, through
+# Grafana. A span takes a few seconds to become searchable.
+smoke_telemetry_mcp() {
+  local now
+  now=$(python3 -c "import time;print(int(time.time()))")
+  curl -fsS --max-time 10 -X POST -H "Content-Type: application/json" http://127.0.0.1:4318/v1/traces \
+    -d '{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"mcp-smoke"}}]},"scopeSpans":[{"spans":[{"traceId":"'"$(openssl rand -hex 16)"'","spanId":"'"$(openssl rand -hex 8)"'","name":"mcp-span","kind":1,"startTimeUnixNano":"'"$((now - 1))"'000000000","endTimeUnixNano":"'"$now"'000000000"}]}]}]}' \
+    >/dev/null || fail "the collector rejected a span on :4318"
+  retry 12 5 mcp_says telemetry traceql-search \
+    '{"query":"{ resource.service.name = \"mcp-smoke\" }"}' 'mcp-span' \
+    || fail "Tempo's MCP server did not find the span"
+  pass "Tempo's MCP server found a span through Grafana"
+}
+
+# The guide's gcx commands, with a release whose checksum its own file confirms.
+smoke_gcx() {
+  local version=1.12.0 dir os arch file url out
+  dir=$(mktemp -d)
+  os=$(uname -s | tr '[:upper:]' '[:lower:]')
+  arch=$(uname -m | sed -e s/x86_64/amd64/ -e s/aarch64/arm64/)
+  file="gcx_${version}_${os}_${arch}.tar.gz"
+  url="https://github.com/grafana/gcx/releases/download/v$version"
+  curl -fsSL --max-time 120 -o "$dir/$file" "$url/$file" || fail "could not download gcx $version"
+  curl -fsSL --max-time 30 -o "$dir/sums" "$url/gcx_${version}_checksums.txt" \
+    || fail "could not download the checksums of gcx $version"
+  (cd "$dir" && grep -F "$file" sums | shasum -a 256 -c - >/dev/null) || fail "gcx has the wrong checksum"
+  tar xzf "$dir/$file" -C "$dir" gcx
+  out=$(HOME="$dir" PATH="$dir:$PATH" run_snippet telemetry/commands.sh gcx 2>&1) \
+    || { echo "$out" | tail -20; fail "a gcx command of the telemetry guide failed"; }
+  { grep -qE '^tempo +Tempo' <<<"$out" && grep -qE '^[0-9]+ +20' <<<"$out" \
+    && grep -q '^Dashboard ' <<<"$out"; } \
+    || { echo "$out" | tail -20; fail "gcx did not list the data sources, the metric and the dashboards"; }
+  pass "gcx listed the data sources and dashboards and ran a query"
 }
 
 # Wait for a DAG run to end, and print its state: telemetry_run_state drift_check drifted.
@@ -2465,6 +2612,27 @@ smoke_feast_registry() {
   pass "a client with registry_type: remote listed the views through feast-registry"
 }
 
+# The Feast guide's Use Your Own Repository: the uploaded files replace the bundled
+# repository, and the services go back to it once the files are deleted.
+feast_repo_is() {
+  docker logs --since 90s feast-serve 2>&1 | grep "Feature repository:" | tail -1 | grep -qF "$1"
+}
+smoke_feast_own_repo() {
+  local dir
+  dir=$(mktemp -d)
+  mkdir -p "$dir/.odctl/feast"
+  cp "$SNIPPETS/../../src/odctl/resources/feast/feature_store.yaml" "$dir/.odctl/feast/"
+  cp -R "$SNIPPETS/feast-iceberg/feature_repo" "$dir/"
+  (cd "$dir" && run_snippet feast-iceberg/commands.sh repo-upload) >/dev/null 2>&1 \
+    || fail "could not upload the feature repository"
+  rm -rf "$dir"
+  retry 24 5 feast_repo_is "s3://feast/repo/" || fail "feast-serve did not load the uploaded repository"
+  run_snippet feast-iceberg/commands.sh repo-remove >/dev/null 2>&1 || fail "could not delete the uploaded repository"
+  retry 24 5 feast_repo_is "bundled" || fail "feast-serve did not go back to the bundled repository"
+  retry 40 5 http_ok "http://127.0.0.1:6566/health" || fail "Feast never answered after the repository changed"
+  pass "feast-serve loaded an uploaded repository and went back to the bundled one"
+}
+
 # Temporal: a healthy server proves only that it answers. Workflows run in the
 # caller's worker, so this runs one with the temporalio SDK from the host: an
 # activity that fails once and succeeds on retry, and a workflow that waits for
@@ -2740,6 +2908,15 @@ smoke_langfuse() {
   retry 24 5 langfuse_has_both "$id" || fail "Langfuse never returned the trace's two observations"
   pass "a trace sent over OTLP came back as two observations, one a generation"
 
+  # The tool takes a time range of at most 14 days.
+  local range
+  range=$(python3 -c 'import datetime as d
+now, day = d.datetime.now(d.timezone.utc), d.timedelta(days=1)
+print(f"\"fromStartTime\":\"{now - day:%Y-%m-%dT%H:%M:%SZ}\",\"toStartTime\":\"{now + day:%Y-%m-%dT%H:%M:%SZ}\"")')
+  mcp_says langfuse listObservations "{\"traceId\":\"$id\",$range}" 'model-call' \
+    || fail "Langfuse's MCP server did not return the trace's observations"
+  pass "Langfuse's MCP server returned the trace's observations"
+
   snippet_says langfuse/commands.sh container -qx '200' \
     || fail "the guide's container command got no 200 from langfuse-web:3000"
   pass "a container on the odctl network reaches the OTLP endpoint"
@@ -2751,6 +2928,60 @@ smoke_langfuse() {
   retry 24 5 langfuse_has_both "$id" || fail "Langfuse never returned the trace sent to both"
   retry 24 5 langfuse_in_tempo "$id" || fail "Tempo never returned the trace sent to both"
   pass "one trace reached Langfuse and Tempo"
+}
+
+# desflow guide. Its steps run in one shell, in page order, because later steps use
+# the RUN_ID that an earlier one sets. Both profiles run the same steps: in
+# desflow-lite the server runs the simulation, in desflow-full a worker does.
+smoke_desflow() {
+  local want_workers="$1" out image
+  retry 12 5 http_ok "http://127.0.0.1:8090/api/v1/health" || fail "no HTTP response from :8090/api/v1/health"
+  image=$(docker inspect desflow --format '{{.Config.Image}}')
+  grep -qE '^ghcr\.io/jaehyeon-kim/desflow:[0-9]+\.[0-9]+\.[0-9]+$' <<<"$image" \
+    || fail "desflow runs $image, not a released version"
+  pass "desflow answers and runs $image"
+
+  out=$( (cd "$SNIPPETS/desflow" && for section in upload run telemetry table; do
+      snippet desflow/commands.sh "$section"
+    done | bash -o pipefail) 2>&1) || { echo "$out" | tail -20; fail "the guide's steps failed"; }
+  grep -qx 'finished' <<<"$out" || { echo "$out" | tail -20; fail "the run of the shop did not finish"; }
+  grep -qE '^tasks\.pack\.wait_mean [0-9.]+$' <<<"$out" || { echo "$out" | tail -20; fail "the run has no statistics"; }
+  grep -qE '^ packed \| +[1-9][0-9]*' <<<"$out" || { echo "$out" | tail -20; fail "the run wrote no rows to dev.shop_orders"; }
+  pass "a simulation was uploaded, ran, and wrote its rows to PostgreSQL"
+
+  curl -fsS -o /dev/null "http://127.0.0.1:8889/buckets/desflow/sims/shop/main.yaml" \
+    || fail "s3://desflow/sims/shop has no main.yaml"
+  pass "the simulation is in the desflow bucket"
+
+  snippet_says desflow/commands.sh container -F '"status":"ok"' \
+    || fail "a container on the odctl network could not reach desflow:8090"
+  pass "a container on the odctl network reaches the server"
+
+  snippet_says desflow/commands.sh version -F 'ghcr.io/jaehyeon-kim/desflow:1.6.0' \
+    || fail "DESFLOW_VERSION in the shell does not set the image"
+  pass "DESFLOW_VERSION in the shell sets the image"
+
+  if [ "$want_workers" -gt 0 ]; then
+    snippet_says desflow/commands.sh workers -qx "$want_workers 8" \
+      || fail "the server does not see $want_workers workers with 4 runs each"
+    [ "$(docker exec postgres psql -U user -d desflow -tAc "SELECT worker_id IS NOT NULL FROM runs ORDER BY created_at DESC LIMIT 1")" = "t" ] \
+      || fail "the last run was not taken by a worker"
+    pass "the server sees $want_workers workers, and one ran the simulation"
+  fi
+}
+
+# The guide's way back to an older version: the server makes a new database, and reads
+# the simulations from the bucket again.
+smoke_desflow_new_database() {
+  local out
+  out=$(run_snippet desflow/commands.sh new-database 2>&1) || { echo "$out" | tail -20; fail "the new-database example failed"; }
+  odctl up desflow-lite >/dev/null 2>&1 || fail "desflow did not start on a new database"
+  desflow_lists_shop() {
+    curl -fsS -u user:password "http://127.0.0.1:8090/api/v1/sims" \
+      | python3 -c "import json, sys; sys.exit(0 if any(s['name'] == 'shop' and not s['recent_runs'] for s in json.load(sys.stdin)['sims']) else 1)"
+  }
+  retry 12 5 desflow_lists_shop || fail "the new database does not list the simulation in the bucket, with no runs"
+  pass "a new database lists the simulations that are in the bucket"
 }
 
 # Label Studio guide. Its steps run in one shell, in page order, because each
@@ -2867,7 +3098,7 @@ SPARK_MASTER=http://spark-master:8080/metrics/master/prometheus/
 
 case "$PROFILE" in
   kafka-lite)
-    guide_kafka; connect_plugins; connect_datagen; getting_started
+    guide_kafka; smoke_kafka_mcp; connect_plugins; connect_datagen; connect_debezium; getting_started
     assert_metrics http://kafka:9404/metrics "${KAFKA_SIDE[@]}"
     smoke_iceberg_sink
     run_example kafka 'Processed a total of 5 messages'
@@ -2879,10 +3110,13 @@ case "$PROFILE" in
   flink-lite)
     smoke_flink
     smoke_flink_kafka_jdbc
+    smoke_flink_patterns_python
     smoke_flink_http
     assert_metrics http://jobmanager:9249/metrics http://taskmanager-a:9249/metrics
     run_example flink-sql 'b +\| +1 +\| +7\.5'
     run_example rolling-windows '20 +\| +20'
+    run_example flink-patterns 'card-1 \| +3 \| +900'
+    run_example flink-python 'orders +\| +100 \| +192'
     run_example iceberg-ingestion 'records written by the Kafka Connect sink'
     smoke_host_llm flink-jobmanager flink-taskmanager-a ;;
   flink-full)
@@ -2917,12 +3151,16 @@ case "$PROFILE" in
   deps)       smoke_deps ;;
   postgres|storage|catalog|valkey) smoke_infra ;;
   metabase)
-    smoke_metabase; run_example trino-metabase '"status":"ok"'
+    smoke_metabase; smoke_metabase_code; run_example trino-metabase '"status":"ok"'
     smoke_host_llm metabase; smoke_host_llm_metabase ;;
   airflow)
     smoke_airflow; smoke_airflow_libraries; run_example airflow-dags 'success'; how_it_works_airflow
     smoke_host_llm airflow; smoke_host_llm_airflow ;;
   temporal)   smoke_temporal ;;
+  desflow-lite)
+    smoke_desflow 0; run_example desflow '^3 packers: an order waited [0-9.]+ seconds' python3
+    smoke_desflow_new_database ;;
+  desflow-full) smoke_desflow 2; run_example desflow '^3 packers: an order waited [0-9.]+ seconds' python3 ;;
   mlflow)
     smoke_mlflow
     how_it_works_edit mlops-deps .odctl/.env mlflow '^0\.9\.0$'
@@ -2956,6 +3194,7 @@ case "$PROFILE" in
     smoke_feast_materialize
     smoke_feast_vector_server
     smoke_feast_registry
+    smoke_feast_own_repo
     run_example feast-vector-retrieval "\['Feast', 'Iceberg'\]" "env PATH=${TMPDIR:-/tmp}/odctl-feast-smoke/.venv/bin:$PATH bash"
     # The two examples write their repositories into the current folder, as a reader's would.
     rm -rf feature_repo vector_repo push_definitions.py
