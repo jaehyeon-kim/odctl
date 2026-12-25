@@ -6,12 +6,12 @@ import sys
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-import anyio
 import pytest
 from typer.testing import CliRunner
 
 mcp = pytest.importorskip("mcp")
 
+import anyio  # noqa: E402
 from mcp import Client, StdioServerParameters  # noqa: E402
 
 from cli_workspace import fake_container, fake_containers, write_workspace  # noqa: E402
