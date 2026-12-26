@@ -304,6 +304,9 @@ connect_debezium() {
   grep -q '"quantity":9}.*"op":"u"' <<<"$got" || fail "Debezium did not write the update: $got"
   got=$(run_snippet kafka-connect/commands.sh cdc-remove 2>&1)
   grep -q "DROP_REPLICATION_SLOT" <<<"$got" || fail "the replication slot was not dropped: $(tail -5 <<<"$got")"
+  # getting_started checks that odctl down --volumes names odctl-shared-deps, which
+  # odctl keeps while another profile has a container.
+  odctl down postgres >/dev/null 2>&1 || fail "could not stop postgres after the Debezium check"
   pass "Debezium wrote a row and its change to a topic, and was removed with its slot"
 }
 
