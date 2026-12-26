@@ -38,9 +38,17 @@ theme:
     # Each page holds only the open part of the sidebar, and a closed section's title
     # links to its first page, so About opens Why odctl.
     - navigation.prune
+    # The search completes the word being typed, marks the found words on the page
+    # it opens, and gives a link to a search.
+    - search.suggest
+    - search.highlight
+    - search.share
 
 plugins:
-  - search
+  # Splits a name at its dots and slashes, so each part of it is found, and keeps
+  # the underscores. scripts/search_ranking.py ranks the pages.
+  - search:
+      separator: '[\s\-,:=/()\[\]{}"`|]+|\.(?!\d)|&[lg]t;|&quot;|&amp;'
   - mike:
       canonical_version: latest
   # Writes the profile pages, the CLI reference, the JSON Output page and the diagram at build time.
@@ -60,10 +68,12 @@ plugins:
 
 # local_links.py makes local service addresses clickable, with rel="nofollow".
 # release_links.py points links to files on main at the release tag.
+# search_ranking.py says which pages the search puts first.
 hooks:
   - scripts/local_links.py
   - scripts/llmstxt_sections.py
   - scripts/release_links.py
+  - scripts/search_ranking.py
 
 # Labs is hidden until its first lab is published; remove these lines to show it.
 exclude_docs: |
