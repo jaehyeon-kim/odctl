@@ -2854,7 +2854,8 @@ smoke_mcp_server() {
   # From the folder that holds the workspace, as the example runs it.
   out=$(PATH="$client:$PATH" python "$SNIPPETS/mcp-server/example.py" 2>&1) \
     || { echo "$out" | tail -30; fail "the MCP Server example failed"; }
-  grep -q '"service": "connect"' <<<"$out" || { echo "$out" | tail -30; fail "the MCP Server example did not list connect"; }
+  # mcp 2.4 and later write a tool's JSON on one line, without spaces.
+  grep -qE '"service": ?"connect"' <<<"$out" || { echo "$out" | tail -30; fail "the MCP Server example did not list connect"; }
   grep -q 'Teardown complete.' <<<"$out" || { echo "$out" | tail -30; fail "the MCP Server example did not stop kafka-lite"; }
   pass "the MCP Server example started, read and stopped kafka-lite through the tools"
 }
