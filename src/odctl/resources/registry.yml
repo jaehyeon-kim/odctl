@@ -417,6 +417,7 @@ stacks:
     profiles: ["langfuse", "ag-ui-kit"]
     depends_on:
       langfuse: ["postgres", "storage", "ch-lite", "valkey"]
+      ag-ui-kit: ["deps"]
     role: "Langfuse traces and evaluates LLM and agent applications. Applications send traces over OTLP to langfuse-web, which stores each event in SeaweedFS and queues it in Valkey; langfuse-worker then writes it to ClickHouse. Users, projects and keys are kept on Postgres. ag-ui-kit is a web chat for any agent that speaks AG-UI, the protocol between an agent and its user interface."
     usage:
       langfuse: |

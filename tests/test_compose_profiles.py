@@ -744,3 +744,12 @@ def test_every_declared_volume_sets_its_name():
         if not (isinstance(spec, dict) and spec.get("name"))
     ]
     assert not missing, "volumes without `name:`:\n" + "\n".join(missing)
+
+
+def test_every_profile_starts_the_one_that_makes_the_network():
+    """Every compose file but that of `deps` declares the `odctl` network as external,
+    so a profile started alone fails on a new machine unless it starts `deps` too."""
+    registry = load_registry()
+    profiles = [p for stack in registry.stacks.values() for p in stack.profiles]
+    alone = [p for p in profiles if "compose-deps.yml" not in build_execution_plan([p])]
+    assert not alone

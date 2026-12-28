@@ -1045,7 +1045,7 @@ llm_stub_up() {
   http_ok "http://127.0.0.1:$port/v1/models" && return 0
   nohup python3 "$(dirname "$0")/llm_stub.py" "$port" >/dev/null 2>&1 &
   LLM_STUB_PID=$!
-  trap 'kill "$LLM_STUB_PID" 2>/dev/null' EXIT
+  trap 'kill "${LLM_STUB_PID:-}" 2>/dev/null' EXIT
   retry 10 1 http_ok "http://127.0.0.1:$port/v1/models" || fail "the model server stub did not start on :$port"
 }
 
@@ -3034,6 +3034,10 @@ asyncio.run(session.send('Which orders are late?'))" || fail "a conversation cou
   (cd "$work" && MODEL_SERVER="http://127.0.0.1:$(sed -E 's#.*:([0-9]+).*#\1#' <<<"$(docker exec shop-assistant printenv LLM_BASE_URL)")/v1" \
     exec bash agent.sh >agent.log 2>&1) &
   pid=$!
+  # A step that fails exits, and must not leave the agent on port 8000. The stub's own
+  # clean-up is part of it, because a shell has one trap for EXIT.
+  # shellcheck disable=SC2064
+  trap "pkill -P $pid; kill $pid ${LLM_STUB_PID:-}; rm -rf '$work'" EXIT
   # Any answer proves that the agent listens. It refuses a GET.
   retry 60 2 http_reachable "http://127.0.0.1:8000/" || { tail -20 "$work/agent.log"; fail "the guide's agent did not start"; }
   run_snippet ag-ui-kit/commands.sh connect >/dev/null 2>&1 || fail "the guide's connect step failed"
@@ -3044,7 +3048,10 @@ asyncio.run(session.send('Which orders are late?'))" || fail "a conversation cou
   pass "the chat reaches an agent on the host"
 
   run_snippet ag-ui-kit/commands.sh settings >/dev/null 2>&1 || fail "the guide's settings step failed"
-  docker exec ag-ui-kit printenv AG_UI_KIT_HEADERS AG_UI_KIT_COLORS >/dev/null || fail "the added settings did not reach the chat"
+  [ "$(docker exec ag-ui-kit printenv AG_UI_KIT_COLORS)" = "primary=#0f766e" ] \
+    || fail "the colour of the settings step did not reach the chat"
+  [ "$(docker exec ag-ui-kit printenv AG_UI_KIT_HEADERS)" = "Authorization: Bearer my-token" ] \
+    || fail "the header of the settings step did not reach the chat"
   jar=$(mktemp)
   curl -fsS -o /dev/null -c "$jar" -d "user=user&password=password" "$base/" || fail "the login was refused after the settings step"
   out=$(curl -fsS -b "$jar" "$base/") || fail "the chat did not open after the settings step"
@@ -3054,6 +3061,7 @@ asyncio.run(session.send('Which orders are late?'))" || fail "a conversation cou
   pkill -P "$pid" 2>/dev/null
   kill "$pid" 2>/dev/null
   rm -rf "$work"
+  trap 'kill "${LLM_STUB_PID:-}" 2>/dev/null' EXIT
 
   snippet_says ag-ui-kit/commands.sh version -F 'ghcr.io/jaehyeon-kim/ag-ui-kit:0.4.0' \
     || fail "AG_UI_KIT_VERSION in the shell does not set the image"

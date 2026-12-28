@@ -778,7 +778,7 @@ Data: `langfuse-web` and `langfuse-worker` keep their data in the `langfuse` dat
 
 ### ag-ui-kit
 
-ag-ui-kit: Tracing and evaluation of LLM and agent applications (Langfuse), and a web chat for an agent (ag-ui-kit). `odctl up ag-ui-kit` also starts: nothing else.
+ag-ui-kit: Tracing and evaluation of LLM and agent applications (Langfuse), and a web chat for an agent (ag-ui-kit). `odctl up ag-ui-kit` also starts: `deps`.
 
 ```text
 • Web chat (Credentials: user / password):

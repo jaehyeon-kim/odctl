@@ -114,7 +114,7 @@ services:
   # [PROFILE: ag-ui-kit] Web chat for agents
   # ==========================================
   # A web chat for any agent that speaks AG-UI, and an example agent. The two run the
-  # same image, and neither needs another profile.
+  # same image, and need only the odctl network, which deps creates.
   ag-ui-kit: &ag-ui-kit
     # odctl adds host.docker.internal:host-gateway here when ODCTL_HOST_GATEWAY is true.
     # The chat needs it for an agent on the host, and the example agent for its model.

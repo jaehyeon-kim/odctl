@@ -81,10 +81,10 @@ def test_conversations_are_in_a_named_volume():
     assert _compose()["volumes"]["ag-ui-kit-data"] == {"name": "ag-ui-kit-data"}
 
 
-def test_the_profile_starts_no_other_profile():
+def test_the_profile_starts_only_the_one_that_makes_the_network():
     stacks = yaml.safe_load((RESOURCES / "registry.yml").read_text())["stacks"]
     assert "ag-ui-kit" in stacks["aieng"]["profiles"]
-    assert "ag-ui-kit" not in stacks["aieng"]["depends_on"]
+    assert stacks["aieng"]["depends_on"]["ag-ui-kit"] == ["deps"]
 
 
 def test_the_profile_has_a_smoke_case():
