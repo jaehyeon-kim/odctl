@@ -12,7 +12,7 @@ LABEL org.opencontainers.image.description="PostgreSQL 19 for the Open Data Stac
 ARG PGVECTOR_V=1.0.0
 # pg_textsearch publishes a zip, holding a .deb, for each PostgreSQL major and
 # architecture.
-ARG PG_TEXTSEARCH_V=1.6.1
+ARG PG_TEXTSEARCH_V=1.7.0
 # Set by BuildKit to amd64 or arm64.
 ARG TARGETARCH
 
