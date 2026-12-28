@@ -265,6 +265,16 @@ def test_init_writes_the_env_file_byte_for_byte(tmp_path, monkeypatch):
         '# DESFLOW_VERSION="1.7.0"\n'
         'DESFLOW_VERSION=""\n'
         "\n"
+        "# ag-ui-kit version. A value fixes it, 0.4.0 or later. Empty means\n"
+        "# the newest release at each `odctl up` of the ag-ui-kit profile.\n"
+        '# AG_UI_KIT_VERSION="0.4.0"\n'
+        'AG_UI_KIT_VERSION=""\n'
+        "# The agent that the web chat of ag-ui-kit talks to: the address of its\n"
+        "# AG-UI endpoint, as a container reaches it. Empty means the example\n"
+        "# agent of the profile.\n"
+        '# AG_UI_KIT_AGENT="http://host.docker.internal:8000/"\n'
+        'AG_UI_KIT_AGENT=""\n'
+        "\n"
         "# Airflow Additional Dependencies\n"
         '# _AIRFLOW_PIP_DEPS="scikit-learn"\n'
         '_AIRFLOW_PIP_DEPS=""\n'

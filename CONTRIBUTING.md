@@ -24,7 +24,7 @@ Exporting the diagrams also needs draw.io, Chrome and ffmpeg.
 | `src/odctl/models.py`, `reports.py` | the models of the `--json` output of `list`, `explain`, `ps`, `info` and `check llm`, and the functions that build them; `ui.py` renders the same models as tables and panels |
 | `src/odctl/registry.py`, `resources/registry.yml` | profiles, the services in each, dependencies, ports and usage text |
 | `src/odctl/planner.py`, `docker.py`, `projects.py`, `logs.py`, `workspace.py`, `config.py`, `ui.py` | startup order, Docker Compose calls with the host gateway override, `restart` and `recreate`, and `logs`, each with one Compose project per file as `up` runs them, the `.odctl` workspace, settings, terminal output |
-| `src/odctl/desflow.py` | the version of the desflow image for `up`, `pull` and `recreate`: `DESFLOW_VERSION`, or the newest release on PyPI, or the newest image on the machine |
+| `src/odctl/image_versions.py` | the versions of the desflow and ag-ui-kit images for `up`, `pull` and `recreate`: `DESFLOW_VERSION` and `AG_UI_KIT_VERSION`, or the newest release on PyPI, or the newest image on the machine |
 | `src/odctl/resources/compose-*.yml` | one compose file per area (kafka, flink, spark, store, analytics, mlops, orch, obsv, metadata, aieng, infra, deps) |
 | `src/odctl/resources/docker/` | odctl's own images (postgres, mlflow, airflow, spark, flink, feast), published to `ghcr.io/jaehyeon-kim/odctl/<name>:<version>` |
 | `src/odctl/resources/deps/` | the `deps` image: connector and engine jars built or downloaded into the `odctl-shared-deps` volume; versions in `versions.env` |
@@ -84,7 +84,7 @@ For a group name with a colon, such as `metadata:examples`, the e2e job starts t
 
 ## Rules
 
-- **Images follow the CLI version.** odctl runs its own images at its own version (`TAG`), never `latest`: Docker does not pull a tag it already has, so a cached `latest` keeps running old code. Third-party images are pinned to a version and updated by Renovate. The desflow image is the exception: `DESFLOW_VERSION`, or the newest release on PyPI, sets its version (`src/odctl/desflow.py`).
+- **Images follow the CLI version.** odctl runs its own images at its own version (`TAG`), never `latest`: Docker does not pull a tag it already has, so a cached `latest` keeps running old code. Third-party images are pinned to a version and updated by Renovate. The desflow and ag-ui-kit images are the exception: `DESFLOW_VERSION` and `AG_UI_KIT_VERSION`, or the newest release on PyPI, set their versions (`src/odctl/image_versions.py`).
 - **Bind to 127.0.0.1.** Every published port binds to `127.0.0.1`, not all interfaces.
 - **One profile per tool**, with `-lite` and `-full` variants where a tool has a small and a clustered form (`kafka-lite`, `kafka-full`).
 - **Fixed container names.** Every service has a `container_name`, so `odctl up` cannot scale a service; several copies are separate named services (Flink's `taskmanager-a` and `taskmanager-b`).

@@ -25,6 +25,7 @@ from odctl.config import INTERNAL_RESOURCES_DIR
 from odctl.models import Info, LlmCheck, ProfileDetails, ProfileInfo, PsReport
 from odctl.planner import get_profile_map, resolve_dependencies
 from odctl.registry import Registry, StackConfig, load_registry
+from odctl.image_versions import PACKAGES
 from odctl.workspace import ENV_FILE
 
 REPO = Path(__file__).resolve().parent.parent
@@ -34,15 +35,20 @@ REPO = Path(__file__).resolve().parent.parent
 _TAG_PATTERN = re.compile(r"\$\{TAG(?::?-[^}]*)?\}")
 CLI_VERSION_TEXT = "<CLI version>"
 
-# desflow's image has no fixed tag: the version comes from .env, the shell or PyPI.
-_DESFLOW_PATTERN = re.compile(r"\$\{DESFLOW_VERSION(?::?-[^}]*)?\}")
-DESFLOW_VERSION_TEXT = "<desflow version>"
+# These images have no fixed tag: the version comes from .env, the shell or PyPI.
+_PACKAGE_PATTERNS = {
+    f"<{package.name} version>": re.compile(
+        rf"\$\{{{package.version_key}(?::?-[^}}]*)?\}}"
+    )
+    for package in PACKAGES
+}
 
 
 def _image(raw: str) -> str:
-    return _DESFLOW_PATTERN.sub(
-        DESFLOW_VERSION_TEXT, _TAG_PATTERN.sub(CLI_VERSION_TEXT, raw)
-    )
+    image = _TAG_PATTERN.sub(CLI_VERSION_TEXT, raw)
+    for text, pattern in _PACKAGE_PATTERNS.items():
+        image = pattern.sub(text, image)
+    return image
 
 
 def _untagged(image: str) -> str:
@@ -177,8 +183,8 @@ TECH_GROUPS: List[Tuple[str, str, List[Tuple[str, List[str]]]]] = [
     ),
     (
         "AI Engineering",
-        "Langfuse",
-        [("Langfuse", ["langfuse"])],
+        "Langfuse, ag-ui-kit",
+        [("Langfuse", ["langfuse"]), ("ag-ui-kit", ["ag-ui-kit"])],
     ),
 ]
 
@@ -521,6 +527,8 @@ ENV_KEYS = {
     "TAG": "The tag of odctl's own images, set to the CLI version. A `TAG` in the shell overrides it.",
     "TZ": "The time zone of the services that read it, `UTC` by default.",
     "DESFLOW_VERSION": "The version of the desflow image, such as `1.7.0`; `1.6.0` is the first that has one. Empty, the default, means the newest release at each `odctl up`, `odctl pull` or `odctl recreate` of a desflow profile. A `DESFLOW_VERSION` in the shell overrides it.",
+    "AG_UI_KIT_VERSION": "The version of the ag-ui-kit image, such as `0.4.0`, the first that has one. Empty, the default, means the newest release at each `odctl up`, `odctl pull` or `odctl recreate` of the `ag-ui-kit` profile. An `AG_UI_KIT_VERSION` in the shell overrides it.",
+    "AG_UI_KIT_AGENT": "The AG-UI endpoint of the agent that the web chat of ag-ui-kit talks to, as a container reaches it, such as `http://host.docker.internal:8000/`; empty means the profile's example agent.",
     "_AIRFLOW_PIP_DEPS": "Extra Python packages installed in every new Airflow container.",
     "_MLOPS_PIP_DEPS": "Extra Python packages installed in every new `mlflow` and `mlflow-serve` container.",
     "AIRFLOW_OPENLINEAGE_TRANSPORT": 'Where Airflow sends OpenLineage events, as JSON such as `{"type": "http", "url": "http://marquez-api:5000"}`; empty means Airflow sends none.',
@@ -658,6 +666,7 @@ VOLUME_NOTES = {
     "odctl-shared-deps": "The named volume `odctl-shared-deps` holds only the jars `init-deps` copies, so `odctl down --volumes` removes it only once no other profile has a container.",
     "spark-events-data": "The named volume `spark-events-data` holds Spark's event logs in memory, so it holds nothing once the stack is down.",
     "label-studio-data": "The named volume `label-studio-data` holds Label Studio's uploads, exports and the key that signs personal access tokens, so `odctl recreate label-studio` and `odctl down label-studio` keep them and `odctl down label-studio --volumes` removes them.",
+    "ag-ui-kit-data": "The named volume `ag-ui-kit-data` holds the conversations of the web chat, so `odctl recreate ag-ui-kit` and `odctl down ag-ui-kit` keep them and `odctl down ag-ui-kit --volumes` removes them.",
 }
 
 # Settings a profile's service reads only when it creates its data, so a recreate,

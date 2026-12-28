@@ -2988,6 +2988,85 @@ smoke_desflow_new_database() {
   pass "a new database lists the simulations that are in the bucket"
 }
 
+# ag-ui-kit guide. The example agent first says that it has no model, then answers from
+# the model server stub, then the guide's own agent on the host answers. The stub calls
+# no tool, so that agent needs no PostgreSQL here.
+ag_ui_kit_kept() {
+  docker exec ag-ui-kit python -c "
+from ag_ui_kit import ConversationStore
+print(len(ConversationStore('/data/conversations.db').list_conversations('user')))"
+}
+
+smoke_ag_ui_kit() {
+  local base="http://127.0.0.1:8091" image out jar work pid
+  retry 12 5 http_ok "$base/health" || fail "no HTTP response from :8091/health"
+  image=$(docker inspect ag-ui-kit --format '{{.Config.Image}}')
+  grep -qE '^ghcr\.io/jaehyeon-kim/ag-ui-kit:[0-9]+\.[0-9]+\.[0-9]+$' <<<"$image" \
+    || fail "ag-ui-kit runs $image, not a released version"
+  pass "ag-ui-kit answers and runs $image"
+
+  [ "$(curl -s -o /dev/null -w '%{http_code}' "$base/")" = 401 ] || fail "the chat asks for no login"
+  jar=$(mktemp)
+  curl -fsS -o /dev/null -c "$jar" -d "user=user&password=password" "$base/" || fail "the login was refused"
+  curl -fsS -o /dev/null -b "$jar" "$base/" || fail "the chat did not open after the login"
+  rm -f "$jar"
+  pass "the chat opens with the login user and password"
+
+  run_example ag-ui-kit 'I have no language model yet'
+
+  llm_stub_up "$(docker exec shop-assistant printenv LLM_BASE_URL)"
+  run_snippet ag-ui-kit/commands.sh model >/dev/null 2>&1 || fail "the guide's model step failed"
+  run_example ag-ui-kit 'hello from the odctl stub'
+
+  docker exec ag-ui-kit python -c "
+import asyncio, os
+from ag_ui_kit import ChatSession, ConversationStore
+store = ConversationStore('/data/conversations.db')
+session = ChatSession(os.environ['AG_UI_KIT_AGENT'], conversations=store, user='user')
+asyncio.run(session.send('Which orders are late?'))" || fail "a conversation could not be stored"
+  run_snippet ag-ui-kit/commands.sh keep >/dev/null 2>&1 || fail "the guide's keep step failed"
+  [ "$(ag_ui_kit_kept)" = 1 ] || fail "the conversation did not outlive the containers"
+  pass "a conversation outlives the containers"
+
+  work=$(mktemp -d)
+  cp "$SNIPPETS/ag-ui-kit/agent.py" "$work/agent.py"
+  snippet ag-ui-kit/commands.sh agent >"$work/agent.sh"
+  (cd "$work" && MODEL_SERVER="http://127.0.0.1:$(sed -E 's#.*:([0-9]+).*#\1#' <<<"$(docker exec shop-assistant printenv LLM_BASE_URL)")/v1" \
+    exec bash agent.sh >agent.log 2>&1) &
+  pid=$!
+  # Any answer proves that the agent listens. It refuses a GET.
+  retry 60 2 http_reachable "http://127.0.0.1:8000/" || { tail -20 "$work/agent.log"; fail "the guide's agent did not start"; }
+  run_snippet ag-ui-kit/commands.sh connect >/dev/null 2>&1 || fail "the guide's connect step failed"
+  [ "$(docker exec ag-ui-kit printenv AG_UI_KIT_AGENT)" = "http://host.docker.internal:8000/" ] \
+    || fail "AG_UI_KIT_AGENT in .env did not reach the chat"
+  run_example ag-ui-kit 'hello from the odctl stub'
+  grep -q 'POST / HTTP' "$work/agent.log" || fail "the guide's agent got no message"
+  pass "the chat reaches an agent on the host"
+
+  run_snippet ag-ui-kit/commands.sh settings >/dev/null 2>&1 || fail "the guide's settings step failed"
+  docker exec ag-ui-kit printenv AG_UI_KIT_HEADERS AG_UI_KIT_COLORS >/dev/null || fail "the added settings did not reach the chat"
+  jar=$(mktemp)
+  curl -fsS -o /dev/null -c "$jar" -d "user=user&password=password" "$base/" || fail "the login was refused after the settings step"
+  out=$(curl -fsS -b "$jar" "$base/") || fail "the chat did not open after the settings step"
+  rm -f "$jar"
+  grep -q 'Database Assistant' <<<"$out" || fail "the chat does not show the title of the settings step"
+  pass "the chat takes the title, the colour and the header of the guide"
+  pkill -P "$pid" 2>/dev/null
+  kill "$pid" 2>/dev/null
+  rm -rf "$work"
+
+  snippet_says ag-ui-kit/commands.sh version -F 'ghcr.io/jaehyeon-kim/ag-ui-kit:0.4.0' \
+    || fail "AG_UI_KIT_VERSION in the shell does not set the image"
+  pass "AG_UI_KIT_VERSION in the shell sets the image"
+
+  # The guide's remove step, with --yes, because odctl asks when no other profile has data
+  odctl down ag-ui-kit --volumes --yes >/dev/null 2>&1 || fail "odctl down ag-ui-kit --volumes failed"
+  if docker volume inspect ag-ui-kit-data >/dev/null 2>&1; then
+    fail "odctl down --volumes kept the conversations"
+  fi
+  pass "odctl down --volumes removes the conversations"
+}
+
 # Label Studio guide. Its steps run in one shell, in page order, because each
 # step uses the PROJECT_ID that the first one sets. The annotate step stands in
 # for the labelling a person does in the UI.
@@ -3165,6 +3244,7 @@ case "$PROFILE" in
     smoke_desflow 0; run_example desflow '^3 packers: an order waited [0-9.]+ seconds' python3
     smoke_desflow_new_database ;;
   desflow-full) smoke_desflow 2; run_example desflow '^3 packers: an order waited [0-9.]+ seconds' python3 ;;
+  ag-ui-kit) smoke_ag_ui_kit ;;
   mlflow)
     smoke_mlflow
     how_it_works_edit mlops-deps .odctl/.env mlflow '^0\.9\.0$'

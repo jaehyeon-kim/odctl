@@ -2,7 +2,8 @@
 
 It stands in for Ollama or LM Studio on the host: smoke.sh starts it bound to
 0.0.0.0, and containers reach it at host.docker.internal. It answers
-GET /v1/models with one model and POST /v1/chat/completions with a fixed reply.
+GET /v1/models with one model and POST /v1/chat/completions with a fixed reply, in
+one piece or as a stream.
 
 Usage: python3 llm_stub.py <port>
 """
@@ -25,6 +26,22 @@ class Stub(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _stream(self, model):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        parts = [({"role": "assistant", "content": REPLY}, None), ({}, "stop")]
+        for delta, reason in parts:
+            chunk = {
+                "id": "chatcmpl-odctl",
+                "object": "chat.completion.chunk",
+                "created": int(time.time()),
+                "model": model,
+                "choices": [{"index": 0, "delta": delta, "finish_reason": reason}],
+            }
+            self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
+        self.wfile.write(b"data: [DONE]\n\n")
+
     def do_GET(self):
         if self.path.rstrip("/") == "/v1/models":
             self._send(
@@ -42,6 +59,9 @@ class Stub(BaseHTTPRequestHandler):
         request = json.loads(self.rfile.read(length) or b"{}")
         if self.path.rstrip("/") != "/v1/chat/completions":
             self._send(404, {"error": {"message": f"no route {self.path}"}})
+            return
+        if request.get("stream"):
+            self._stream(request.get("model", MODEL))
             return
         self._send(
             200,

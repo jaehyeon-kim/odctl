@@ -1,4 +1,5 @@
 import io
+import json
 
 import pytest
 
@@ -53,14 +54,19 @@ def _no_tag_in_environment(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _no_desflow_lookup(monkeypatch):
-    """A command that starts a desflow profile asks PyPI for the newest desflow release.
-    No test needs the network: the lookup answers 1.7.0, and a test that needs another
-    answer replaces `urllib.request.urlopen` itself."""
+def _no_version_lookup(monkeypatch):
+    """A command that starts a desflow or ag-ui-kit profile asks PyPI for the newest
+    release. No test needs the network: the lookup answers 1.7.0 and 0.5.0, and a test
+    that needs another answer replaces `urllib.request.urlopen` itself."""
     monkeypatch.delenv("DESFLOW_VERSION", raising=False)
+    monkeypatch.delenv("AG_UI_KIT_VERSION", raising=False)
+    newest = {
+        "https://pypi.org/pypi/desflow/json": "1.7.0",
+        "https://pypi.org/pypi/ag-ui-kit/json": "0.5.0",
+    }
 
     def answer(request, timeout):
-        assert request.full_url == "https://pypi.org/pypi/desflow/json"
-        return io.BytesIO(b'{"info": {"version": "1.7.0"}}')
+        body = {"info": {"version": newest[request.full_url]}}
+        return io.BytesIO(json.dumps(body).encode())
 
     monkeypatch.setattr("urllib.request.urlopen", answer)

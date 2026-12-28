@@ -58,7 +58,7 @@
                 <mxCell id="c_aieng" value="&lt;b style=&quot;font-size:16px;&quot;&gt;AI Engineering&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;sketch=1;fillColor=#f9f9f9;strokeColor=#cccccc;verticalAlign=top;spacingTop=15;fontFamily=Comic Sans MS;" parent="1" vertex="1">
                     <mxGeometry x="540" y="380" width="260" height="120" as="geometry"/>
                 </mxCell>
-                <mxCell id="aieng" value="&lt;b&gt;aieng&lt;/b&gt;&lt;br&gt;Langfuse" style="rounded=1;whiteSpace=wrap;html=1;sketch=1;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=2;fontFamily=Comic Sans MS;" parent="1" vertex="1">
+                <mxCell id="aieng" value="&lt;b&gt;aieng&lt;/b&gt;&lt;br&gt;Langfuse, ag-ui-kit" style="rounded=1;whiteSpace=wrap;html=1;sketch=1;fillColor=#dae8fc;strokeColor=#6c8ebf;strokeWidth=2;fontFamily=Comic Sans MS;" parent="1" vertex="1">
                     <mxGeometry x="548" y="425" width="244" height="60" as="geometry"/>
                 </mxCell>
                 <mxCell id="infra_container" value="&lt;b style=&quot;font-size: 16px;&quot;&gt;Foundational Storage, Data Store &amp;amp; Catalog&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;sketch=1;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=2;align=left;verticalAlign=top;spacingLeft=15;spacingTop=15;fontFamily=Comic Sans MS;" parent="1" vertex="1">

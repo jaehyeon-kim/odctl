@@ -45,6 +45,7 @@ CONTAINER_ROLES: Dict[str, str] = {
     "evidently-service": "ML Monitoring (Evidently UI)",
     "temporalio/temporal": "Temporal Development Server and Web UI",
     "jaehyeon-kim/desflow": "Simulation Server and Workers (desflow)",
+    "jaehyeon-kim/ag-ui-kit": "Web Chat for Agents, and an Example Agent (ag-ui-kit)",
     "marquez-web": "Lineage Dashboard",
     "marquezproject/marquez": "Lineage API Server",
     "otel-lgtm": "Telemetry: OTLP, Prometheus, Tempo, Loki, Grafana",

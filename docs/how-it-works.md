@@ -66,16 +66,16 @@ A service that calls a model server on the host, such as Ollama or LM Studio, re
 
 ## Where Data Lives
 
-Most services keep their data inside their containers. PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper are the exception: their images declare data volumes, so Docker gives each of these containers unnamed volumes, which a recreate passes on to the new container. The Kafka image declares three volumes too, so `kafka`, `kafka-1` to `kafka-3` and `connect` get unnamed volumes. Kafka keeps its topics in `/tmp/kafka-logs` inside the container, not in those volumes, so a recreate loses a topic's data. Label Studio keeps its uploaded files in the named volume `label-studio-data`.
+Most services keep their data inside their containers. PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper are the exception: their images declare data volumes, so Docker gives each of these containers unnamed volumes, which a recreate passes on to the new container. The Kafka image declares three volumes too, so `kafka`, `kafka-1` to `kafka-3` and `connect` get unnamed volumes. Kafka keeps its topics in `/tmp/kafka-logs` inside the container, not in those volumes, so a recreate loses a topic's data. Label Studio keeps its uploaded files in the named volume `label-studio-data`, and ag-ui-kit its conversations in `ag-ui-kit-data`.
 
 | Command | Containers | Your data |
 | --- | --- | --- |
 | `odctl restart` | kept | kept |
-| `odctl recreate` | replaced | lost, except in PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper, which keep their volumes, and Label Studio's files in `label-studio-data` |
-| `odctl down` | removed | lost, except Label Studio's files in `label-studio-data`; the unnamed volumes stay on disk, unused |
-| `odctl down --volumes` | removed, with the unnamed volumes and the profile's named volumes such as `spark-events-data` and `label-studio-data`. The `odctl-shared-deps` volume is removed too once no other profile has a container | lost |
+| `odctl recreate` | replaced | lost, except in PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper, which keep their volumes, Label Studio's files in `label-studio-data`, and the conversations in `ag-ui-kit-data` |
+| `odctl down` | removed | lost, except Label Studio's files in `label-studio-data` and the conversations in `ag-ui-kit-data`; the unnamed volumes stay on disk, unused |
+| `odctl down --volumes` | removed, with the unnamed volumes and the profile's named volumes such as `spark-events-data`, `label-studio-data` and `ag-ui-kit-data`. The `odctl-shared-deps` volume is removed too once no other profile has a container | lost |
 
-A database, a bucket, a topic or an Iceberg table therefore lasts until its profile stops, and every `odctl up` is a clean start, except for Label Studio's files in `label-studio-data`. `odctl down --volumes` in place of `odctl down` also frees the disk the unnamed volumes hold. It removes only the volumes of the containers it stops, so a later `odctl down --volumes` does not remove the unnamed volumes a plain `odctl down` left; `docker volume prune` removes them, with every other unused unnamed volume on the machine. The `odctl-shared-deps` volume holds only jars, so keeping it makes the next start faster.
+A database, a bucket, a topic or an Iceberg table therefore lasts until its profile stops, and every `odctl up` is a clean start, except for Label Studio's files in `label-studio-data` and the conversations in `ag-ui-kit-data`. `odctl down --volumes` in place of `odctl down` also frees the disk the unnamed volumes hold. It removes only the volumes of the containers it stops, so a later `odctl down --volumes` does not remove the unnamed volumes a plain `odctl down` left; `docker volume prune` removes them, with every other unused unnamed volume on the machine. The `odctl-shared-deps` volume holds only jars, so keeping it makes the next start faster.
 
 The Spark containers (`spark-master`, the workers and `spark-history`) share the `spark-events-data` volume for Spark's event logs. Docker keeps that volume in memory, so it holds nothing once the stack is down.
 
@@ -115,7 +115,7 @@ It prints `Fetching images for` each compose file, a `Pulled` line for each imag
 odctl up catalog --pull
 ```
 
-The desflow image is the one image with no version in the compose files. `DESFLOW_VERSION` in `.env` or in the shell fixes its version, and while it is empty, `odctl up` of a desflow profile runs the newest release, whose number it reads from PyPI. It never runs a `latest` tag, because Docker does not pull a tag it already has. [Choose the Version](guides/desflow.md#choose-the-version) says what happens without a network, and why an older version needs a new database.
+The desflow and ag-ui-kit images are the two with no version in the compose files. `DESFLOW_VERSION` and `AG_UI_KIT_VERSION` in `.env` or in the shell fix their versions. While one is empty, `odctl up` of its profile runs the newest release, whose number it reads from PyPI. It never runs a `latest` tag, because Docker does not pull a tag it already has. [Choose the Version](guides/desflow.md#choose-the-version) says what happens without a network, and why an older version of desflow needs a new database.
 
 ## Workspace
 
@@ -154,7 +154,7 @@ odctl --workspace ./.odctl ps catalog
 | --- | --- |
 | `compose-*.yml` | Host ports, memory limits and environment variables of each service |
 | `registry.yml` | The profiles, their compose files and their dependencies |
-| `.env` | `TAG`, the time zone of the services that read it (`TZ`, `UTC` by default), the version of the desflow image (`DESFLOW_VERSION`, empty for the newest release), extra Python packages for Airflow (`_AIRFLOW_PIP_DEPS`), the MLflow services (`_MLOPS_PIP_DEPS`), the OpenMetadata ingestion container (`_METADATA_PIP_DEPS`), where Airflow sends its OpenLineage events (`AIRFLOW_OPENLINEAGE_TRANSPORT`, empty by default, so Airflow sends none; [Lineage from Airflow](guides/lineage.md#lineage-from-airflow) sets it), whether OpenMetadata's AutoPilot creates default agents for a service added in its UI (`METADATA_AUTOPILOT`, off by default), the model the MLflow model server serves (`MODEL_URI`), the address of a model server on the host as the containers reach it (`LLM_BASE_URL`, empty for Ollama on the host), the model the services call on it by default (`LLM_MODEL`, empty by default, so Trino starts without its `ai` catalog), and whether odctl maps `host.docker.internal` to the host (`ODCTL_HOST_GATEWAY`, off by default; [Host Model Access](guides/local-models.md)) |
+| `.env` | `TAG`, the time zone of the services that read it (`TZ`, `UTC` by default), the version of the desflow image (`DESFLOW_VERSION`, empty for the newest release) and of the ag-ui-kit image (`AG_UI_KIT_VERSION`, the same), the agent of ag-ui-kit's web chat (`AG_UI_KIT_AGENT`, empty for the example agent; [Connect Your Own Agent](guides/ag-ui-kit.md#connect-your-own-agent)), extra Python packages for Airflow (`_AIRFLOW_PIP_DEPS`), the MLflow services (`_MLOPS_PIP_DEPS`), the OpenMetadata ingestion container (`_METADATA_PIP_DEPS`), where Airflow sends its OpenLineage events (`AIRFLOW_OPENLINEAGE_TRANSPORT`, empty by default, so Airflow sends none; [Lineage from Airflow](guides/lineage.md#lineage-from-airflow) sets it), whether OpenMetadata's AutoPilot creates default agents for a service added in its UI (`METADATA_AUTOPILOT`, off by default), the model the MLflow model server serves (`MODEL_URI`), the address of a model server on the host as the containers reach it (`LLM_BASE_URL`, empty for Ollama on the host), the model the services call on it by default (`LLM_MODEL`, empty by default, so Trino starts without its `ai` catalog), and whether odctl maps `host.docker.internal` to the host (`ODCTL_HOST_GATEWAY`, off by default; [Host Model Access](guides/local-models.md)) |
 | `grafana/dashboards/` | The Grafana dashboard for each service |
 | `grafana/alerting/` | Grafana alert rules, contact points and notification policies, loaded at start |
 | `trino/rules.json` | Trino's file-based access control |
@@ -188,7 +188,7 @@ A project that pins `odctl>=1.0,<2` keeps working, because every 1.x release kee
 - The profile names, such as `kafka-lite` ([Profiles](#profiles)).
 - The host ports that the services publish ([How You Reach a Service](#how-you-reach-a-service)).
 - The `.env` keys that odctl reads from the shell or `.odctl/.env` ([Customise It](#customise-it)).
-- The names of the named volumes, `odctl-shared-deps`, `spark-events-data` and `label-studio-data`, and which services keep their data in a volume ([Where Data Lives](#where-data-lives)).
+- The names of the named volumes, `odctl-shared-deps`, `spark-events-data`, `label-studio-data` and `ag-ui-kit-data`, and which services keep their data in a volume ([Where Data Lives](#where-data-lives)).
 - The files `odctl init` copies into `.odctl` ([Workspace](#workspace)).
 - The keys of the `--json` output of `list`, `explain`, `ps`, `info` and `check llm` ([JSON Output](json-output.md)).
 - The names of the MCP tools and of their parameters ([MCP Server](guides/mcp-server.md)).

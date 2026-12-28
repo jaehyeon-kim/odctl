@@ -52,7 +52,9 @@ def test_clickhouse_runs_without_a_cluster_and_the_compose_file_has_no_init_serv
     env = _langfuse("langfuse-web")["environment"]
     assert env["CLICKHOUSE_CLUSTER_ENABLED"] == "false"
     assert env["CLICKHOUSE_DB"] == "langfuse"
-    assert set(_compose("compose-aieng.yml")) == {"langfuse-web", "langfuse-worker"}
+    services = _compose("compose-aieng.yml")
+    names = {n for n, s in services.items() if "langfuse" in s["profiles"]}
+    assert names == {"langfuse-web", "langfuse-worker"}
 
 
 def test_the_init_files_create_the_langfuse_database():

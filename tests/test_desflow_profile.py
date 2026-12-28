@@ -19,8 +19,9 @@ import yaml
 from python_on_whales.exceptions import DockerException
 from typer.testing import CliRunner
 
-from odctl import desflow, docker
+from odctl import docker
 from odctl.config import get_internal_resources_dir
+from odctl.image_versions import DESFLOW, VersionLookupError
 from odctl.main import app
 from odctl.workspace import init_workspace
 
@@ -68,7 +69,7 @@ def seen(monkeypatch):
     monkeypatch.setattr("odctl.main.launch_stack", record)
     monkeypatch.setattr("odctl.main.pull_stack_images", record)
     monkeypatch.setattr("odctl.main.recreate_managed_containers", record)
-    monkeypatch.setattr("odctl.desflow.local_image_tags", lambda repository: [])
+    monkeypatch.setattr("odctl.image_versions.local_image_tags", lambda repository: [])
     return calls
 
 
@@ -115,7 +116,7 @@ def test_every_desflow_service_shares_the_image_the_state_and_the_stop_time():
 
 def test_the_image_has_no_fixed_tag_and_never_latest():
     image = _services()["desflow"]["image"]
-    assert image == desflow.IMAGE + ":${DESFLOW_VERSION:-newest-release}"
+    assert image == DESFLOW.image + ":${DESFLOW_VERSION:-newest-release}"
 
 
 def test_postgres_and_storage_hold_the_state_of_both_profiles():
@@ -208,9 +209,9 @@ def test_explain_shows_the_version_that_is_set(monkeypatch):
         assert result.exit_code == 0, result.output
         return result.stdout
 
-    assert f"{desflow.IMAGE}:newest-release" in report()
+    assert f"{DESFLOW.image}:newest-release" in report()
     monkeypatch.setenv("DESFLOW_VERSION", "1.6.0")
-    assert f"{desflow.IMAGE}:1.6.0" in report()
+    assert f"{DESFLOW.image}:1.6.0" in report()
 
 
 # Without an answer from PyPI
@@ -222,7 +223,9 @@ def test_without_pypi_the_newest_local_image_runs_with_a_warning(
 ):
     _pypi_fails(monkeypatch, OFFLINE)
     tags = ["1.6.0", "1.10.0", "1.9.3", "1.5.0", "latest", "2.0.0-local", "1.10.0rc1"]
-    monkeypatch.setattr("odctl.desflow.local_image_tags", lambda repository: tags)
+    monkeypatch.setattr(
+        "odctl.image_versions.local_image_tags", lambda repository: tags
+    )
     result = runner.invoke(app, [command, "desflow-lite"])
     assert result.exit_code == 0, result.stdout
     assert seen[-1] == ("compose-orch.yml", "1.10.0")
@@ -235,8 +238,10 @@ def test_local_images_are_ordered_by_their_full_version(monkeypatch):
     ordered += ["1.7.0rc2.dev1", "1.7.0rc2", "1.7.0rc10", "1.7.0", "1.7.0.post1"]
     for count in range(1, len(ordered) + 1):
         tags = ordered[:count][::-1]
-        monkeypatch.setattr("odctl.desflow.local_image_tags", lambda _, tags=tags: tags)
-        assert desflow.newest_local_version() == ordered[count - 1]
+        monkeypatch.setattr(
+            "odctl.image_versions.local_image_tags", lambda _, tags=tags: tags
+        )
+        assert DESFLOW.newest_local_version() == ordered[count - 1]
 
 
 @pytest.mark.parametrize("error", [OFFLINE, TimeoutError("timed out")])
@@ -256,7 +261,9 @@ def test_without_pypi_or_a_local_image_up_names_the_key_and_starts_nothing(
 )
 def test_without_pypi_a_pull_fails_though_an_image_is_local(seen, monkeypatch, args):
     _pypi_fails(monkeypatch, OFFLINE)
-    monkeypatch.setattr("odctl.desflow.local_image_tags", lambda repository: ["1.6.0"])
+    monkeypatch.setattr(
+        "odctl.image_versions.local_image_tags", lambda repository: ["1.6.0"]
+    )
     result = runner.invoke(app, [*args, "desflow-lite"])
     assert result.exit_code == 1
     assert "DESFLOW_VERSION" in result.stdout
@@ -266,21 +273,21 @@ def test_without_pypi_a_pull_fails_though_an_image_is_local(seen, monkeypatch, a
 @pytest.mark.parametrize("body", [b"<html>", b"[]", b'{"info": {}}'])
 def test_an_answer_without_a_version_counts_as_no_answer(monkeypatch, body):
     monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: io.BytesIO(body))
-    with pytest.raises(desflow.DesflowLookupError, match="DESFLOW_VERSION"):
-        desflow.newest_version()
+    with pytest.raises(VersionLookupError, match="DESFLOW_VERSION"):
+        DESFLOW.newest_version()
 
 
 def test_local_image_tags_reads_the_tags_of_one_repository(monkeypatch):
     images = [
-        SimpleNamespace(repo_tags=[f"{desflow.IMAGE}:1.6.0", "other:1.9.0"]),
+        SimpleNamespace(repo_tags=[f"{DESFLOW.image}:1.6.0", "other:1.9.0"]),
         SimpleNamespace(repo_tags=None),
     ]
     client = mock.Mock()
     client.image.list.return_value = images
     monkeypatch.setattr("odctl.docker.client", client)
-    assert docker.local_image_tags(desflow.IMAGE) == ["1.6.0"]
+    assert docker.local_image_tags(DESFLOW.image) == ["1.6.0"]
     client.image.list.side_effect = DockerException(["docker"], 1)
-    assert docker.local_image_tags(desflow.IMAGE) == []
+    assert docker.local_image_tags(DESFLOW.image) == []
 
 
 # Versions with no server image
@@ -305,4 +312,4 @@ def test_a_version_that_names_no_image_stops_up(seen, monkeypatch, version):
 
 @pytest.mark.parametrize("version", ["1.6.0", "1.10.2", "2.0.0", "1.7.0rc1"])
 def test_versions_from_1_6_0_are_accepted(version):
-    desflow.check_version(version)
+    DESFLOW.check_version(version)

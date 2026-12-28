@@ -110,7 +110,74 @@ services:
       retries: 12
       start_period: 120s
 
+  # ==========================================
+  # [PROFILE: ag-ui-kit] Web chat for agents
+  # ==========================================
+  # A web chat for any agent that speaks AG-UI, and an example agent. The two run the
+  # same image, and neither needs another profile.
+  ag-ui-kit: &ag-ui-kit
+    # odctl adds host.docker.internal:host-gateway here when ODCTL_HOST_GATEWAY is true.
+    # The chat needs it for an agent on the host, and the example agent for its model.
+    x-odctl-host-gateway: true
+    # No fixed tag: odctl sets AG_UI_KIT_VERSION from .env, the shell or the newest
+    # release on PyPI (image_versions.py). `newest-release` is never a published tag. It
+    # is what `odctl list` shows when no version is set, and it keeps Compose from warning
+    # about an unset variable when only langfuse starts.
+    image: ghcr.io/jaehyeon-kim/ag-ui-kit:${AG_UI_KIT_VERSION:-newest-release}
+    container_name: ag-ui-kit
+    ports:
+      - "127.0.0.1:8091:8080"
+    networks:
+      - odctl
+    profiles:
+      - ag-ui-kit
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      AG_UI_KIT_AGENT: ${AG_UI_KIT_AGENT:-http://shop-assistant:8000/}
+      AG_UI_KIT_USER: user
+      AG_UI_KIT_PASSWORD: password
+    volumes:
+      # The file with the conversations. `odctl down ag-ui-kit --volumes` removes it.
+      - ag-ui-kit-data:/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - from urllib.request import urlopen; urlopen("http://127.0.0.1:8080/health")
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # The example agent answers questions about the orders of a shop. It has no host port,
+  # because only the chat calls it. Without LLM_MODEL it answers which key to set.
+  shop-assistant:
+    <<: *ag-ui-kit
+    container_name: shop-assistant
+    command: ["shop-assistant"]
+    ports: []
+    volumes: []
+    environment:
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LLM_MODEL: ${LLM_MODEL:-}
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - from urllib.request import urlopen; urlopen("http://127.0.0.1:8000/health")
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
 networks:
   odctl:
     name: odctl
     external: true
+
+volumes:
+  ag-ui-kit-data:
+    name: ag-ui-kit-data

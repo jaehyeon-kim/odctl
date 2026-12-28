@@ -28,6 +28,7 @@ An MCP server offers a service to an AI assistant as tools. Some services have o
 | Valkey | `127.0.0.1:6379` | `valkey-cli` in `valkey` | none |
 | Apache Fluss | `127.0.0.1:9123`, for its Java client and Flink | none: use [Flink SQL](../guides/fluss.md) | none |
 | Langfuse | `http://127.0.0.1:3005/api/public` | none in the containers | [built in](../guides/langfuse.md#connect-an-ai-assistant) |
+| ag-ui-kit | none: it is a web chat at `http://127.0.0.1:8091` | `ag-ui-kit` in `ag-ui-kit` | [on your machine](https://github.com/jaehyeon-kim/ag-ui-kit), to build an interface |
 
 An assistant that is connected to a service can change it as you can. Kafka UI's tools delete topics and Langfuse's delete datasets, so let your assistant ask before it calls a tool that changes something. ClickHouse's server only reads unless you allow more.
 
