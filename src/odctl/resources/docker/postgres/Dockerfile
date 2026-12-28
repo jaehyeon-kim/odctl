@@ -1,6 +1,6 @@
 # The base is pinned by digest, so a release rebuilds this image on the same
 # layers until Renovate raises a pull request for a new postgres:19-trixie.
-FROM postgres:19-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+FROM postgres:19-trixie@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
 
 # Metadata Bindings for GHCR
 LABEL org.opencontainers.image.source="https://github.com/jaehyeon-kim/odctl"
