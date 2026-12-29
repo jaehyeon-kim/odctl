@@ -12,8 +12,8 @@ odctl recreate ag-ui-kit
 
 # smoke.sh starts the agent itself, in the background and with its model server stub.
 # --8<-- [start:agent]
-uv run --with "pydantic-ai-slim[openai,ag-ui]>=2.84,<3" --with "uvicorn>=0.58,<1" \
-  --with "psycopg[binary]>=3.2,<4" python agent.py
+uv run --python 3.12 --with "pydantic-ai-slim[openai,ag-ui]>=2.84,<3" \
+  --with "uvicorn>=0.58,<1" --with "psycopg[binary]>=3.2,<4" python agent.py
 # --8<-- [end:agent]
 
 # --8<-- [start:connect]
