@@ -89,7 +89,7 @@ Three profiles read their code from a SeaweedFS bucket, so uploading a file depl
 
 ## Which Images Run
 
-Most services run their project's official image, pinned to an exact version; [desflow](guides/desflow.md) is the exception below. odctl builds seven images of its own and publishes them to `ghcr.io/jaehyeon-kim/odctl/`:
+Most services run their project's official image, pinned to an exact version; [desflow](guides/desflow.md) and [ag-ui-kit](guides/ag-ui-kit.md) are the exceptions below. odctl builds seven images of its own and publishes them to `ghcr.io/jaehyeon-kim/odctl/`:
 
 | Image | Contents |
 | --- | --- |
