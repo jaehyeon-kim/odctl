@@ -88,8 +88,8 @@ if __name__ == "__main__":
 Start PostgreSQL with `odctl up postgres`, then run the agent in a terminal of its own:
 
 ```bash
-uv run --with "pydantic-ai-slim[openai,ag-ui]>=2.84,<3" --with "uvicorn>=0.58,<1" \
-  --with "psycopg[binary]>=3.2,<4" python agent.py
+uv run --python 3.12 --with "pydantic-ai-slim[openai,ag-ui]>=2.84,<3" \
+  --with "uvicorn>=0.58,<1" --with "psycopg[binary]>=3.2,<4" python agent.py
 ```
 
 `AG_UI_KIT_AGENT` in `.odctl/.env` holds the address of the agent as a container reaches it. An agent on your machine is at `host.docker.internal`, and one in a container on the `odctl` network at the name of the container, such as `http://my-agent:8000/`. Point the chat to the agent in the other terminal:
