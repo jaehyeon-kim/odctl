@@ -2,6 +2,19 @@
 
 Each release, newest first: what changed, then under Upgrading what to change in commands, workspaces or clients that use the previous release. Releases up to 1.0.2 are described on [GitHub Releases](https://github.com/jaehyeon-kim/odctl/releases).
 
+## Version 1.16.0
+
+A new profile runs a web chat for an agent.
+
+- `ag-ui-kit` runs the web chat of [ag-ui-kit](https://github.com/jaehyeon-kim/ag-ui-kit) on port 8091, with an example agent. The chat works with any agent that speaks AG-UI, on your machine or in a container, and keeps its conversations in the volume `ag-ui-kit-data` ([Chat with an Agent in ag-ui-kit](../guides/ag-ui-kit.md)).
+- The new `.env` key `AG_UI_KIT_AGENT` names the agent of the chat, and `AG_UI_KIT_VERSION` fixes the version of the image. While the version is empty, odctl uses the newest release, as it does for desflow.
+- `pg_textsearch` in the PostgreSQL image is 1.7.0. One BM25 index can cover several columns, and ranked queries with a filter are much faster.
+
+### Upgrading
+
+- A database with `pg_textsearch` keeps the old version of the extension until you run `ALTER EXTENSION pg_textsearch UPDATE;` in it. Its indexes need no rebuild. An older image cannot read an index that 1.7.0 has written to.
+- A workspace made by `odctl init` before 1.16.0 keeps its old compose files and `.env`, and has no `ag-ui-kit` profile. Run `odctl init --force` to copy the new files; it replaces your edits.
+
 ## Version 1.15.0
 
 Two profiles run the desflow simulation server, Flink runs functions written in Python, and Airflow and the Debezium PostgreSQL connector are updated.

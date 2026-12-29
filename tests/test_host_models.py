@@ -34,9 +34,13 @@ CALLERS = {
         "taskmanager-c",
     },
     "compose-mlops.yml": {"mlflow", "mlflow-serve"},
-    "compose-aieng.yml": {"langfuse-web", "langfuse-worker"},
+    "compose-aieng.yml": {"langfuse-web", "langfuse-worker", "shop-assistant"},
     "compose-analytics.yml": {"trino", "metabase"},
 }
+
+
+# The web chat calls no model. It has the marker because its agent may run on the host.
+CALLS_AN_AGENT = {"ag-ui-kit"}
 
 
 def _services(compose_file):
@@ -59,7 +63,7 @@ def test_no_other_service_carries_the_marker():
     for path in sorted(RESOURCES.glob("compose-*.yml")):
         services = yaml.safe_load(path.read_text()).get("services") or {}
         marked = {n for n, s in services.items() if "x-odctl-host-gateway" in s}
-        assert marked == CALLERS.get(path.name, set()), path.name
+        assert marked - CALLS_AN_AGENT == CALLERS.get(path.name, set()), path.name
 
 
 def test_langfuse_accepts_a_connection_to_the_host():

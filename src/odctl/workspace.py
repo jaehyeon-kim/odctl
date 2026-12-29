@@ -113,6 +113,27 @@ ENV_FILE: Tuple[Tuple[Tuple[Tuple[str, ...], str, Optional[str]], ...], ...] = (
     ),
     (
         (
+            (
+                "ag-ui-kit version. A value fixes it, 0.4.0 or later. Empty means",
+                "the newest release at each `odctl up` of the ag-ui-kit profile.",
+                'AG_UI_KIT_VERSION="0.4.0"',
+            ),
+            "AG_UI_KIT_VERSION",
+            '""',
+        ),
+        (
+            (
+                "The agent that the web chat of ag-ui-kit talks to: the address of its",
+                "AG-UI endpoint, as a container reaches it. Empty means the example",
+                "agent of the profile.",
+                'AG_UI_KIT_AGENT="http://host.docker.internal:8000/"',
+            ),
+            "AG_UI_KIT_AGENT",
+            '""',
+        ),
+    ),
+    (
+        (
             ("Airflow Additional Dependencies", '_AIRFLOW_PIP_DEPS="scikit-learn"'),
             "_AIRFLOW_PIP_DEPS",
             '""',

@@ -89,7 +89,7 @@ x-airflow-common: &airflow-common
 # ==========================================
 x-desflow-common: &desflow-common
   # No fixed tag: odctl sets DESFLOW_VERSION from .env, the shell or the newest desflow
-  # release on PyPI (desflow.py). `newest-release` is never a published tag. It is what
+  # release on PyPI (image_versions.py). `newest-release` is never a published tag. It is what
   # `odctl list` shows when no version is set, and it keeps Compose from warning about
   # an unset variable when only airflow or temporal starts.
   image: ghcr.io/jaehyeon-kim/desflow:${DESFLOW_VERSION:-newest-release}

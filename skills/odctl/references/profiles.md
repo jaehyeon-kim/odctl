@@ -12,7 +12,7 @@ Each section gives a profile's addresses from the host and from a container, its
 - Metadata and Lineage: [metadata](#metadata), [lineage](#lineage)
 - Observability: [telemetry](#telemetry)
 - Storage and Catalog: [postgres](#postgres), [storage](#storage), [catalog](#catalog), [valkey](#valkey), [fluss](#fluss), [deps](#deps)
-- AI Engineering: [langfuse](#langfuse)
+- AI Engineering: [langfuse](#langfuse), [ag-ui-kit](#ag-ui-kit)
 
 ## Messaging
 
@@ -748,7 +748,7 @@ Data: Every service keeps its data inside its container, so `odctl recreate` and
 
 ### langfuse
 
-Langfuse: Tracing and evaluation of LLM and agent applications. `odctl up langfuse` also starts: `ch-lite`, `deps`, `postgres`, `storage`, `valkey`.
+Langfuse: Tracing and evaluation of LLM and agent applications (Langfuse), and a web chat for an agent (ag-ui-kit). `odctl up langfuse` also starts: `ch-lite`, `deps`, `postgres`, `storage`, `valkey`.
 
 ```text
 • Langfuse UI (Credentials: user@odctl.io / password):
@@ -775,3 +775,32 @@ Health: `odctl up` and `odctl recreate` return once `langfuse-web` (`wget -q --s
 Events: `langfuse-web` stores each event in the `langfuse` bucket of `seaweed` (`storage`) and queues it in `valkey`, and `langfuse-worker` writes it to the `langfuse` database of ClickHouse on `ch-11` (`ch-lite`) (`compose-aieng.yml`). `odctl down langfuse` and `odctl recreate langfuse` keep them while those profiles run; `odctl down storage`, `odctl down valkey` and `odctl down ch-lite` lose that part.
 
 Data: `langfuse-web` and `langfuse-worker` keep their data in the `langfuse` database of the `postgres` profile, so `odctl down langfuse` and `odctl recreate langfuse` keep it while `postgres` runs, and `odctl down postgres` loses it.
+
+### ag-ui-kit
+
+ag-ui-kit: Tracing and evaluation of LLM and agent applications (Langfuse), and a web chat for an agent (ag-ui-kit). `odctl up ag-ui-kit` also starts: `deps`.
+
+```text
+• Web chat (Credentials: user / password):
+  - External (host): http://127.0.0.1:8091
+  - Internal (Docker): http://ag-ui-kit:8080
+• Example agent shop-assistant, which answers questions about the orders
+  of a shop at http://shop-assistant:8000/ inside Docker. It calls the
+  model in LLM_MODEL on the model server at LLM_BASE_URL, both in .env.
+  Without LLM_MODEL it answers which key to set.
+• Your own agent: set AG_UI_KIT_AGENT in .env to its AG-UI endpoint, such
+  as http://host.docker.internal:8000/ for an agent on your machine.
+• Conversations stay in the volume ag-ui-kit-data, which
+  `odctl down ag-ui-kit --volumes` removes.
+• AG_UI_KIT_VERSION in .env fixes the version, 0.4.0 or later. Empty means
+  the newest release at each `odctl up`.
+```
+
+| Service | Image | Host:container ports | Memory limit |
+| --- | --- | --- | --- |
+| `ag-ui-kit` | `ghcr.io/jaehyeon-kim/ag-ui-kit` | `8091:8080` | `512m` |
+| `shop-assistant` | `ghcr.io/jaehyeon-kim/ag-ui-kit` | none | `512m` |
+
+Health: `odctl up` and `odctl recreate` return once `ag-ui-kit` (`python -c from urllib.request import urlopen; urlopen("http://127.0.0.1:8080/health")`) and `shop-assistant` (`python -c from urllib.request import urlopen; urlopen("http://127.0.0.1:8000/health")`) pass their health checks, so call what the check tests with no wait loop.
+
+Data: Every service keeps its data inside its container, so `odctl recreate` and `odctl down` lose it, and `odctl restart` keeps it. The named volume `ag-ui-kit-data` holds the conversations of the web chat, so `odctl recreate ag-ui-kit` and `odctl down ag-ui-kit` keep them and `odctl down ag-ui-kit --volumes` removes them.

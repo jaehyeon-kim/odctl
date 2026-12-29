@@ -152,7 +152,8 @@ class TestUsageTextMatchesCompose:
                 for host in re.findall(
                     r"(?:https?://)?([a-z][a-z0-9.-]*):\d+", text or ""
                 ):
-                    if host == "127.0.0.1":
+                    # Docker's own name for the machine it runs on
+                    if host in ("127.0.0.1", "host.docker.internal"):
                         continue
                     if host not in names:
                         unknown.append(f"{profile}: {host}")

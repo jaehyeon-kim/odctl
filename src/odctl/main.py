@@ -8,7 +8,7 @@ from rich.markup import escape
 from typer.core import TyperGroup
 
 from odctl import config, reports, ui
-from odctl.desflow import DesflowVersionError, version_for
+from odctl.image_versions import ImageVersionError, version_for
 from odctl.docker import (
     compose_project,
     compose_service,
@@ -45,11 +45,11 @@ _JSON_HELP = "Print the output as JSON, for scripts and AI assistants."
 
 def _stops_on_input_errors(command: Callable) -> Callable:
     """
-    Make a command report a file it cannot read, or a desflow version it cannot use, and exit 1.
+    Make a command report a file it cannot read, or an image version it cannot use, and exit 1.
 
     `load_registry` and `read_compose` raise UnreadableFileError with a message that
-    names the file and the reason, and `version_for` raises DesflowVersionError with one
-    that names DESFLOW_VERSION, so the command prints that message instead of a
+    names the file and the reason, and `version_for` raises ImageVersionError with one
+    that names the key, such as DESFLOW_VERSION, so the command prints that message instead of a
     traceback. Any other exception raises as itself.
     The MCP server calls the command functions directly, and gets the same exit.
 
@@ -64,7 +64,7 @@ def _stops_on_input_errors(command: Callable) -> Callable:
     def run(*args, **kwargs):
         try:
             return command(*args, **kwargs)
-        except (config.UnreadableFileError, DesflowVersionError) as e:
+        except (config.UnreadableFileError, ImageVersionError) as e:
             ui.print_error(str(e))
             raise typer.Exit(1)
 
@@ -370,7 +370,7 @@ def pull(
 
     Raises:
         typer.Exit: With code 1 when Docker is not reachable, a pull fails, or a
-            desflow profile has no usable version.
+            desflow or ag-ui-kit profile has no usable version.
     """
     _require_docker()
 
@@ -440,8 +440,8 @@ def up(
 
     Raises:
         typer.Exit: With code 1 when Docker is not reachable, an image for TAG is not
-            published, a desflow profile has no usable version, or a compose file
-            fails to start.
+            published, a desflow or ag-ui-kit profile has no usable version, or a
+            compose file fails to start.
     """
     if not dry_run:
         _require_docker()
@@ -1143,8 +1143,8 @@ def recreate(
         pull (bool): Pull the images again before replacing the containers.
 
     Raises:
-        typer.Exit: With code 1 when Docker is not reachable, a desflow profile has no
-            usable version, or a compose file fails to recreate. The files printed
+        typer.Exit: With code 1 when Docker is not reachable, a desflow or ag-ui-kit
+            profile has no usable version, or a compose file fails to recreate. The files printed
             before it were already replaced.
     """
     _require_docker()
@@ -1152,7 +1152,7 @@ def recreate(
     plan = expand_plan_dependencies(build_execution_plan(profiles, resolve_deps=False))
     ui.print_step("Recreating containers...")
     ui.print_info(
-        "Recreating replaces the containers. Data inside them is lost; PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper keep their volumes, and Label Studio keeps its files in label-studio-data.",
+        "Recreating replaces the containers. Data inside them is lost; PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper keep their volumes, Label Studio keeps its files in label-studio-data, and ag-ui-kit its conversations in ag-ui-kit-data.",
         style="yellow",
     )
     with version_for(plan, pull=pull):

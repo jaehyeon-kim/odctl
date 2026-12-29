@@ -59,6 +59,7 @@ GROUPS = [
     "temporal",
     # The two share an image, a database and a bucket, and each runs the same guide.
     "desflow-lite desflow-full",
+    "ag-ui-kit",
     "postgres",
     # evidently brings up postgres and storage, and its assertion round-trips a
     # dataset through SeaweedFS as well as a report through Postgres.
@@ -144,6 +145,7 @@ SNIPPET_GROUPS = {
     "openmetadata": ["metadata", "metadata:examples", "metadata:lineage"],
     "telemetry": ["telemetry"],
     "langfuse": ["langfuse"],
+    "ag-ui-kit": ["ag-ui-kit"],
     # smoke_host_llm runs the check section in every group that calls the host's
     # model server; airflow runs the container and task sections, langfuse the
     # langfuse section.
