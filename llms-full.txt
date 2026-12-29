@@ -44,7 +44,7 @@ Each command has its own section in the CLI reference, with its options and exam
 | [Metadata and Lineage](https://jaehyeon.me/odctl/latest/profiles/metadata-and-lineage/index.md)               | OpenMetadata, Marquez                                                                                                     |
 | [Observability](https://jaehyeon.me/odctl/latest/profiles/observability/index.md)                             | grafana/otel-lgtm (OpenTelemetry Collector, Prometheus, Tempo, Loki, Grafana)                                             |
 | [Storage and Catalog](https://jaehyeon.me/odctl/latest/profiles/storage-and-catalog/index.md)                 | PostgreSQL 19 with pgvector, pg_textsearch and PostGIS, SeaweedFS (S3), Iceberg REST catalog, Valkey Bundle, Apache Fluss |
-| [AI Engineering](https://jaehyeon.me/odctl/latest/profiles/ai-engineering/index.md)                           | Langfuse                                                                                                                  |
+| [AI Engineering](https://jaehyeon.me/odctl/latest/profiles/ai-engineering/index.md)                           | Langfuse, ag-ui-kit                                                                                                       |
 
 Kafka Connect comes with a set of connectors, such as the Iceberg sink and the Debezium PostgreSQL source. [Kafka Connect](https://jaehyeon.me/odctl/latest/guides/kafka-connect/index.md) lists them all.
 
@@ -59,6 +59,7 @@ Kafka Connect comes with a set of connectors, such as the Iceberg sink and the D
 
 - [benchtop](https://github.com/jaehyeon-kim/benchtop): data engineering and machine learning projects, each run from a cold clone on odctl.
 - [desflow](https://github.com/jaehyeon-kim/desflow) ([docs](https://jaehyeon.me/desflow/)): a SimPy library for simulations that stream to Kafka, PostgreSQL, Redis and Iceberg.
+- [ag-ui-kit](https://github.com/jaehyeon-kim/ag-ui-kit) ([docs](https://jaehyeon.me/ag-ui-kit/)): chat interfaces for AI agents, on the web and in the terminal.
 - [agentic-analytics-system](https://github.com/jaehyeon-kim/agentic-analytics-system): conversational analytics over an Iceberg lakehouse.
 
 Blog posts about odctl and these projects are tagged [odctl](https://jaehyeon.me/tags/odctl/) on jaehyeon.me.
@@ -152,7 +153,7 @@ It prints `Teardown complete.` The data inside the containers goes with them, as
 
 ## Code in the Guides
 
-Every command and file in these pages is kept in the repository under [`docs/snippets`](https://github.com/jaehyeon-kim/odctl/tree/v1.15.0/docs/snippets), one folder per topic, and the end-to-end tests run it on every release. A code block whose title names a file is a copy of that file, or of the section after the colon. The links on the published site point at the release that the docs describe.
+Every command and file in these pages is kept in the repository under [`docs/snippets`](https://github.com/jaehyeon-kim/odctl/tree/v1.16.0/docs/snippets), one folder per topic, and the end-to-end tests run it on every release. A code block whose title names a file is a copy of that file, or of the section after the colon. The links on the published site point at the release that the docs describe.
 
 ## Use It with an AI Assistant
 
@@ -406,16 +407,16 @@ A service that calls a model server on the host, such as Ollama or LM Studio, re
 
 ## Where Data Lives
 
-Most services keep their data inside their containers. PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper are the exception: their images declare data volumes, so Docker gives each of these containers unnamed volumes, which a recreate passes on to the new container. The Kafka image declares three volumes too, so `kafka`, `kafka-1` to `kafka-3` and `connect` get unnamed volumes. Kafka keeps its topics in `/tmp/kafka-logs` inside the container, not in those volumes, so a recreate loses a topic's data. Label Studio keeps its uploaded files in the named volume `label-studio-data`.
+Most services keep their data inside their containers. PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper are the exception: their images declare data volumes, so Docker gives each of these containers unnamed volumes, which a recreate passes on to the new container. The Kafka image declares three volumes too, so `kafka`, `kafka-1` to `kafka-3` and `connect` get unnamed volumes. Kafka keeps its topics in `/tmp/kafka-logs` inside the container, not in those volumes, so a recreate loses a topic's data. Label Studio keeps its uploaded files in the named volume `label-studio-data`, and ag-ui-kit its conversations in `ag-ui-kit-data`.
 
-| Command                | Containers                                                                                                                                                                                                 | Your data                                                                                                                                                           |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `odctl restart`        | kept                                                                                                                                                                                                       | kept                                                                                                                                                                |
-| `odctl recreate`       | replaced                                                                                                                                                                                                   | lost, except in PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper, which keep their volumes, and Label Studio's files in `label-studio-data` |
-| `odctl down`           | removed                                                                                                                                                                                                    | lost, except Label Studio's files in `label-studio-data`; the unnamed volumes stay on disk, unused                                                                  |
-| `odctl down --volumes` | removed, with the unnamed volumes and the profile's named volumes such as `spark-events-data` and `label-studio-data`. The `odctl-shared-deps` volume is removed too once no other profile has a container | lost                                                                                                                                                                |
+| Command                | Containers                                                                                                                                                                                                                   | Your data                                                                                                                                                                                                  |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `odctl restart`        | kept                                                                                                                                                                                                                         | kept                                                                                                                                                                                                       |
+| `odctl recreate`       | replaced                                                                                                                                                                                                                     | lost, except in PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper, which keep their volumes, Label Studio's files in `label-studio-data`, and the conversations in `ag-ui-kit-data` |
+| `odctl down`           | removed                                                                                                                                                                                                                      | lost, except Label Studio's files in `label-studio-data` and the conversations in `ag-ui-kit-data`; the unnamed volumes stay on disk, unused                                                               |
+| `odctl down --volumes` | removed, with the unnamed volumes and the profile's named volumes such as `spark-events-data`, `label-studio-data` and `ag-ui-kit-data`. The `odctl-shared-deps` volume is removed too once no other profile has a container | lost                                                                                                                                                                                                       |
 
-A database, a bucket, a topic or an Iceberg table therefore lasts until its profile stops, and every `odctl up` is a clean start, except for Label Studio's files in `label-studio-data`. `odctl down --volumes` in place of `odctl down` also frees the disk the unnamed volumes hold. It removes only the volumes of the containers it stops, so a later `odctl down --volumes` does not remove the unnamed volumes a plain `odctl down` left; `docker volume prune` removes them, with every other unused unnamed volume on the machine. The `odctl-shared-deps` volume holds only jars, so keeping it makes the next start faster.
+A database, a bucket, a topic or an Iceberg table therefore lasts until its profile stops, and every `odctl up` is a clean start, except for Label Studio's files in `label-studio-data` and the conversations in `ag-ui-kit-data`. `odctl down --volumes` in place of `odctl down` also frees the disk the unnamed volumes hold. It removes only the volumes of the containers it stops, so a later `odctl down --volumes` does not remove the unnamed volumes a plain `odctl down` left; `docker volume prune` removes them, with every other unused unnamed volume on the machine. The `odctl-shared-deps` volume holds only jars, so keeping it makes the next start faster.
 
 The Spark containers (`spark-master`, the workers and `spark-history`) share the `spark-events-data` volume for Spark's event logs. Docker keeps that volume in memory, so it holds nothing once the stack is down.
 
@@ -429,7 +430,7 @@ Three profiles read their code from a SeaweedFS bucket, so uploading a file depl
 
 ## Which Images Run
 
-Most services run their project's official image, pinned to an exact version; [desflow](https://jaehyeon.me/odctl/latest/guides/desflow/index.md) is the exception below. odctl builds seven images of its own and publishes them to `ghcr.io/jaehyeon-kim/odctl/`:
+Most services run their project's official image, pinned to an exact version; [desflow](https://jaehyeon.me/odctl/latest/guides/desflow/index.md) and [ag-ui-kit](https://jaehyeon.me/odctl/latest/guides/ag-ui-kit/index.md) are the exceptions below. odctl builds seven images of its own and publishes them to `ghcr.io/jaehyeon-kim/odctl/`:
 
 | Image      | Contents                                                                                                                                                  |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -455,7 +456,7 @@ It prints `Fetching images for` each compose file, a `Pulled` line for each imag
 odctl up catalog --pull
 ```
 
-The desflow image is the one image with no version in the compose files. `DESFLOW_VERSION` in `.env` or in the shell fixes its version, and while it is empty, `odctl up` of a desflow profile runs the newest release, whose number it reads from PyPI. It never runs a `latest` tag, because Docker does not pull a tag it already has. [Choose the Version](https://jaehyeon.me/odctl/latest/guides/desflow/#choose-the-version) says what happens without a network, and why an older version needs a new database.
+The desflow and ag-ui-kit images are the two with no version in the compose files. `DESFLOW_VERSION` and `AG_UI_KIT_VERSION` in `.env` or in the shell fix their versions. While one is empty, `odctl up` of its profile runs the newest release, whose number it reads from PyPI. It never runs a `latest` tag, because Docker does not pull a tag it already has. [Choose the Version](https://jaehyeon.me/odctl/latest/guides/desflow/#choose-the-version) says what happens without a network, and why an older version of desflow needs a new database.
 
 ## Workspace
 
@@ -490,18 +491,18 @@ odctl --workspace ./.odctl ps catalog
 
 `odctl init` copies everything odctl runs into `.odctl`. It copies each top-level file or folder that is missing. A folder that exists gets no new files, and `.env` is written only when it is missing or with `--force`. Running it again therefore keeps your edits.
 
-| File                                | What to change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `compose-*.yml`                     | Host ports, memory limits and environment variables of each service                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `registry.yml`                      | The profiles, their compose files and their dependencies                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `.env`                              | `TAG`, the time zone of the services that read it (`TZ`, `UTC` by default), the version of the desflow image (`DESFLOW_VERSION`, empty for the newest release), extra Python packages for Airflow (`_AIRFLOW_PIP_DEPS`), the MLflow services (`_MLOPS_PIP_DEPS`), the OpenMetadata ingestion container (`_METADATA_PIP_DEPS`), where Airflow sends its OpenLineage events (`AIRFLOW_OPENLINEAGE_TRANSPORT`, empty by default, so Airflow sends none; [Lineage from Airflow](https://jaehyeon.me/odctl/latest/guides/lineage/#lineage-from-airflow) sets it), whether OpenMetadata's AutoPilot creates default agents for a service added in its UI (`METADATA_AUTOPILOT`, off by default), the model the MLflow model server serves (`MODEL_URI`), the address of a model server on the host as the containers reach it (`LLM_BASE_URL`, empty for Ollama on the host), the model the services call on it by default (`LLM_MODEL`, empty by default, so Trino starts without its `ai` catalog), and whether odctl maps `host.docker.internal` to the host (`ODCTL_HOST_GATEWAY`, off by default; [Host Model Access](https://jaehyeon.me/odctl/latest/guides/local-models/index.md)) |
-| `grafana/dashboards/`               | The Grafana dashboard for each service                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `grafana/alerting/`                 | Grafana alert rules, contact points and notification policies, loaded at start                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `trino/rules.json`                  | Trino's file-based access control                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `trino/config.properties`           | Trino's server settings, such as `query.max-length`, the longest SQL text it accepts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `evidently/config.yaml`             | The Evidently server's settings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `openmetadata/connector_sync.py`    | How the ingestion container copies custom connectors from S3                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `openmetadata/openmetadata_init.py` | How the `openmetadata-init` service sets AutoPilot from `METADATA_AUTOPILOT` and gives the steward and viewer logins their roles                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| File                                | What to change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compose-*.yml`                     | Host ports, memory limits and environment variables of each service                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `registry.yml`                      | The profiles, their compose files and their dependencies                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `.env`                              | `TAG`, the time zone of the services that read it (`TZ`, `UTC` by default), the version of the desflow image (`DESFLOW_VERSION`, empty for the newest release) and of the ag-ui-kit image (`AG_UI_KIT_VERSION`, the same), the agent of ag-ui-kit's web chat (`AG_UI_KIT_AGENT`, empty for the example agent; [Connect Your Own Agent](https://jaehyeon.me/odctl/latest/guides/ag-ui-kit/#connect-your-own-agent)), extra Python packages for Airflow (`_AIRFLOW_PIP_DEPS`), the MLflow services (`_MLOPS_PIP_DEPS`), the OpenMetadata ingestion container (`_METADATA_PIP_DEPS`), where Airflow sends its OpenLineage events (`AIRFLOW_OPENLINEAGE_TRANSPORT`, empty by default, so Airflow sends none; [Lineage from Airflow](https://jaehyeon.me/odctl/latest/guides/lineage/#lineage-from-airflow) sets it), whether OpenMetadata's AutoPilot creates default agents for a service added in its UI (`METADATA_AUTOPILOT`, off by default), the model the MLflow model server serves (`MODEL_URI`), the address of a model server on the host as the containers reach it (`LLM_BASE_URL`, empty for Ollama on the host), the model the services call on it by default (`LLM_MODEL`, empty by default, so Trino starts without its `ai` catalog), and whether odctl maps `host.docker.internal` to the host (`ODCTL_HOST_GATEWAY`, off by default; [Host Model Access](https://jaehyeon.me/odctl/latest/guides/local-models/index.md)) |
+| `grafana/dashboards/`               | The Grafana dashboard for each service                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `grafana/alerting/`                 | Grafana alert rules, contact points and notification policies, loaded at start                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `trino/rules.json`                  | Trino's file-based access control                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `trino/config.properties`           | Trino's server settings, such as `query.max-length`, the longest SQL text it accepts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `evidently/config.yaml`             | The Evidently server's settings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `openmetadata/connector_sync.py`    | How the ingestion container copies custom connectors from S3                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `openmetadata/openmetadata_init.py` | How the `openmetadata-init` service sets AutoPilot from `METADATA_AUTOPILOT` and gives the steward and viewer logins their roles                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 ### Apply a Change
 
@@ -528,7 +529,7 @@ A project that pins `odctl>=1.0,<2` keeps working, because every 1.x release kee
 - The profile names, such as `kafka-lite` ([Profiles](#profiles)).
 - The host ports that the services publish ([How You Reach a Service](#how-you-reach-a-service)).
 - The `.env` keys that odctl reads from the shell or `.odctl/.env` ([Customise It](#customise-it)).
-- The names of the named volumes, `odctl-shared-deps`, `spark-events-data` and `label-studio-data`, and which services keep their data in a volume ([Where Data Lives](#where-data-lives)).
+- The names of the named volumes, `odctl-shared-deps`, `spark-events-data`, `label-studio-data` and `ag-ui-kit-data`, and which services keep their data in a volume ([Where Data Lives](#where-data-lives)).
 - The files `odctl init` copies into `.odctl` ([Workspace](#workspace)).
 - The keys of the `--json` output of `list`, `explain`, `ps`, `info` and `check llm` ([JSON Output](https://jaehyeon.me/odctl/latest/json-output/index.md)).
 - The names of the MCP tools and of their parameters ([MCP Server](https://jaehyeon.me/odctl/latest/guides/mcp-server/index.md)).
@@ -609,9 +610,10 @@ A profile is what `odctl up` starts. These pages are generated from `registry.ym
 
 ## [AI Engineering](https://jaehyeon.me/odctl/latest/profiles/ai-engineering/index.md)
 
-| Profile                                                                          | Technology | Description                                           |
-| -------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------- |
-| [`langfuse`](https://jaehyeon.me/odctl/latest/profiles/ai-engineering/#langfuse) | Langfuse   | Tracing and evaluation of LLM and agent applications. |
+| Profile                                                                            | Technology | Description                                                                                               |
+| ---------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------- |
+| [`langfuse`](https://jaehyeon.me/odctl/latest/profiles/ai-engineering/#langfuse)   | Langfuse   | Tracing and evaluation of LLM and agent applications (Langfuse), and a web chat for an agent (ag-ui-kit). |
+| [`ag-ui-kit`](https://jaehyeon.me/odctl/latest/profiles/ai-engineering/#ag-ui-kit) | ag-ui-kit  | Tracing and evaluation of LLM and agent applications (Langfuse), and a web chat for an agent (ag-ui-kit). |
 
 # AI Engineering
 
@@ -642,6 +644,35 @@ Depends on: `postgres`, `storage`, `ch-lite`, `valkey`. `odctl up langfuse` also
 | ----------------- | --------------------------------- | -------------------- | ------------ |
 | `langfuse-web`    | `langfuse/langfuse:4.72.0`        | `3005:3000`          | `2g`         |
 | `langfuse-worker` | `langfuse/langfuse-worker:4.72.0` | none                 | `2g`         |
+
+## ag-ui-kit
+
+Profiles: `ag-ui-kit`. Stack `aieng`, defined in `compose-aieng.yml`.
+
+### ag-ui-kit
+
+Depends on: `deps`. `odctl up ag-ui-kit` also starts: `deps`.
+
+```text
+• Web chat (Credentials: user / password):
+  - External (host): http://127.0.0.1:8091
+  - Internal (Docker): http://ag-ui-kit:8080
+• Example agent shop-assistant, which answers questions about the orders
+  of a shop at http://shop-assistant:8000/ inside Docker. It calls the
+  model in LLM_MODEL on the model server at LLM_BASE_URL, both in .env.
+  Without LLM_MODEL it answers which key to set.
+• Your own agent: set AG_UI_KIT_AGENT in .env to its AG-UI endpoint, such
+  as http://host.docker.internal:8000/ for an agent on your machine.
+• Conversations stay in the volume ag-ui-kit-data, which
+  `odctl down ag-ui-kit --volumes` removes.
+• AG_UI_KIT_VERSION in .env fixes the version, 0.4.0 or later. Empty means
+  the newest release at each `odctl up`.
+```
+
+| Service          | Image                                                | Host:container ports | Memory limit |
+| ---------------- | ---------------------------------------------------- | -------------------- | ------------ |
+| `ag-ui-kit`      | `ghcr.io/jaehyeon-kim/ag-ui-kit:<ag-ui-kit version>` | `8091:8080`          | `512m`       |
+| `shop-assistant` | `ghcr.io/jaehyeon-kim/ag-ui-kit:<ag-ui-kit version>` | none                 | `512m`       |
 
 # Analytics
 
@@ -1387,20 +1418,21 @@ ______________________________________________________________________
 
 ## ML and AI
 
-| Guide                                                                                             | What it shows                                                                                                      |
-| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| [Feast with Iceberg](https://jaehyeon.me/odctl/latest/guides/feast-iceberg/index.md)              | a feature store with its offline store on Iceberg and its online store on Valkey                                   |
-| [Keep Feast Features Fresh](https://jaehyeon.me/odctl/latest/guides/feast-refresh/index.md)       | a DAG that materialises on a schedule, and pushes over HTTP and from Flink SQL                                     |
-| [Feast Vector Retrieval](https://jaehyeon.me/odctl/latest/guides/feast-vector-retrieval/index.md) | the stored rows whose embeddings are nearest to a query embedding, served by `feast-vector` over HTTP and MCP      |
-| [MLflow](https://jaehyeon.me/odctl/latest/guides/mlflow/index.md)                                 | runs and models in the tracking server, and a registered model scored over HTTP                                    |
-| [MLflow Webhooks](https://jaehyeon.me/odctl/latest/guides/mlflow-webhooks/index.md)               | a receiver that gets each event of the model registry and checks its signature                                     |
-| [MLflow AI Gateway](https://jaehyeon.me/odctl/latest/guides/mlflow-gateway/index.md)              | a budget for model calls, and an endpoint for a model on your machine                                              |
-| [Evidently Reports](https://jaehyeon.me/odctl/latest/guides/evidently-reports/index.md)           | data drift and data quality reports pushed to the Evidently UI                                                     |
-| [Label Studio](https://jaehyeon.me/odctl/latest/guides/label-studio/index.md)                     | a labelling project, its tasks and labels, and the labels loaded into PostgreSQL                                   |
-| [Hybrid Search](https://jaehyeon.me/odctl/latest/guides/hybrid-search/index.md)                   | vector search and BM25 keyword ranking in PostgreSQL, and their rankings combined                                  |
-| [Valkey](https://jaehyeon.me/odctl/latest/guides/valkey/index.md)                                 | the Valkey Bundle, with its modules for JSON documents, Bloom filters and vector search                            |
-| [Langfuse](https://jaehyeon.me/odctl/latest/guides/langfuse/index.md)                             | traces and evaluations of an application built on an LLM                                                           |
-| [Host Model Access](https://jaehyeon.me/odctl/latest/guides/local-models/index.md)                | Airflow, Spark, Flink, MLflow, Langfuse, Trino and Metabase calling a model server on your machine, such as Ollama |
+| Guide                                                                                             | What it shows                                                                                                                 |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| [Feast with Iceberg](https://jaehyeon.me/odctl/latest/guides/feast-iceberg/index.md)              | a feature store with its offline store on Iceberg and its online store on Valkey                                              |
+| [Keep Feast Features Fresh](https://jaehyeon.me/odctl/latest/guides/feast-refresh/index.md)       | a DAG that materialises on a schedule, and pushes over HTTP and from Flink SQL                                                |
+| [Feast Vector Retrieval](https://jaehyeon.me/odctl/latest/guides/feast-vector-retrieval/index.md) | the stored rows whose embeddings are nearest to a query embedding, served by `feast-vector` over HTTP and MCP                 |
+| [MLflow](https://jaehyeon.me/odctl/latest/guides/mlflow/index.md)                                 | runs and models in the tracking server, and a registered model scored over HTTP                                               |
+| [MLflow Webhooks](https://jaehyeon.me/odctl/latest/guides/mlflow-webhooks/index.md)               | a receiver that gets each event of the model registry and checks its signature                                                |
+| [MLflow AI Gateway](https://jaehyeon.me/odctl/latest/guides/mlflow-gateway/index.md)              | a budget for model calls, and an endpoint for a model on your machine                                                         |
+| [Evidently Reports](https://jaehyeon.me/odctl/latest/guides/evidently-reports/index.md)           | data drift and data quality reports pushed to the Evidently UI                                                                |
+| [Label Studio](https://jaehyeon.me/odctl/latest/guides/label-studio/index.md)                     | a labelling project, its tasks and labels, and the labels loaded into PostgreSQL                                              |
+| [Hybrid Search](https://jaehyeon.me/odctl/latest/guides/hybrid-search/index.md)                   | vector search and BM25 keyword ranking in PostgreSQL, and their rankings combined                                             |
+| [Valkey](https://jaehyeon.me/odctl/latest/guides/valkey/index.md)                                 | the Valkey Bundle, with its modules for JSON documents, Bloom filters and vector search                                       |
+| [Langfuse](https://jaehyeon.me/odctl/latest/guides/langfuse/index.md)                             | traces and evaluations of an application built on an LLM                                                                      |
+| [ag-ui-kit](https://jaehyeon.me/odctl/latest/guides/ag-ui-kit/index.md)                           | a web chat for an example agent and for an agent of your own                                                                  |
+| [Host Model Access](https://jaehyeon.me/odctl/latest/guides/local-models/index.md)                | Airflow, Spark, Flink, MLflow, Langfuse, ag-ui-kit, Trino and Metabase calling a model server on your machine, such as Ollama |
 
 ## Metadata and Operations
 
@@ -6470,6 +6502,213 @@ odctl down langfuse telemetry
 
 This removes the containers of the profiles and the data in them. The profiles that they depend on keep running; `odctl down --all` stops everything. [Where Data Lives](https://jaehyeon.me/odctl/latest/how-it-works/#where-data-lives) says what each command keeps.
 
+# Chat with an Agent in ag-ui-kit
+
+An agent is a program that lets a language model call tools, such as a database query. [ag-ui-kit](https://github.com/jaehyeon-kim/ag-ui-kit) gives an agent a web chat. The chat works with any agent that speaks [AG-UI](https://docs.ag-ui.com/), an open protocol between an agent and its user interface. Pydantic AI, LangGraph, CrewAI, Google ADK and other agent frameworks support it.
+
+The `ag-ui-kit` profile runs two containers and starts one other profile, `deps`, which creates the `odctl` network:
+
+| Container        | What it does                                                               |
+| ---------------- | -------------------------------------------------------------------------- |
+| `ag-ui-kit`      | the web chat, which keeps the conversations in the volume `ag-ui-kit-data` |
+| `shop-assistant` | an example agent, which answers questions about the orders of a shop       |
+
+This guide builds on [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/index.md) and [Host Model Access](https://jaehyeon.me/odctl/latest/guides/local-models/index.md). Run the commands in the folder that holds your `.odctl` workspace. Start the profile:
+
+```bash
+odctl up ag-ui-kit
+```
+
+| Endpoint                                                  | Address                       |
+| --------------------------------------------------------- | ----------------------------- |
+| Web chat from the host (user `user`, password `password`) | `http://127.0.0.1:8091`       |
+| Web chat inside the `odctl` network                       | `http://ag-ui-kit:8080`       |
+| Example agent inside the `odctl` network                  | `http://shop-assistant:8000/` |
+
+## Chat with the Example Agent
+
+The example agent needs a model that can call tools. Without one, it answers which setting is missing. `LLM_MODEL` in `.odctl/.env` names the model, and `LLM_BASE_URL` the server, which is Ollama on your machine unless you change it. This uses `qwen3:4b`, which `ollama pull qwen3:4b` downloads:
+
+```bash
+sed -i.bak 's|^LLM_MODEL=.*|LLM_MODEL="qwen3:4b"|' .odctl/.env
+odctl recreate ag-ui-kit
+```
+
+Open `http://127.0.0.1:8091`, log in as `user` with the password `password`, and send "Which orders are late? Cancel order 1042.". The agent lists the orders, and asks before it cancels one:
+
+A small model can answer wrongly or leave out a step. A larger one is more reliable.
+
+## Connect Your Own Agent
+
+Save this agent as `agent.py`. It uses Pydantic AI, and its one tool lists the databases of odctl's PostgreSQL:
+
+```python
+"""An agent on your machine that looks into odctl's PostgreSQL, and speaks AG-UI."""
+
+import os
+
+import psycopg
+import uvicorn
+from pydantic_ai import Agent
+from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.providers.openai import OpenAIProvider
+from pydantic_ai.ui.ag_ui import AGUIAdapter
+from starlette.applications import Starlette
+from starlette.routing import Route
+
+# Ollama on this machine. The agent runs outside Docker, so it uses 127.0.0.1.
+MODEL_SERVER = os.environ.get("MODEL_SERVER", "http://127.0.0.1:11434/v1")
+MODEL = os.environ.get("MODEL", "qwen3:4b")
+DATABASE = "postgresql://user:password@127.0.0.1:5432/odctl"
+
+agent = Agent(
+    OpenAIChatModel(
+        MODEL, provider=OpenAIProvider(base_url=MODEL_SERVER, api_key="none")
+    ),
+    instructions="You answer questions about the databases of a PostgreSQL server.",
+)
+
+
+@agent.tool_plain
+def list_databases() -> list[str]:
+    """List the databases of the PostgreSQL server."""
+    with psycopg.connect(DATABASE) as connection:
+        rows = connection.execute("SELECT datname FROM pg_database ORDER BY datname")
+        return [name for (name,) in rows]
+
+
+async def run(request):
+    """Answer one message of the chat."""
+    return await AGUIAdapter.dispatch_request(request, agent=agent)
+
+
+app = Starlette(routes=[Route("/", run, methods=["POST"])])
+
+if __name__ == "__main__":
+    # 0.0.0.0 lets a container reach the agent on Linux too
+    uvicorn.run(app, host="0.0.0.0", port=8000)
+```
+
+Start PostgreSQL with `odctl up postgres`, then run the agent in a terminal of its own:
+
+```bash
+uv run --with "pydantic-ai-slim[openai,ag-ui]>=2.84,<3" --with "uvicorn>=0.58,<1" \
+  --with "psycopg[binary]>=3.2,<4" python agent.py
+```
+
+`AG_UI_KIT_AGENT` in `.odctl/.env` holds the address of the agent as a container reaches it. An agent on your machine is at `host.docker.internal`, and one in a container on the `odctl` network at the name of the container, such as `http://my-agent:8000/`. Point the chat to the agent in the other terminal:
+
+```bash
+sed -i.bak 's|^AG_UI_KIT_AGENT=.*|AG_UI_KIT_AGENT="http://host.docker.internal:8000/"|' .odctl/.env
+odctl recreate ag-ui-kit
+```
+
+Ask "Which databases are there?". The agent calls its tool and names them, such as `odctl` and `airflow`.
+
+On Linux, set `ODCTL_HOST_GATEWAY` to `true` first, as [Host Model Access](https://jaehyeon.me/odctl/latest/guides/local-models/#set-it-up-for-your-platform) describes. The agent listens on `0.0.0.0`, so other computers on your network can reach it too. Keep your firewall closed to port 8000 if that matters.
+
+Empty `AG_UI_KIT_AGENT` again to go back to the example agent.
+
+## Change the Look, the Login and the Headers
+
+ag-ui-kit reads its settings from variables, and the profile sets the ones above. Add others under `environment` of the service `ag-ui-kit` in `.odctl/compose-aieng.yml`:
+
+| Variable                                    | Sets                                                                                                                                                       |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AG_UI_KIT_TITLE`                           | the title of the chat, which is Chat without it                                                                                                            |
+| `AG_UI_KIT_LOGO`                            | the web address of a picture before the title, or its path in the container                                                                                |
+| `AG_UI_KIT_COLORS`, `AG_UI_KIT_DARK_COLORS` | colours by role, such as `primary=#0f766e`, for the light and the dark mode                                                                                |
+| `AG_UI_KIT_MODE`                            | `light`, `dark`, or `system` for the mode of the browser                                                                                                   |
+| `AG_UI_KIT_HEADERS`                         | the headers of each request to the agent, such as a token, one `Name: value` a line                                                                        |
+| `AG_UI_KIT_USER`, `AG_UI_KIT_PASSWORD`      | the login, `user` and `password` in odctl                                                                                                                  |
+| `AG_UI_KIT_USERS`                           | the path in the container of a file with a line `name:password` for each user, in place of the one login; each user then sees only their own conversations |
+
+This example gives the chat a title and a colour, and sends a token to your agent. You can also make the change in an editor:
+
+```bash
+# Adds a title, a colour and a header for the agent to the chat's variables.
+python3 - <<'PY'
+from pathlib import Path
+
+file = Path(".odctl/compose-aieng.yml")
+line = "      AG_UI_KIT_USER: user\n"
+more = """      AG_UI_KIT_TITLE: Database Assistant
+      AG_UI_KIT_COLORS: primary=#0f766e
+      AG_UI_KIT_HEADERS: "Authorization: Bearer my-token"
+"""
+file.write_text(file.read_text().replace(line, line + more, 1))
+PY
+odctl recreate ag-ui-kit
+```
+
+A file, such as a logo or the list of users, has to be mounted into the container: add a line such as `- ./users.txt:/run/users.txt:ro` under `volumes`, with the path beginning at `.odctl`.
+
+## Keep and Remove Conversations
+
+The list on the left of the chat holds your earlier conversations. They are in the volume `ag-ui-kit-data`, so they stay when the containers are replaced:
+
+```bash
+# Removes the containers and starts new ones. The conversations are still there.
+odctl down ag-ui-kit
+odctl up ag-ui-kit
+```
+
+`--volumes` removes them:
+
+```bash
+# Removes the containers and the volume with the conversations.
+odctl down ag-ui-kit --volumes
+```
+
+## Choose the Version
+
+`AG_UI_KIT_VERSION` works as `DESFLOW_VERSION` does for desflow. While it is empty, `odctl up`, `odctl pull` and `odctl recreate` use the newest release, whose number they read from PyPI. A version in `.odctl/.env` or in the shell fixes it. The first version with an image is 0.4.0. [Choose the Version](https://jaehyeon.me/odctl/latest/guides/desflow/#choose-the-version) in the desflow guide describes what happens when PyPI does not answer.
+
+This shows the image that one version would run, without starting it:
+
+```bash
+AG_UI_KIT_VERSION=0.4.0 odctl explain ag-ui-kit | grep jaehyeon-kim/ag-ui-kit
+```
+
+## Runnable Example
+
+The image also holds the Python package, so a script can talk to the agent without a browser. Save this file as `example.sh`, start the profile, and run it with `bash example.sh`:
+
+```bash
+# Sends one message to the agent of the web chat, without a browser, and prints the
+# answer. Start the chat with `odctl up ag-ui-kit` first, then run `bash example.sh`.
+docker exec -i ag-ui-kit python - <<'PY'
+import asyncio
+import os
+
+from ag_ui_kit import ChatSession
+
+
+async def main():
+    # The chat reads the address of its agent from the same variable
+    session = ChatSession(os.environ["AG_UI_KIT_AGENT"])
+    await session.send("Which orders are late?")
+    print(session.items[-1].text)
+
+
+asyncio.run(main())
+PY
+```
+
+It prints the agent's answer. Without a model, the answer of the example agent starts like this:
+
+```text
+I have no language model yet. Set `LLM_MODEL` to the name of a model, such as `qwen3:4b`
+```
+
+## Clean Up
+
+```bash
+odctl down ag-ui-kit
+```
+
+This removes the containers and keeps the conversations. PostgreSQL keeps running if you started it; `odctl down --all` stops everything. [Where Data Lives](https://jaehyeon.me/odctl/latest/how-it-works/#where-data-lives) says what each command keeps.
+
 # Host Model Access
 
 A language model can run on your machine, outside Docker, in a server such as Ollama, LM Studio or llama.cpp's server. The services of the stack that run your code or call a model reach that server at `host.docker.internal`, and read its address from `LLM_BASE_URL`. The model server stays on the host because containers on macOS cannot use the Mac's GPU, and GPU access in containers differs by platform. Any server with an OpenAI-compatible API works. The end-to-end tests run the commands below on every release, against a small stand-in server on the runner.
@@ -6567,6 +6806,7 @@ These services get `LLM_BASE_URL` and `LLM_MODEL`, and the host gateway when the
 - the Flink `jobmanager`, where the SQL client and job clients run, and the task managers;
 - `mlflow` and `mlflow-serve`;
 - `langfuse-web` and `langfuse-worker`;
+- `shop-assistant`, the example agent of [ag-ui-kit](https://jaehyeon.me/odctl/latest/guides/ag-ui-kit/index.md);
 - `trino`, for its `ai` catalog;
 - `metabase`, for its AI features, which gets `LLM_BASE_URL` only, because Metabase picks the model in its own settings.
 
@@ -7688,7 +7928,7 @@ odctl up telemetry
 
 ## See the Shipped Rule
 
-The shipped rule is [`airflow.yaml`](https://github.com/jaehyeon-kim/odctl/blob/v1.15.0/src/odctl/resources/grafana/alerting/airflow.yaml) in `.odctl/grafana/alerting/`. Grafana loads every file in that folder when it starts, so restart `telemetry` after you add or edit a file. Grafana marks these rules Provisioned and does not let you edit them in its UI. This lists the rules that Grafana loaded:
+The shipped rule is [`airflow.yaml`](https://github.com/jaehyeon-kim/odctl/blob/v1.16.0/src/odctl/resources/grafana/alerting/airflow.yaml) in `.odctl/grafana/alerting/`. Grafana loads every file in that folder when it starts, so restart `telemetry` after you add or edit a file. Grafana marks these rules Provisioned and does not let you edit them in its UI. This lists the rules that Grafana loaded:
 
 ```bash
 # Title of each alert rule that Grafana loaded.
@@ -8437,6 +8677,7 @@ An MCP server offers a service to an AI assistant as tools. Some services have o
 | Valkey               | `127.0.0.1:6379`                                                                                | `valkey-cli` in `valkey`                                                                             | none                                                                                               |
 | Apache Fluss         | `127.0.0.1:9123`, for its Java client and Flink                                                 | none: use [Flink SQL](https://jaehyeon.me/odctl/latest/guides/fluss/index.md)                        | none                                                                                               |
 | Langfuse             | `http://127.0.0.1:3005/api/public`                                                              | none in the containers                                                                               | [built in](https://jaehyeon.me/odctl/latest/guides/langfuse/#connect-an-ai-assistant)              |
+| ag-ui-kit            | none: it is a web chat at `http://127.0.0.1:8091`                                               | `ag-ui-kit` in `ag-ui-kit`                                                                           | [on your machine](https://github.com/jaehyeon-kim/ag-ui-kit), to build an interface                |
 
 An assistant that is connected to a service can change it as you can. Kafka UI's tools delete topics and Langfuse's delete datasets, so let your assistant ask before it calls a tool that changes something. ClickHouse's server only reads unless you allow more.
 
@@ -9552,6 +9793,19 @@ I use odctl in my own projects: [desflow](https://jaehyeon.me/desflow/) starts t
 # Changelog
 
 Each release, newest first: what changed, then under Upgrading what to change in commands, workspaces or clients that use the previous release. Releases up to 1.0.2 are described on [GitHub Releases](https://github.com/jaehyeon-kim/odctl/releases).
+
+## Version 1.16.0
+
+A new profile runs a web chat for an agent.
+
+- `ag-ui-kit` runs the web chat of [ag-ui-kit](https://github.com/jaehyeon-kim/ag-ui-kit) on port 8091, with an example agent. The chat works with any agent that speaks AG-UI, on your machine or in a container, and keeps its conversations in the volume `ag-ui-kit-data` ([Chat with an Agent in ag-ui-kit](https://jaehyeon.me/odctl/latest/guides/ag-ui-kit/index.md)).
+- The new `.env` key `AG_UI_KIT_AGENT` names the agent of the chat, and `AG_UI_KIT_VERSION` fixes the version of the image. While the version is empty, odctl uses the newest release, as it does for desflow.
+- `pg_textsearch` in the PostgreSQL image is 1.7.0. One BM25 index can cover several columns, and ranked queries with a filter are much faster.
+
+### Upgrading
+
+- A database with `pg_textsearch` keeps the old version of the extension until you run `ALTER EXTENSION pg_textsearch UPDATE;` in it. Its indexes need no rebuild. An older image cannot read an index that 1.7.0 has written to.
+- A workspace made by `odctl init` before 1.16.0 keeps its old compose files and `.env`, and has no `ag-ui-kit` profile. Run `odctl init --force` to copy the new files; it replaces your edits.
 
 ## Version 1.15.0
 
