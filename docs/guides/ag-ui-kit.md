@@ -39,7 +39,7 @@ Open `http://127.0.0.1:8091`, log in as `user` with the password `password`, and
 
 ![The gallery with the three examples and the uploaded app Databases](../images/ag-ui-kit.png){ .screenshot }
 
-- **Data:** the gallery loads it again at each start, with dates that end today or a few days ago. Changes that you made in an example are gone then.
+- **Data:** the gallery loads it again at each start, with dates that end today or yesterday. Changes that you made in an example are gone then.
 - **Ollama on Linux:** it listens only on `127.0.0.1` at first, which no container reaches. Start it with `OLLAMA_HOST=0.0.0.0 ollama serve`. The gallery says so when Ollama does not answer.
 - **Another model server:** `LLM_BASE_URL` names it, as [Host Model Access](local-models.md) describes. The gallery needs no `ODCTL_HOST_GATEWAY`.
 
