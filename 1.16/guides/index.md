@@ -59,7 +59,7 @@ ______________________________________________________________________
 | [Hybrid Search](https://jaehyeon.me/odctl/latest/guides/hybrid-search/index.md)                   | vector search and BM25 keyword ranking in PostgreSQL, and their rankings combined                                             |
 | [Valkey](https://jaehyeon.me/odctl/latest/guides/valkey/index.md)                                 | the Valkey Bundle, with its modules for JSON documents, Bloom filters and vector search                                       |
 | [Langfuse](https://jaehyeon.me/odctl/latest/guides/langfuse/index.md)                             | traces and evaluations of an application built on an LLM                                                                      |
-| [ag-ui-kit](https://jaehyeon.me/odctl/latest/guides/ag-ui-kit/index.md)                           | a web chat for an example agent and for an agent of your own                                                                  |
+| [Agent Chat](https://jaehyeon.me/odctl/latest/guides/ag-ui-kit/index.md)                          | a web chat for an example agent and for an agent of your own                                                                  |
 | [Host Model Access](https://jaehyeon.me/odctl/latest/guides/local-models/index.md)                | Airflow, Spark, Flink, MLflow, Langfuse, ag-ui-kit, Trino and Metabase calling a model server on your machine, such as Ollama |
 
 ## Metadata and Operations

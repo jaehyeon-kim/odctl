@@ -6,7 +6,7 @@ Each release, newest first: what changed, then under Upgrading what to change in
 
 A new profile runs a web chat for an agent.
 
-- `ag-ui-kit` runs the web chat of [ag-ui-kit](https://github.com/jaehyeon-kim/ag-ui-kit) on port 8091, with an example agent. The chat works with any agent that speaks AG-UI, on your machine or in a container, and keeps its conversations in the volume `ag-ui-kit-data` ([Chat with an Agent in ag-ui-kit](https://jaehyeon.me/odctl/latest/guides/ag-ui-kit/index.md)).
+- `ag-ui-kit` runs the web chat of [ag-ui-kit](https://github.com/jaehyeon-kim/ag-ui-kit) on port 8091, with an example agent. The chat works with any agent that speaks AG-UI, on your machine or in a container, and keeps its conversations in the volume `ag-ui-kit-data` ([Agent Chat with ag-ui-kit](https://jaehyeon.me/odctl/latest/guides/ag-ui-kit/index.md)).
 - The new `.env` key `AG_UI_KIT_AGENT` names the agent of the chat, and `AG_UI_KIT_VERSION` fixes the version of the image. While the version is empty, odctl uses the newest release, as it does for desflow.
 - `pg_textsearch` in the PostgreSQL image is 1.7.0. One BM25 index can cover several columns, and ranked queries with a filter are much faster.
 
