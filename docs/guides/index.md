@@ -61,7 +61,7 @@ Each guide starts the profiles one task needs, then shows how to use their servi
 | [Hybrid Search](hybrid-search.md) | vector search and BM25 keyword ranking in PostgreSQL, and their rankings combined |
 | [Valkey](valkey.md) | the Valkey Bundle, with its modules for JSON documents, Bloom filters and vector search |
 | [Langfuse](langfuse.md) | traces and evaluations of an application built on an LLM |
-| [ag-ui-kit](ag-ui-kit.md) | a web chat for an example agent and for an agent of your own |
+| [Agent Chat](ag-ui-kit.md) | a web chat for an example agent and for an agent of your own |
 | [Host Model Access](local-models.md) | Airflow, Spark, Flink, MLflow, Langfuse, ag-ui-kit, Trino and Metabase calling a model server on your machine, such as Ollama |
 
 ## Metadata and Operations

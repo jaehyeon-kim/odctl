@@ -1,4 +1,4 @@
-# Chat with an Agent in ag-ui-kit
+# Agent Chat with ag-ui-kit
 
 An agent is a program that lets a language model call tools, such as a database query. [ag-ui-kit](https://github.com/jaehyeon-kim/ag-ui-kit) gives an agent a web chat. The chat works with any agent that speaks [AG-UI](https://docs.ag-ui.com/), an open protocol between an agent and its user interface. Pydantic AI, LangGraph, CrewAI, Google ADK and other agent frameworks support it.
 
