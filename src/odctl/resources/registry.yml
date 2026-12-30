@@ -413,12 +413,12 @@ stacks:
 
   aieng:
     file: "compose-aieng.yml"
-    description: "Tracing and evaluation of LLM and agent applications (Langfuse), and a web chat for an agent (ag-ui-kit)."
+    description: "Tracing and evaluation of LLM and agent applications (Langfuse), and a gallery of agent apps (ag-ui-kit)."
     profiles: ["langfuse", "ag-ui-kit"]
     depends_on:
       langfuse: ["postgres", "storage", "ch-lite", "valkey"]
       ag-ui-kit: ["deps"]
-    role: "Langfuse traces and evaluates LLM and agent applications. Applications send traces over OTLP to langfuse-web, which stores each event in SeaweedFS and queues it in Valkey; langfuse-worker then writes it to ClickHouse. Users, projects and keys are kept on Postgres. ag-ui-kit is a web chat for any agent that speaks AG-UI, the protocol between an agent and its user interface."
+    role: "Langfuse traces and evaluates LLM and agent applications. Applications send traces over OTLP to langfuse-web, which stores each event in SeaweedFS and queues it in Valkey; langfuse-worker then writes it to ClickHouse. Users, projects and keys are kept on Postgres. ag-ui-kit serves a gallery of agent apps: three examples and the apps that users upload. Each app has a chat, and an agent that speaks AG-UI, the protocol between an agent and its user interface."
     usage:
       langfuse: |
         • Langfuse UI (Credentials: user@odctl.io / password):
@@ -434,16 +434,21 @@ stacks:
           Langfuse shows a trace at once, not up to 10 minutes later.
         • Starts ch-lite, so it cannot run beside ch-full.
       ag-ui-kit: |
-        • Web chat (Credentials: user / password):
+        • Gallery of agent apps (Credentials: user / password):
           - External (host): http://127.0.0.1:8091
           - Internal (Docker): http://ag-ui-kit:8080
-        • Example agent shop-assistant, which answers questions about the orders
-          of a shop at http://shop-assistant:8000/ inside Docker. It calls the
-          model in LLM_MODEL on the model server at LLM_BASE_URL, both in .env.
-          Without LLM_MODEL it answers which key to set.
-        • Your own agent: set AG_UI_KIT_AGENT in .env to its AG-UI endpoint, such
+        • Examples: Support Desk, Warehouse Operations and Delivery Dispatch. They
+          need PostgreSQL and a desflow server: `odctl up ag-ui-kit desflow-lite`.
+          Their data is loaded again at each start, with recent dates.
+        • Custom apps: upload a zip file on the page, or run
+          `ag-ui-kit apps upload <folder>`.
+        • Models: each app names its own in its app.yaml. The examples use
+          qwen3.5:4b of Ollama on your machine, which needs no key. For a model in
+          the cloud, set OPENAI_API_KEY, ANTHROPIC_API_KEY or GOOGLE_API_KEY in the
+          shell or in .env.
+        • An agent that already runs: AG_UI_KIT_AGENT holds its AG-UI endpoint, such
           as http://host.docker.internal:8000/ for an agent on your machine.
-        • Conversations stay in the volume ag-ui-kit-data, which
+        • Uploaded apps and conversations stay in the volume ag-ui-kit-data, which
           `odctl down ag-ui-kit --volumes` removes.
-        • AG_UI_KIT_VERSION in .env fixes the version, 0.4.0 or later. Empty means
-          the newest release at each `odctl up`.
+        • AG_UI_KIT_VERSION fixes the version, 0.6.0 or later. Empty means the newest
+          release at each `odctl up`.

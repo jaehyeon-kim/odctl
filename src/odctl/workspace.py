@@ -114,23 +114,32 @@ ENV_FILE: Tuple[Tuple[Tuple[Tuple[str, ...], str, Optional[str]], ...], ...] = (
     (
         (
             (
-                "ag-ui-kit version. A value fixes it, 0.4.0 or later. Empty means",
+                "ag-ui-kit version. A value fixes it, 0.6.0 or later. Empty means",
                 "the newest release at each `odctl up` of the ag-ui-kit profile.",
-                'AG_UI_KIT_VERSION="0.4.0"',
+                'AG_UI_KIT_VERSION="0.6.0"',
             ),
             "AG_UI_KIT_VERSION",
             '""',
         ),
         (
             (
-                "The agent that the web chat of ag-ui-kit talks to: the address of its",
-                "AG-UI endpoint, as a container reaches it. Empty means the example",
-                "agent of the profile.",
+                "One more agent for the gallery of ag-ui-kit, which already runs: the",
+                "address of its AG-UI endpoint, as a container reaches it.",
                 'AG_UI_KIT_AGENT="http://host.docker.internal:8000/"',
             ),
             "AG_UI_KIT_AGENT",
             '""',
         ),
+        (
+            (
+                "API keys for the apps of the gallery that name a model in the cloud.",
+                "An app with a model of Ollama needs none.",
+            ),
+            "OPENAI_API_KEY",
+            '""',
+        ),
+        ((), "ANTHROPIC_API_KEY", '""'),
+        ((), "GOOGLE_API_KEY", '""'),
     ),
     (
         (

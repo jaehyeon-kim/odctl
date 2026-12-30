@@ -150,7 +150,9 @@ class TestUsageTextMatchesCompose:
             for profiles, text in self._usage_entries(stack):
                 profile = ", ".join(profiles)
                 for host in re.findall(
-                    r"(?:https?://)?([a-z][a-z0-9.-]*):\d+", text or ""
+                    # A letter after the digits makes it a model, such as qwen3.5:4b
+                    r"(?:https?://)?([a-z][a-z0-9.-]*):\d+(?![\da-z])",
+                    text or "",
                 ):
                     # Docker's own name for the machine it runs on
                     if host in ("127.0.0.1", "host.docker.internal"):

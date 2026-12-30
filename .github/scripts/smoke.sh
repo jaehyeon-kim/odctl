@@ -2988,13 +2988,29 @@ smoke_desflow_new_database() {
   pass "a new database lists the simulations that are in the bucket"
 }
 
-# ag-ui-kit guide. The example agent first says that it has no model, then answers from
-# the model server stub, then the guide's own agent on the host answers. The stub calls
-# no tool, so that agent needs no PostgreSQL here.
-ag_ui_kit_kept() {
-  docker exec ag-ui-kit python -c "
-from ag_ui_kit import ConversationStore
-print(len(ConversationStore('/data/conversations.db').list_conversations('user')))"
+# ag-ui-kit guide. The gallery first runs alone, with an uploaded app. Then PostgreSQL and
+# desflow start, and the examples load their data. The model server stub takes the place
+# of Ollama. It calls no tool, so the guide's agent needs no PostgreSQL here.
+ag_ui_kit_says() {
+  # ag_ui_kit_says <name> <status>...: the app has one of these states
+  local name="$1"
+  shift
+  curl -fsS -u user:password "http://127.0.0.1:8091/api/apps/$name" \
+    | python3 -c "import json, sys; sys.exit(json.load(sys.stdin)['status'] not in sys.argv[1:])" "$@"
+}
+
+# Opens an app as a browser does: the page of the gallery starts it, and its own page
+# answers through the gallery. The third argument is the title of that page.
+ag_ui_kit_open() {
+  local jar="$1" name="$2" title="$3" base="http://127.0.0.1:8091" page
+  curl -fsS -o /dev/null -b "$jar" "$base/open/$name" || fail "the page of $name did not open"
+  retry 60 2 ag_ui_kit_says "$name" running || {
+    curl -fsS -u user:password "$base/api/apps/$name"
+    fail "$name did not start"
+  }
+  page=$(curl -fsS -b "$jar" "$base/apps/$name/") || fail "$name does not answer"
+  grep -q "$title" <<<"$page" || fail "the page of $name has no title $title"
+  pass "$name opens in the gallery"
 }
 
 smoke_ag_ui_kit() {
@@ -3005,74 +3021,99 @@ smoke_ag_ui_kit() {
     || fail "ag-ui-kit runs $image, not a released version"
   pass "ag-ui-kit answers and runs $image"
 
-  [ "$(curl -s -o /dev/null -w '%{http_code}' "$base/")" = 401 ] || fail "the chat asks for no login"
+  [ "$(curl -s -o /dev/null -w '%{http_code}' "$base/")" = 401 ] || fail "the gallery asks for no login"
   jar=$(mktemp)
   curl -fsS -o /dev/null -c "$jar" -d "user=user&password=password" "$base/" || fail "the login was refused"
-  curl -fsS -o /dev/null -b "$jar" "$base/" || fail "the chat did not open after the login"
-  rm -f "$jar"
-  pass "the chat opens with the login user and password"
+  out=$(curl -fsS -b "$jar" "$base/") || fail "the gallery did not open after the login"
+  grep -q 'Support Desk' <<<"$out" || fail "the gallery does not list the examples"
+  pass "the gallery opens with the login user and password"
 
-  run_example ag-ui-kit 'I have no language model yet'
-
-  llm_stub_up "$(docker exec shop-assistant printenv LLM_BASE_URL)"
-  run_snippet ag-ui-kit/commands.sh model >/dev/null 2>&1 || fail "the guide's model step failed"
-  run_example ag-ui-kit 'hello from the odctl stub'
-
+  llm_stub_up "$(docker exec ag-ui-kit printenv LLM_BASE_URL)"
   docker exec ag-ui-kit python -c "
-import asyncio, os
-from ag_ui_kit import ChatSession, ConversationStore
-store = ConversationStore('/data/conversations.db')
-session = ChatSession(os.environ['AG_UI_KIT_AGENT'], conversations=store, user='user')
-asyncio.run(session.send('Which orders are late?'))" || fail "a conversation could not be stored"
+import os
+from urllib.request import urlopen
+urlopen(os.environ['LLM_BASE_URL'] + '/models', timeout=10)" || fail "the gallery does not reach the model server on the host"
+  pass "the gallery reaches the model server on the host"
+
+  out=$( (cd "$SNIPPETS/ag-ui-kit" && run_snippet ag-ui-kit/commands.sh upload) 2>&1) \
+    || { echo "$out" | tail -20; fail "the guide's upload step failed"; }
+  ag_ui_kit_open "$jar" databases Databases
+
   run_snippet ag-ui-kit/commands.sh keep >/dev/null 2>&1 || fail "the guide's keep step failed"
-  [ "$(ag_ui_kit_kept)" = 1 ] || fail "the conversation did not outlive the containers"
-  pass "a conversation outlives the containers"
+  retry 12 5 http_ok "$base/health" || fail "the gallery did not start again"
+  ag_ui_kit_says databases ready || fail "the uploaded app did not outlive the container"
+  pass "an uploaded app outlives the container"
+
+  run_snippet ag-ui-kit/commands.sh up >/dev/null 2>&1 || fail "the guide's up step failed"
+  run_example ag-ui-kit '^Support Desk, ollama:[^ ]+: (ready|running)$' python3
+  curl -fsS -o /dev/null -c "$jar" -d "user=user&password=password" "$base/" || fail "the login was refused after a restart"
+  ag_ui_kit_open "$jar" support-desk 'Main Street Shop'
+  ag_ui_kit_open "$jar" warehouse-operations 'Warehouse Operations'
+  ag_ui_kit_open "$jar" delivery-dispatch 'Larkwing Parcels'
+
+  out=$(AG_UI_KIT_GALLERY_URL="$base" AG_UI_KIT_PASSWORD=password run_snippet ag-ui-kit/commands.sh list 2>&1) \
+    || fail "the guide's list step failed"
+  grep -qE '^databases ' <<<"$out" || fail "the list has no uploaded app"
+  AG_UI_KIT_GALLERY_URL="$base" AG_UI_KIT_PASSWORD=password run_snippet ag-ui-kit/commands.sh delete >/dev/null 2>&1 \
+    || fail "the guide's delete step failed"
+  out=$(AG_UI_KIT_GALLERY_URL="$base" AG_UI_KIT_PASSWORD=password run_snippet ag-ui-kit/commands.sh list 2>&1) \
+    || fail "the guide's list step failed after the delete step"
+  if grep -qE '^databases ' <<<"$out"; then fail "the deleted app is still there"; fi
+  pass "an app can be listed and deleted"
 
   work=$(mktemp -d)
-  cp "$SNIPPETS/ag-ui-kit/agent.py" "$work/agent.py"
-  snippet ag-ui-kit/commands.sh agent >"$work/agent.sh"
-  (cd "$work" && MODEL_SERVER="http://127.0.0.1:$(sed -E 's#.*:([0-9]+).*#\1#' <<<"$(docker exec shop-assistant printenv LLM_BASE_URL)")/v1" \
-    exec bash agent.sh >agent.log 2>&1) &
+  cp -R "$SNIPPETS/ag-ui-kit/databases" "$work/databases"
+  (cd "$work" && run_snippet ag-ui-kit/commands.sh example-get) >/dev/null 2>&1 || fail "the guide's example-get step failed"
+  [ -f "$work/support-desk/app.yaml" ] || fail "examples get wrote no support-desk/app.yaml"
+  pass "the folder of an example can be downloaded"
+
+  snippet ag-ui-kit/commands.sh agent | sed "s#http://127.0.0.1:11434/v1#http://127.0.0.1:$(sed -E 's#.*:([0-9]+).*#\1#' <<<"$(docker exec ag-ui-kit printenv LLM_BASE_URL)")/v1#" >"$work/agent.sh"
+  (cd "$work" && exec bash agent.sh >agent.log 2>&1) &
   pid=$!
   # A step that fails exits, and must not leave the agent on port 8000. The stub's own
   # clean-up is part of it, because a shell has one trap for EXIT.
   # shellcheck disable=SC2064
-  trap "pkill -P $pid; kill $pid ${LLM_STUB_PID:-}; rm -rf '$work'" EXIT
+  trap "pkill -P $pid; kill $pid ${LLM_STUB_PID:-}; rm -rf '$work' '$jar'" EXIT
   # Any answer proves that the agent listens. It refuses a GET.
   retry 60 2 http_reachable "http://127.0.0.1:8000/" || { tail -20 "$work/agent.log"; fail "the guide's agent did not start"; }
-  run_snippet ag-ui-kit/commands.sh connect >/dev/null 2>&1 || fail "the guide's connect step failed"
-  [ "$(docker exec ag-ui-kit printenv AG_UI_KIT_AGENT)" = "http://host.docker.internal:8000/" ] \
-    || fail "AG_UI_KIT_AGENT in .env did not reach the chat"
-  run_example ag-ui-kit 'hello from the odctl stub'
-  grep -q 'POST / HTTP' "$work/agent.log" || fail "the guide's agent got no message"
-  pass "the chat reaches an agent on the host"
+  out=$(docker exec ag-ui-kit python -c "
+import asyncio
+from ag_ui_kit import ChatSession
+session = ChatSession('http://host.docker.internal:8000/')
+asyncio.run(session.send('Which databases are there?'))
+print(session.items[-1].text)")
+  grep -q 'hello from the odctl stub' <<<"$out" || fail "the agent on the host answered: $out"
+  pass "a container reaches the agent on the host"
 
-  run_snippet ag-ui-kit/commands.sh settings >/dev/null 2>&1 || fail "the guide's settings step failed"
-  [ "$(docker exec ag-ui-kit printenv AG_UI_KIT_COLORS)" = "primary=#0f766e" ] \
-    || fail "the colour of the settings step did not reach the chat"
-  [ "$(docker exec ag-ui-kit printenv AG_UI_KIT_HEADERS)" = "Authorization: Bearer my-token" ] \
-    || fail "the header of the settings step did not reach the chat"
-  jar=$(mktemp)
+  # In one shell, because the settings step replaces the container that has the agent
+  (snippet ag-ui-kit/commands.sh connect && snippet ag-ui-kit/commands.sh settings) >"$work/connect.sh"
+  bash -e "$work/connect.sh" >/dev/null 2>&1 || fail "the guide's connect and settings steps failed"
+  [ "$(docker exec ag-ui-kit printenv AG_UI_KIT_AGENT)" = "http://host.docker.internal:8000/" ] \
+    || fail "AG_UI_KIT_AGENT in the shell did not reach the gallery"
   curl -fsS -o /dev/null -c "$jar" -d "user=user&password=password" "$base/" || fail "the login was refused after the settings step"
-  out=$(curl -fsS -b "$jar" "$base/") || fail "the chat did not open after the settings step"
-  rm -f "$jar"
-  grep -q 'Database Assistant' <<<"$out" || fail "the chat does not show the title of the settings step"
-  pass "the chat takes the title, the colour and the header of the guide"
+  out=$(curl -fsS -b "$jar" "$base/") || fail "the gallery did not open after the settings step"
+  grep -q 'Agents of the Team' <<<"$out" || fail "the gallery does not show the title of the settings step"
+  ag_ui_kit_open "$jar" database-assistant 'Database Assistant'
   pkill -P "$pid" 2>/dev/null
   kill "$pid" 2>/dev/null
-  rm -rf "$work"
+  rm -rf "$work" "$jar"
   trap 'kill "${LLM_STUB_PID:-}" 2>/dev/null' EXIT
 
-  snippet_says ag-ui-kit/commands.sh version -F 'ghcr.io/jaehyeon-kim/ag-ui-kit:0.4.0' \
+  run_snippet ag-ui-kit/commands.sh keys >/dev/null 2>&1 || fail "the guide's keys step failed"
+  [ "$(docker exec ag-ui-kit printenv ANTHROPIC_API_KEY)" = "the key" ] || fail "a key in the shell did not reach the gallery"
+  if docker exec desflow printenv ANTHROPIC_API_KEY >/dev/null 2>&1; then fail "a key reached another profile"; fi
+  pass "a key in the shell reaches the gallery only"
+
+  snippet_says ag-ui-kit/commands.sh version -F 'ghcr.io/jaehyeon-kim/ag-ui-kit:0.6.0' \
     || fail "AG_UI_KIT_VERSION in the shell does not set the image"
   pass "AG_UI_KIT_VERSION in the shell sets the image"
 
   # The guide's remove step, with --yes, because odctl asks when no other profile has data
   odctl down ag-ui-kit --volumes --yes >/dev/null 2>&1 || fail "odctl down ag-ui-kit --volumes failed"
   if docker volume inspect ag-ui-kit-data >/dev/null 2>&1; then
-    fail "odctl down --volumes kept the conversations"
+    fail "odctl down --volumes kept the apps"
   fi
-  pass "odctl down --volumes removes the conversations"
+  pass "odctl down --volumes removes the apps and the conversations"
 }
 
 # Label Studio guide. Its steps run in one shell, in page order, because each

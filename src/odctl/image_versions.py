@@ -228,9 +228,9 @@ AG_UI_KIT = PackageImage(
     name="ag-ui-kit",
     version_key="AG_UI_KIT_VERSION",
     image="ghcr.io/jaehyeon-kim/ag-ui-kit",
-    minimum="0.4.0",
+    minimum="0.6.0",
     needs="the ag-ui-kit profile needs",
-    kind="an image",
+    kind="a gallery",
     article="an",
 )
 PACKAGES = (DESFLOW, AG_UI_KIT)

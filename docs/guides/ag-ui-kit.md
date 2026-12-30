@@ -1,74 +1,83 @@
 # Agent Chat
 
-The `ag-ui-kit` profile runs the web chat of [ag-ui-kit](https://github.com/jaehyeon-kim/ag-ui-kit) for any agent that speaks [AG-UI](https://docs.ag-ui.com/), an open protocol between an agent and its user interface. An agent is a program that lets a language model call tools, such as a database query. Pydantic AI, LangGraph, CrewAI, Google ADK and other agent frameworks support AG-UI.
+The `ag-ui-kit` profile runs the gallery of [ag-ui-kit](https://jaehyeon.me/ag-ui-kit/), a page that lists agent apps and runs the ones that you open. An app is a chat and an agent, which is a program that lets a language model call tools, such as a database query. The two talk [AG-UI](https://docs.ag-ui.com/), an open protocol that Pydantic AI, LangGraph, CrewAI, Google ADK and other agent frameworks support.
 
-The profile runs two containers and starts one other profile, `deps`, which creates the `odctl` network:
+![A browser opens the gallery ag-ui-kit on port 8091, which runs the three examples and the uploaded apps in one container; the examples read PostgreSQL, which the desflow server fills, each app calls its model in Ollama on the host or in the cloud, and the volume ag-ui-kit-data keeps the uploaded apps and the conversations](../assets/diagrams/path-ag-ui-kit.png)
 
-| Container | What it does |
-| --- | --- |
-| `ag-ui-kit` | the web chat, which keeps the conversations in the volume `ag-ui-kit-data` |
-| `shop-assistant` | an example agent, which answers questions about the orders of a shop |
-
-![A browser opens the web chat ag-ui-kit on port 8091, which sends each message to the agent that AG_UI_KIT_AGENT names: the example agent shop-assistant or another agent; the chat keeps the conversations in the volume ag-ui-kit-data](../assets/diagrams/path-ag-ui-kit.png)
-
-This guide builds on [Getting Started](../getting-started.md) and [Host Model Access](local-models.md). Run the commands in the folder that holds your `.odctl` workspace. Start the profile:
+This guide builds on [Getting Started](../getting-started.md). Start the gallery and the services of its examples:
 
 ```bash title="docs/snippets/ag-ui-kit/commands.sh:up"
-odctl up ag-ui-kit
+odctl up ag-ui-kit desflow-lite
 ```
 
 | Endpoint | Address |
 | --- | --- |
-| Web chat from the host (user `user`, password `password`) | `http://127.0.0.1:8091` |
-| Web chat inside the `odctl` network | `http://ag-ui-kit:8080` |
-| Example agent inside the `odctl` network | `http://shop-assistant:8000/` |
+| Gallery from the host (user `user`, password `password`) | `http://127.0.0.1:8091` |
+| Gallery inside the `odctl` network | `http://ag-ui-kit:8080` |
+
+`odctl up ag-ui-kit` alone starts the gallery without PostgreSQL and desflow. Uploaded apps then work, and each example says which service it waits for.
 
 ---
 
-## Chat with the Example Agent
+## Open an Example
 
-The example agent needs a model that can call tools. Without one, it answers which setting is missing. `LLM_MODEL` in `.odctl/.env` names the model, and `LLM_BASE_URL` the server, which is Ollama on your machine unless you change it. This uses `qwen3:4b`, which `ollama pull qwen3:4b` downloads:
+Each example is a full app with data that [desflow](desflow.md) generates:
+
+| Example | Who uses it | What it shows |
+| --- | --- | --- |
+| Support Desk | a customer of an online shop | orders, returns and refunds, with the orders beside the chat |
+| Warehouse Operations | the manager of a warehouse | simulated days that show how many people it needs |
+| Delivery Dispatch | a dispatcher of parcel vans | the routes of five vans on a map |
+
+The examples use the model `qwen3.5:4b` of [Ollama](https://ollama.com/) on your machine, which needs no key:
 
 ```bash title="docs/snippets/ag-ui-kit/commands.sh:model"
-sed -i.bak 's|^LLM_MODEL=.*|LLM_MODEL="qwen3:4b"|' .odctl/.env
-odctl recreate ag-ui-kit
+ollama pull qwen3.5:4b
 ```
 
-Open `http://127.0.0.1:8091`, log in as `user` with the password `password`, and send "Which orders are late? Cancel order 1042.". The agent lists the orders, and asks before it cancels one:
+Open `http://127.0.0.1:8091`, log in as `user` with the password `password`, and open Support Desk:
 
-![The web chat: the agent listed the orders, and asks with the buttons Approve and Deny before it cancels order 1042](../images/ag-ui-kit.png){ .screenshot }
+![The gallery with the three examples and the uploaded app Databases](../images/ag-ui-kit.png){ .screenshot }
 
-A small model can answer wrongly or leave out a step. A larger one is more reliable.
+- **Data:** the gallery loads it again at each start, with dates that end today or a few days ago. Changes that you made in an example are gone then.
+- **Ollama on Linux:** it listens only on `127.0.0.1` at first, which no container reaches. Start it with `OLLAMA_HOST=0.0.0.0 ollama serve`. The gallery says so when Ollama does not answer.
+- **Another model server:** `LLM_BASE_URL` names it, as [Host Model Access](local-models.md) describes. The gallery needs no `ODCTL_HOST_GATEWAY`.
 
 ---
 
-## Connect an Agent
+## Add an App
 
-Save this agent as `agent.py`. It uses Pydantic AI, and its one tool lists the databases of odctl's PostgreSQL:
+An app is a folder with an `app.yaml`, the program of the agent, the program of the chat, and a `requirements.txt`. This one answers questions about the databases of odctl's PostgreSQL. Save the four files in a folder `databases`:
 
-```python title="docs/snippets/ag-ui-kit/agent.py"
-"""An agent on your machine that looks into odctl's PostgreSQL, and speaks AG-UI."""
+```yaml title="docs/snippets/ag-ui-kit/databases/app.yaml"
+title: Databases
+description: Answers questions about the databases of odctl's PostgreSQL
+icon: 🗄️
+model: ollama:qwen3.5:4b
+agent: agent.py
+web: web.py
+```
+
+```python title="docs/snippets/ag-ui-kit/databases/agent.py"
+"""An agent that looks into odctl's PostgreSQL, and speaks AG-UI."""
 
 import os
 
 import psycopg
 import uvicorn
 from pydantic_ai import Agent
-from pydantic_ai.models.openai import OpenAIChatModel
-from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.ui.ag_ui import AGUIAdapter
 from starlette.applications import Starlette
 from starlette.routing import Route
 
-# Ollama on this machine. The agent runs outside Docker, so it uses 127.0.0.1.
-MODEL_SERVER = os.environ.get("MODEL_SERVER", "http://127.0.0.1:11434/v1")
-MODEL = os.environ.get("MODEL", "qwen3:4b")
-DATABASE = "postgresql://user:password@127.0.0.1:5432/odctl"
+# The gallery sets the model of app.yaml, and runs the agent in the odctl network
+MODEL = os.environ.get("LLM_MODEL", "ollama:qwen3.5:4b")
+DATABASE = os.environ.get(
+    "DATABASE_URL", "postgresql://user:password@postgres:5432/odctl"
+)
 
 agent = Agent(
-    OpenAIChatModel(
-        MODEL, provider=OpenAIProvider(base_url=MODEL_SERVER, api_key="none")
-    ),
+    MODEL,
     instructions="You answer questions about the databases of a PostgreSQL server.",
 )
 
@@ -89,56 +98,144 @@ async def run(request):
 app = Starlette(routes=[Route("/", run, methods=["POST"])])
 
 if __name__ == "__main__":
-    # 0.0.0.0 lets a container reach the agent on Linux too
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(
+        app,
+        host=os.environ.get("AGENT_HOST", "127.0.0.1"),
+        port=int(os.environ.get("AGENT_PORT", "8000")),
+    )
 ```
 
-Start PostgreSQL with `odctl up postgres`, then run the agent in a terminal of its own:
+```python title="docs/snippets/ag-ui-kit/databases/web.py"
+"""The chat with the agent of agent.py."""
 
-```bash title="docs/snippets/ag-ui-kit/commands.sh:agent"
-uv run --python 3.12 --with "pydantic-ai-slim[openai,ag-ui]>=2.84,<3" \
-  --with "uvicorn>=0.58,<1" --with "psycopg[binary]>=3.2,<4" python agent.py
+import os
+
+from ag_ui_kit import ConversationStore, web
+
+web.run(
+    os.environ.get("AGENT_URL", "http://127.0.0.1:8000"),
+    title="Databases",
+    suggestions=["Which databases are there?"],
+    conversations=ConversationStore("conversations.db"),
+    port=int(os.environ.get("WEB_PORT", "8080")),
+    show=False,
+)
 ```
 
-`AG_UI_KIT_AGENT` in `.odctl/.env` holds the address of the agent as a container reaches it. An agent on your machine is at `host.docker.internal`, and one in a container on the `odctl` network at the name of the container, such as `http://my-agent:8000/`. Point the chat to the agent in the other terminal:
+```text title="docs/snippets/ag-ui-kit/databases/requirements.txt"
+ag-ui-kit[web]>=0.6.0
+pydantic-ai-slim[ag-ui,openai,anthropic,google]>=2.84.0
+psycopg[binary]>=3.2
+uvicorn>=0.38.0
+```
 
-```bash title="docs/snippets/ag-ui-kit/commands.sh:connect"
-sed -i.bak 's|^AG_UI_KIT_AGENT=.*|AG_UI_KIT_AGENT="http://host.docker.internal:8000/"|' .odctl/.env
+The button **Upload** takes a zip file of the folder. A command does the same from the folder that holds `databases`:
+
+```bash title="docs/snippets/ag-ui-kit/commands.sh:upload"
+# Uploads the folder databases, and waits until its packages are installed.
+export AG_UI_KIT_GALLERY_URL=http://127.0.0.1:8091
+export AG_UI_KIT_PASSWORD=password
+uvx --python 3.12 "ag-ui-kit[gallery]" apps upload databases
+```
+
+The gallery installs the packages in an environment of the app, so two apps can need different versions. Open Databases, and ask "Which databases are there?". The agent calls its tool and names them, such as `odctl` and `airflow`.
+
+```bash title="docs/snippets/ag-ui-kit/commands.sh:list"
+# The apps of the gallery, with their status.
+uvx --python 3.12 "ag-ui-kit[gallery]" apps list
+```
+
+A second upload of the same title stands beside the first as `databases-2`. Delete an app on the page or with a command:
+
+```bash title="docs/snippets/ag-ui-kit/commands.sh:delete"
+uvx --python 3.12 "ag-ui-kit[gallery]" apps delete databases
+```
+
+An app is code that runs in the container, in the `odctl` network. [Gallery](https://jaehyeon.me/ag-ui-kit/latest/server/gallery/) in the docs of ag-ui-kit describes every field of `app.yaml` and the limits of an upload.
+
+---
+
+## Choose a Model
+
+Each app names its own model in `app.yaml`, with its provider. No setting of odctl changes it, and `LLM_MODEL` does not apply to an app. A model of Ollama needs no key. For a model in the cloud, set the key of its provider in the shell:
+
+```bash title="docs/snippets/ag-ui-kit/commands.sh:keys"
+# Only the key of a provider that an app names is needed.
+export ANTHROPIC_API_KEY="the key"
+export OPENAI_API_KEY="the key"
+export GOOGLE_API_KEY="the key"
 odctl recreate ag-ui-kit
 ```
 
-Ask "Which databases are there?". The agent calls its tool and names them, such as `odctl` and `airflow`.
+| `model` in `app.yaml` | Key |
+| --- | --- |
+| `ollama:qwen3.5:4b` | none |
+| `anthropic:claude-sonnet-5-6` | `ANTHROPIC_API_KEY` |
+| `openai:gpt-5.6-sol` | `OPENAI_API_KEY` |
+| `google:gemini-3.8-flash` | `GOOGLE_API_KEY` |
 
-On Linux, set `ODCTL_HOST_GATEWAY` to `true` first, as [Host Model Access](local-models.md#settings-by-platform) describes. The agent listens on `0.0.0.0`, so other computers on your network can reach it too. Keep your firewall closed to port 8000 if that matters.
+An app gets only the key of its own provider. To keep a key for every shell, run `odctl init` once and write it to `.odctl/.env`, which git should not track.
 
-Empty `AG_UI_KIT_AGENT` again to go back to the example agent.
+An example runs with another model as an app of yours. Download its folder, change `model` in `app.yaml`, and upload the folder. It is in the list as `support-desk-2`:
+
+```bash title="docs/snippets/ag-ui-kit/commands.sh:example-get"
+# Downloads the folder support-desk, whose app.yaml names the model.
+uvx --python 3.12 ag-ui-kit examples get support-desk
+```
+
+---
+
+## Connect an Agent
+
+An agent that already runs needs no upload. This starts the agent of `databases` on your machine, in a terminal of its own:
+
+```bash title="docs/snippets/ag-ui-kit/commands.sh:agent"
+AGENT_HOST=0.0.0.0 \
+  DATABASE_URL=postgresql://user:password@127.0.0.1:5432/odctl \
+  OLLAMA_BASE_URL=http://127.0.0.1:11434/v1 \
+  uv run --no-project --python 3.12 --with-requirements databases/requirements.txt python databases/agent.py
+```
+
+`AG_UI_KIT_AGENT` holds its address as a container reaches it. An agent on your machine is at `host.docker.internal`, and one in a container on the `odctl` network at the name of the container, such as `http://my-agent:8000/`:
+
+```bash title="docs/snippets/ag-ui-kit/commands.sh:connect"
+export AG_UI_KIT_AGENT=http://host.docker.internal:8000/
+odctl recreate ag-ui-kit
+```
+
+The list then has the entry Agent, with a chat. `AGENT_HOST=0.0.0.0` lets a container reach the agent on Linux, and other computers on your network too. Keep your firewall closed to port 8000 if that matters.
+
+The entry goes when the variable is empty again. `.odctl/.env` holds it for every shell, as with a key.
 
 ---
 
 ## Change the Look, the Login and the Headers
 
-ag-ui-kit reads its settings from variables, and the profile sets the ones above. Add others under `environment` of the service `ag-ui-kit` in `.odctl/compose-aieng.yml`:
+ag-ui-kit reads its settings from variables. Add them under `environment` of the service `ag-ui-kit` in `.odctl/compose-aieng.yml`:
 
 | Variable | Sets |
 | --- | --- |
-| `AG_UI_KIT_TITLE` | the title of the chat, which is Chat without it |
-| `AG_UI_KIT_LOGO` | the web address of a picture before the title, or its path in the container |
-| `AG_UI_KIT_COLORS`, `AG_UI_KIT_DARK_COLORS` | colours by role, such as `primary=#0f766e`, for the light and the dark mode |
-| `AG_UI_KIT_MODE` | `light`, `dark`, or `system` for the mode of the browser |
-| `AG_UI_KIT_HEADERS` | the headers of each request to the agent, such as a token, one `Name: value` a line |
+| `AG_UI_KIT_GALLERY_TITLE` | the title of the gallery |
+| `AG_UI_KIT_GALLERY_IDLE` | the minutes after which an app without an open page stops, 15 without it |
 | `AG_UI_KIT_USER`, `AG_UI_KIT_PASSWORD` | the login, `user` and `password` in odctl |
-| `AG_UI_KIT_USERS` | the path in the container of a file with a line `name:password` for each user, in place of the one login; each user then sees only their own conversations |
+| `AG_UI_KIT_USERS` | the path in the container of a file with a line `name:password` for each user, in place of the one login. Remove `AG_UI_KIT_USER` and `AG_UI_KIT_PASSWORD` when you add it |
+| `AG_UI_KIT_TITLE`, `AG_UI_KIT_LOGO` | the title and the picture of the agent in `AG_UI_KIT_AGENT` |
+| `AG_UI_KIT_COLORS`, `AG_UI_KIT_DARK_COLORS` | the colours of its chat by role, such as `primary=#0f766e` |
+| `AG_UI_KIT_HEADERS` | the headers of each request to it, such as a token, one `Name: value` a line |
 
-This example gives the chat a title and a colour, and sends a token to the agent. You can also make the change in an editor:
+The look of an uploaded app is in its own `web.py`. This example changes the title of the gallery, and the chat of the connected agent. You can also make the change in an editor:
 
 ```bash title="docs/snippets/ag-ui-kit/commands.sh:settings"
-# Adds a title, a colour and a header for the agent to the chat's variables.
+# Copies the files of odctl to .odctl, unless they are there already.
+odctl init
+# Adds a title for the gallery, and a title, a colour and a header for the agent.
 python3 - <<'PY'
 from pathlib import Path
 
 file = Path(".odctl/compose-aieng.yml")
 line = "      AG_UI_KIT_USER: user\n"
-more = """      AG_UI_KIT_TITLE: Database Assistant
+more = """      AG_UI_KIT_GALLERY_TITLE: Agents of the Team
+      AG_UI_KIT_TITLE: Database Assistant
       AG_UI_KIT_COLORS: primary=#0f766e
       AG_UI_KIT_HEADERS: "Authorization: Bearer my-token"
 """
@@ -151,12 +248,12 @@ A file, such as a logo or the list of users, has to be mounted into the containe
 
 ---
 
-## Keep and Remove Conversations
+## Keep and Remove Apps
 
-The list on the left of the chat holds your earlier conversations. They are in the volume `ag-ui-kit-data`, so they stay when the containers are replaced:
+The volume `ag-ui-kit-data` holds the uploaded apps with the files that they write, such as `conversations.db` of Databases, and the conversations with the agent in `AG_UI_KIT_AGENT`. They stay when the container is replaced. The examples keep no conversation:
 
 ```bash title="docs/snippets/ag-ui-kit/commands.sh:keep"
-# Removes the containers and starts new ones. The conversations are still there.
+# Removes the container and starts a new one. The uploaded apps are still there.
 odctl down ag-ui-kit
 odctl up ag-ui-kit
 ```
@@ -164,53 +261,72 @@ odctl up ag-ui-kit
 `--volumes` removes them:
 
 ```bash title="docs/snippets/ag-ui-kit/commands.sh:remove"
-# Removes the containers and the volume with the conversations.
+# Removes the container and the volume with the uploaded apps.
 odctl down ag-ui-kit --volumes
 ```
+
+The data of the examples is in PostgreSQL, and goes with it.
 
 ---
 
 ## Choose the Version
 
-`AG_UI_KIT_VERSION` works as `DESFLOW_VERSION` does for desflow. While it is empty, `odctl up`, `odctl pull` and `odctl recreate` use the newest release, whose number they read from PyPI. A version in `.odctl/.env` or in the shell fixes it. The first version with an image is 0.4.0. [Choose the Version](desflow.md#choose-the-version) in the desflow guide describes what happens when PyPI does not answer.
+`AG_UI_KIT_VERSION` works as `DESFLOW_VERSION` does for desflow. While it is empty, `odctl up`, `odctl pull` and `odctl recreate` use the newest release, whose number they read from PyPI. A version in `.odctl/.env` or in the shell fixes it. The first version with the gallery is 0.6.0, and odctl refuses an earlier one. [Choose the Version](desflow.md#choose-the-version) in the desflow guide describes what happens when PyPI does not answer.
 
 This shows the image that one version would run, without starting it:
 
 ```bash title="docs/snippets/ag-ui-kit/commands.sh:version"
-AG_UI_KIT_VERSION=0.4.0 odctl explain ag-ui-kit | grep jaehyeon-kim/ag-ui-kit
+AG_UI_KIT_VERSION=0.6.0 odctl explain ag-ui-kit | grep jaehyeon-kim/ag-ui-kit
 ```
 
 ---
 
 ## Runnable Example
 
-The image also holds the Python package, so a script can talk to the agent without a browser. Save this file as `example.sh`, start the profile, and run it with `bash example.sh`:
+The gallery has an API at `/api/apps`, which takes the login as HTTP Basic. This program waits until the examples have their data, and prints each app. Save it as `example.py`, start the profiles, and run it with `python3 example.py`:
 
-```bash title="docs/snippets/ag-ui-kit/example.sh"
-# Sends one message to the agent of the web chat, without a browser, and prints the
-# answer. Start the chat with `odctl up ag-ui-kit` first, then run `bash example.sh`.
-docker exec -i ag-ui-kit python - <<'PY'
-import asyncio
-import os
+```python title="docs/snippets/ag-ui-kit/example.py"
+"""Waits until the examples of the gallery have their data, and prints each app.
 
-from ag_ui_kit import ChatSession
+Start the gallery with `odctl up ag-ui-kit desflow-lite` first, then run
+`python3 example.py`. It uses only the Python standard library.
+"""
+
+import base64
+import json
+import sys
+import time
+import urllib.request
+
+API = "http://127.0.0.1:8091/api/apps"
+LOGIN = base64.b64encode(b"user:password").decode()
 
 
-async def main():
-    # The chat reads the address of its agent from the same variable
-    session = ChatSession(os.environ["AG_UI_KIT_AGENT"])
-    await session.send("Which orders are late?")
-    print(session.items[-1].text)
+def apps():
+    """Return the apps of the gallery."""
+    request = urllib.request.Request(API, headers={"Authorization": f"Basic {LOGIN}"})
+    with urllib.request.urlopen(request) as response:
+        return json.load(response)["apps"]
 
 
-asyncio.run(main())
-PY
+for _ in range(120):
+    found = apps()
+    examples = [app for app in found if app["group"] == "examples"]
+    if all(app["status"] in ("ready", "running") for app in examples):
+        break
+    time.sleep(1)
+else:
+    # The reason names the service that does not answer
+    sys.exit("\n".join(f"{app['title']}: {app['reason']}" for app in examples))
+
+for app in found:
+    print(f"{app['title']}, {app['model']}: {app['status']}")
 ```
 
-It prints the agent's answer. Without a model, the answer of the example agent starts like this:
-
 ```text
-I have no language model yet. Set `LLM_MODEL` to the name of a model, such as `qwen3:4b`
+Delivery Dispatch, ollama:qwen3.5:4b: ready
+Support Desk, ollama:qwen3.5:4b: ready
+Warehouse Operations, ollama:qwen3.5:4b: ready
 ```
 
 ---
@@ -218,7 +334,7 @@ I have no language model yet. Set `LLM_MODEL` to the name of a model, such as `q
 ## Clean Up
 
 ```bash
-odctl down ag-ui-kit
+odctl down ag-ui-kit desflow-lite
 ```
 
-This removes the containers and keeps the conversations. PostgreSQL keeps running if you started it; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.
+This removes the containers, and keeps the volume `ag-ui-kit-data`. PostgreSQL and SeaweedFS keep running; `odctl down --all` stops everything. [Where Data Lives](../how-it-works.md#where-data-lives) says what each command keeps.

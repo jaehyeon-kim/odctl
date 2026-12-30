@@ -2,6 +2,22 @@
 
 Each release, newest first: what changed, then under Upgrading what to change in commands, workspaces or clients that use the previous release. Releases up to 1.0.2 are described on [GitHub Releases](https://github.com/jaehyeon-kim/odctl/releases).
 
+## Version 1.17.0
+
+The `ag-ui-kit` profile runs a gallery of agent apps in place of one chat.
+
+- The gallery is on port 8091. It has three examples, Support Desk, Warehouse Operations and Delivery Dispatch, and `odctl up ag-ui-kit desflow-lite` starts them with their data. The data is loaded again at each start, with recent dates ([Agent Chat](../guides/ag-ui-kit.md)).
+- You can upload your own apps on the page or with `ag-ui-kit apps upload`. Each app has its own packages, and stays in the volume `ag-ui-kit-data` ([Add an App](../guides/ag-ui-kit.md#add-an-app)).
+- Each app names its own model in its `app.yaml`. A model of Ollama needs no key. The new `.env` keys `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `GOOGLE_API_KEY` are for models in the cloud, and work from the shell too ([Choose a Model](../guides/ag-ui-kit.md#choose-a-model)).
+- The gallery reaches a model server on your machine without `ODCTL_HOST_GATEWAY`, on Linux too.
+
+### Upgrading
+
+- The profile has no container `shop-assistant` any more. Run `odctl down ag-ui-kit` once after the upgrade, which removes one that still runs.
+- `LLM_MODEL` no longer applies to this profile. An agent in `AG_UI_KIT_AGENT` is an entry in the gallery, and its earlier conversations are still there.
+- An `AG_UI_KIT_VERSION` below 0.6.0 is refused, because its image has no gallery. Empty the key, or set 0.6.0 or later.
+- A workspace made by `odctl init` before 1.17.0 keeps its old compose files, and goes on starting one chat and `shop-assistant`. Run `odctl init --force` to copy the new files; it replaces your edits.
+
 ## Version 1.16.0
 
 A new profile runs a web chat for an agent.
