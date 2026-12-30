@@ -1,10 +1,10 @@
-# MLflow Tracking and Model Serving
+# MLflow
 
-The `mlflow` profile runs two containers. `mlflow` is the tracking server and model registry, with runs on PostgreSQL and artifacts on SeaweedFS under `s3://mlflow`. `mlflow-serve` scores a registered model over HTTP. The end-to-end tests run the commands below on every release.
+The `mlflow` profile runs two containers. `mlflow` is the tracking server and model registry, with runs on PostgreSQL and artifacts on SeaweedFS under `s3://mlflow`. `mlflow-serve` scores a registered model over HTTP.
 
-This guide builds on [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/index.md). One section, [Serve a Model That Reads Online Features](#serve-a-model-that-reads-online-features), also needs [Keep Feast Features Fresh](https://jaehyeon.me/odctl/latest/guides/feast-refresh/#push-features). [Receive MLflow Webhooks](https://jaehyeon.me/odctl/latest/guides/mlflow-webhooks/index.md) and [MLflow's AI Gateway](https://jaehyeon.me/odctl/latest/guides/mlflow-gateway/index.md) build on this guide.
+This guide builds on [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/index.md). One section, [Serve a Model That Reads Online Features](#serve-a-model-that-reads-online-features), also needs [Feast Refresh](https://jaehyeon.me/odctl/latest/guides/feast-refresh/#push-features). [MLflow Webhooks](https://jaehyeon.me/odctl/latest/guides/mlflow-webhooks/index.md) and [MLflow AI Gateway](https://jaehyeon.me/odctl/latest/guides/mlflow-gateway/index.md) build on this guide.
 
-Your code logs runs and models to the tracking server, and `mlflow-serve` loads a registered model from it:
+The MLflow client logs runs and models to the tracking server, and `mlflow-serve` loads a registered model from it:
 
 Start the profile:
 
@@ -28,6 +28,8 @@ pip install "mlflow==3.18.0" "xgboost~=3.2.0"
 PostgreSQL keeps the `mlflow` database across `odctl recreate` ([Where Data Lives](https://jaehyeon.me/odctl/latest/how-it-works/#where-data-lives)), and a server refuses a database whose schema an older MLflow created. So the `mlflow` command in `.odctl/compose-mlops.yml` runs `mlflow db upgrade` before the server on every start. The upgrade creates the tables on an empty database, upgrades an older one and leaves a current one unchanged. It adds about a second to each start.
 
 The server also runs MLflow's AI Gateway and automatic evaluation, whose judges run in the server's job workers. The `mlflow` service sets `MLFLOW_GATEWAY_URI=http://127.0.0.1:5000`, so a judge with a `gateway:/` model reaches the gateway at an address that `--allowed-hosts` accepts.
+
+______________________________________________________________________
 
 ## Log a Run with an Artifact
 
@@ -55,6 +57,8 @@ The code prints the artifact URI and the list `['notes.txt']`. The artifact URI 
 
 The runs are listed under the experiment in the Model training view:
 
+______________________________________________________________________
+
 ## Register a Model
 
 This trains a small XGBoost classifier, registers it as `demo-model` and points the alias `champion` at the latest version:
@@ -79,6 +83,8 @@ client.set_registered_model_alias("demo-model", "champion", version)
 The run prints `Created version '1' of model 'demo-model'`.
 
 The registry lists each version, with the `champion` alias on the latest:
+
+______________________________________________________________________
 
 ## Serve the Model
 
@@ -114,13 +120,15 @@ Run the code from [Register a Model](#register-a-model) again with `min_child_we
 
 ```bash
 odctl restart mlflow
-# The server answers nothing while the model loads: 16 seconds in one run.
+# The server answers nothing while the model loads.
 until curl -fs http://127.0.0.1:5003/ping >/dev/null; do sleep 2; done
 curl -X POST http://127.0.0.1:5003/invocations \
   -H 'Content-Type: application/json' -d '{"inputs": [[0.0], [3.0]]}'
 ```
 
 The predictions now come from version 2: `{"predictions": [0, 1]}` instead of `[0, 0]`.
+
+______________________________________________________________________
 
 ## Load a Model from Your Machine
 
@@ -137,6 +145,8 @@ print(sorted(os.listdir(path)))
 ```
 
 The output is a listing of the model files that includes `MLmodel`.
+
+______________________________________________________________________
 
 ## Serve a Model That Reads Online Features
 
@@ -208,6 +218,8 @@ curl -X POST http://127.0.0.1:5003/invocations \
 
 The reply is `{"predictions": [1]}`. Right after `apply`, `feast-serve` may not know the feature view yet (see [Over HTTP](https://jaehyeon.me/odctl/latest/guides/feast-refresh/#over-http)), and the reply is an error. Run the command again after a minute. The model costs one HTTP request to `feast-serve` for each prediction request, and `mlflow-serve` keeps its 1,500 MB memory limit, which a model with large libraries can reach. The limit is set today by `mem_limit` in the `mlflow-serve` service of `.odctl/compose-mlops.yml`, where an edit can change it.
 
+______________________________________________________________________
+
 ## Connect an AI Assistant
 
 MLflow has an MCP server that runs on your machine and connects to the tracking server. Its tools search and read experiments, runs and traces, and some change or delete them. MLflow marks it as experimental. This adds it to Claude Code, which starts it with [uv](https://docs.astral.sh/uv/) when it needs it:
@@ -217,11 +229,15 @@ claude mcp add mlflow -e MLFLOW_TRACKING_URI=http://127.0.0.1:5004 -- \
   uv run --no-project --python 3.12 --with "mlflow[mcp]==3.18.0" mlflow mcp run
 ```
 
-The first start downloads MLflow, which can take longer than the assistant waits. Run the part from `uv` once in a terminal first, and stop it with Ctrl+C when it waits for input. [APIs, CLIs and MCP Servers](https://jaehyeon.me/odctl/latest/ai/service-access/index.md) lists every service's.
+The first start downloads MLflow, which can take longer than the assistant waits. Run the part from `uv` once in a terminal first, and stop it with Ctrl+C when it waits for input. [APIs, CLIs and MCP](https://jaehyeon.me/odctl/latest/ai/service-access/index.md) lists every service's.
+
+______________________________________________________________________
 
 ## From Another Container
 
 Inside the [`odctl` network](https://jaehyeon.me/odctl/latest/how-it-works/#how-you-reach-a-service), set the tracking URI to `http://mlflow:5000` and score at `http://mlflow-serve:5003/invocations`. Airflow tasks use these addresses too.
+
+______________________________________________________________________
 
 ## Runnable Example
 
@@ -271,6 +287,8 @@ echo
 ```
 
 It prints the artifact URI, `Created version` with the new version number, the recreate messages and `{"predictions": [0, 0]}`.
+
+______________________________________________________________________
 
 ## Clean Up
 

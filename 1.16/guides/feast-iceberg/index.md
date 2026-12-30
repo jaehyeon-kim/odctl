@@ -1,8 +1,8 @@
 # Feast with Iceberg
 
-Feast is a feature store: it keeps the definitions of a model's input features and serves their values. The offline store holds the history of each feature, for training. The online store holds each entity's latest value, for serving a prediction quickly. Materialising copies values from the offline store to the online store. The `feast` profile runs the Feast UI, the online feature server, a registry server and a second feature server for vector search, which [Vector Retrieval with Feast](https://jaehyeon.me/odctl/latest/guides/feast-vector-retrieval/#serve-vectors-from-the-stack) covers. Feast stores no feature values of its own. Feature definitions live in a SQL registry in PostgreSQL, offline values come from Iceberg tables through the REST catalog, and online values are served from Valkey. You run `feast apply` and the other client commands from your own environment. The end-to-end tests run the steps below on every release.
+Feast is a feature store: it keeps the definitions of a model's input features and serves their values. The offline store holds the history of each feature, for training. The online store holds each entity's latest value, for serving a prediction quickly. Materialising copies values from the offline store to the online store. The `feast` profile runs the Feast UI, the online feature server, a registry server and a second feature server for vector search, which [Feast Vector Retrieval](https://jaehyeon.me/odctl/latest/guides/feast-vector-retrieval/#serve-vectors-from-the-stack) covers. Feast stores no feature values of its own. Feature definitions live in a SQL registry in PostgreSQL, offline values come from Iceberg tables through the REST catalog, and online values are served from Valkey. You run `feast apply` and the other client commands from your own environment.
 
-This guide builds on [Ingest into Iceberg](https://jaehyeon.me/odctl/latest/guides/iceberg-ingestion/index.md), which writes Iceberg tables through the catalog. [Keep Feast Features Fresh](https://jaehyeon.me/odctl/latest/guides/feast-refresh/index.md) follows it with the schedule and the push. Follow the arrows from the `feast` CLI on the left: definitions go to the registry, and values go from Iceberg to Valkey. An Airflow DAG at the bottom centre also materialises into Valkey, on a schedule. A client at the bottom right can also push a value through the feature server into Valkey.
+This guide builds on [Ingest into Iceberg](https://jaehyeon.me/odctl/latest/guides/iceberg-ingestion/index.md), which writes Iceberg tables through the catalog. [Feast Refresh](https://jaehyeon.me/odctl/latest/guides/feast-refresh/index.md) follows it with the schedule and the push. The `feast` CLI writes definitions to the registry and copies values from Iceberg to Valkey. An Airflow DAG also materialises into Valkey on a schedule, and a client can push a value through the feature server into Valkey.
 
 The Feast client needs Python 3.11 or newer. Start the profile and install the client, with the extras that read Iceberg, PostgreSQL and Valkey:
 
@@ -21,6 +21,8 @@ pip install "feast[duckdb,iceberg,redis,postgres]==0.69.0" pyarrow
 | Registry server (gRPC) from the host       | `127.0.0.1:6571`                   |
 | Registry server inside the `odctl` network | `feast-registry:6570`              |
 
+______________________________________________________________________
+
 ## Point the Clients at the Stack
 
 PyIceberg, which Feast uses to read Iceberg, takes its catalog settings from the environment. Run these in the shell where you run the next steps:
@@ -35,6 +37,8 @@ export PYICEBERG_CATALOG__ODCTL__S3__SECRET_ACCESS_KEY=password
 export PYICEBERG_CATALOG__ODCTL__S3__PATH_STYLE_ACCESS=true
 export PYICEBERG_CATALOG__ODCTL__S3__REGION=us-east-1
 ```
+
+______________________________________________________________________
 
 ## Create an Iceberg Table
 
@@ -59,6 +63,8 @@ t.append(pa.Table.from_pydict({
     "conv_rate": [0.5, 0.75],
 }, schema=schema))
 ```
+
+______________________________________________________________________
 
 ## Define the Feature Repository
 
@@ -101,6 +107,8 @@ fv = FeatureView(
 
 Pass `catalog_name="odctl"`, so that PyIceberg reads the `PYICEBERG_CATALOG__ODCTL__*` variables. Pass `warehouse=""`, so that PyIceberg takes the warehouse from `PYICEBERG_CATALOG__ODCTL__WAREHOUSE`. The source has no `endpoint`, so the registry stores no catalog address, and PyIceberg takes it from `PYICEBERG_CATALOG__ODCTL__URI`. Each program that reads the registry therefore uses its own address: `http://127.0.0.1:8181` in your shell and `http://catalog:8181` in the Airflow container, set today in `x-airflow-common` of `.odctl/compose-orch.yml`, where an edit can change it. The entity names its `value_type`, so that `apply` need not read the table to find the type of `driver_id`.
 
+______________________________________________________________________
+
 ## Register and Materialise
 
 Run these from the folder that holds `feature_repo`. `apply` writes the definitions to the registry, and `materialize-incremental` copies the latest values into Valkey. `--skip-source-validation` stops `apply` from checking the Iceberg source with Feast's own catalog client, which would need the catalog address that the source leaves out:
@@ -111,6 +119,8 @@ feast -c feature_repo materialize-incremental "$(date -u +%Y-%m-%dT%H:%M:%S)"
 ```
 
 `apply` prints `Applying changes for project demo` and `Deploying infrastructure for driver_stats`, and `materialize-incremental` names the feature view and the time range it copied.
+
+______________________________________________________________________
 
 ## Read the Features
 
@@ -130,9 +140,9 @@ It prints `{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}`. Driver 1001 r
 
 ### Through Trino for Large Tables
 
-The DuckDB offline store copies the whole Iceberg table into the memory of the process that calls `get_historical_features`, with no column selection and no filter (`ibis.memtable(table.scan().to_arrow())` in Feast's `duckdb.py`). The Airflow container has 3 GiB of memory, and Docker lets it use the same amount again as swap, when the host has swap. In it, one read of a table with an id, a time and ten double columns finished at 32 million rows (2.8 GB of Parquet), and was killed for memory at 40 million rows.
+The DuckDB offline store copies the whole Iceberg table into the memory of the process that calls `get_historical_features`, with no column selection and no filter. The Airflow container has 3 GiB of memory, and Docker lets it use the same amount again as swap, when the host has swap. A read of a table of tens of millions of rows can therefore be stopped for memory.
 
-Feast's Trino offline store runs the point-in-time join as SQL in Trino, over the same Iceberg tables. The calling process receives only the joined rows. DuckDB stays the default. Switch a repository to Trino when its tables approach that size. Start the `trino` profile and add the `trino` extra to the client:
+Feast's Trino offline store runs the point-in-time join as SQL in Trino, over the same Iceberg tables. The calling process receives only the joined rows. DuckDB stays the default. Switch a repository to Trino when its tables approach tens of millions of rows. Start the `trino` profile and add the `trino` extra to the client:
 
 ```bash
 odctl up trino
@@ -209,11 +219,13 @@ print(hist[["driver_id", "conv_rate"]].to_dict("list"))
 
 It prints `{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}`, or `0.6000000238418579` for driver 1001 after `append.py`. Without `TZ=UTC`, on a machine whose zone is ahead of UTC, it prints `nan` for both: Trino reads each entity time as local time, so the entity rows fall before the feature rows. Set `TZ` the same way in an Airflow task that reads through Trino.
 
-Feast sends the entity rows to Trino as one `INSERT ... VALUES` statement. Trino refuses a statement longer than its `query.max-length`, 1,000,000 characters by default, so odctl's `trino/config.properties` raises it to Trino's maximum. Reads of 1 to 115,000 entity rows returned the same values as the DuckDB read. The Airflow image has the `trino` extra, so a task builds the same store with `host: trino`.
+Feast sends the entity rows to Trino as one `INSERT ... VALUES` statement. Trino refuses a statement longer than its `query.max-length`, 1,000,000 characters by default, so odctl's `trino/config.properties` raises it to Trino's maximum. The Airflow image has the `trino` extra, so a task builds the same store with `host: trino`.
+
+______________________________________________________________________
 
 ## Serve from the Stack
 
-The UI at `http://127.0.0.1:8890`, the online feature server at `http://127.0.0.1:6566` and the registry server load a repository of their own. It is bundled with odctl, its project is `odctl` and not the `demo` of the steps above, and it has no feature views yet. This section adds yours to it. [Use Your Own Repository](#use-your-own-repository) replaces it instead.
+The UI at `http://127.0.0.1:8890`, the online feature server at `http://127.0.0.1:6566` and the registry server load a repository of their own. It is bundled with odctl, its project is `odctl` and not the `demo` of the steps above, and it has no feature views yet. The next steps add a feature view to it. [Replace the Bundled Repository](#use-your-own-repository) replaces it instead.
 
 odctl's Feast image has the Iceberg and MLflow extras, so `feast-serve` can read the Iceberg table itself and materialise it, with no client on the host. Copy the definitions from [Define the Feature Repository](#define-the-feature-repository) into the container and apply them there:
 
@@ -244,7 +256,7 @@ curl -s -X POST http://127.0.0.1:6566/get-online-features \
 
 The answer holds `0.5` and `0.75` for `conv_rate`. Driver 1001 reads `0.6000000238418579` instead if you ran `append.py` in [Materialise on a Schedule](https://jaehyeon.me/odctl/latest/guides/feast-refresh/#materialise-on-a-schedule).
 
-The bundled `feature_store.yaml` turns on Feast's MLflow integration, with `tracking_uri: http://mlflow:5000` and `ui_url: http://127.0.0.1:5004`. With `odctl up mlflow` running, the UI's MLflow page lists the MLflow runs that read features of project `odctl`, and links each one to the MLflow UI. A feature read inside an active MLflow run is logged to that run; outside one, Feast logs nothing. The page lists only the runs in the MLflow experiment named after the project, so set it with `mlflow.set_experiment("odctl")` before the run (`get_mlflow_runs` in `feast/ui_server.py` at Feast 0.69.0). Each feature view's own page also names the runs that read it. This one is the `driver_pushed` view of [Push Features](https://jaehyeon.me/odctl/latest/guides/feast-refresh/#push-features):
+The bundled `feature_store.yaml` turns on Feast's MLflow integration, with `tracking_uri: http://mlflow:5000` and `ui_url: http://127.0.0.1:5004`. With `odctl up mlflow` running, the UI's MLflow page lists the MLflow runs that read features of project `odctl`, and links each one to the MLflow UI. A feature read inside an active MLflow run is logged to that run; outside one, Feast logs nothing. The page lists only the runs in the MLflow experiment named after the project, so set it with `mlflow.set_experiment("odctl")` before the run. Each feature view's own page also names the runs that read it. This one is the `driver_pushed` view of [Push Features](https://jaehyeon.me/odctl/latest/guides/feast-refresh/#push-features):
 
 `feast-registry` serves the registry over gRPC at `127.0.0.1:6571`, so a client can read the definitions with no login to the PostgreSQL database. The client needs Feast's `remote` extra:
 
@@ -272,9 +284,9 @@ for view in store.list_feature_views():
 
 It prints `driver_stats`, and also `driver_pushed` once you have run [Push Features](https://jaehyeon.me/odctl/latest/guides/feast-refresh/#push-features). The registry server caches the registry for up to a minute, so a view applied just before can take that long to appear.
 
-### Use Your Own Repository
+### Replace the Bundled Repository
 
-A repository in `s3://feast/repo` replaces the bundled one. It needs container addresses in its `feature_store.yaml`, so start from the bundled file, name your project in it and upload it with your definitions:
+A repository in `s3://feast/repo` replaces the bundled one. It needs container addresses in its `feature_store.yaml`, so start from the bundled file, set the project name in it and upload it with the definitions:
 
 ```bash
 upload() {
@@ -300,6 +312,8 @@ keys = [o["Key"] for o in s3.list_objects_v2(Bucket="feast", Prefix="repo/").get
 for key in sorted(keys, key=lambda key: key.endswith("feature_store.yaml")):
     s3.delete_object(Bucket="feast", Key=key)'
 ```
+
+______________________________________________________________________
 
 ## Connect an MCP Client
 
@@ -348,9 +362,13 @@ if error:
 
 It prints the name of each tool, such as `push_push_post`, which is the route function, its path and its HTTP method, and then the value as `[0.8999999761581421]`. It prints `[0.699999988079071]` if you pushed over HTTP only.
 
+______________________________________________________________________
+
 ## From Another Container
 
 Inside the [`odctl` network](https://jaehyeon.me/odctl/latest/how-it-works/#how-you-reach-a-service), the feature server is `http://feast-serve:6566` and the registry server is `feast-registry:6570`. A repository for the services uses `postgres:5432` for the registry and `valkey:6379` for the online store, and its Iceberg source names no address. A Trino offline store uses `host: trino`.
+
+______________________________________________________________________
 
 ## Runnable Example
 
@@ -533,6 +551,8 @@ PY
 ```
 
 It prints `{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}`, the status `200` of the HTTP push and the feature server's answer with `0.8999999761581421`. Then it prints the name of each MCP tool and the value `[0.8999999761581421]`.
+
+______________________________________________________________________
 
 ## Clean Up
 

@@ -19,7 +19,7 @@ curl -X POST http://127.0.0.1:5003/invocations \
 
 # --8<-- [start:new-version]
 odctl restart mlflow
-# The server answers nothing while the model loads: 16 seconds in one run.
+# The server answers nothing while the model loads.
 until curl -fs http://127.0.0.1:5003/ping >/dev/null; do sleep 2; done
 curl -X POST http://127.0.0.1:5003/invocations \
   -H 'Content-Type: application/json' -d '{"inputs": [[0.0], [3.0]]}'

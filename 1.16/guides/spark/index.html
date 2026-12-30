@@ -1454,7 +1454,7 @@
 
 
 <h1 id="spark">Spark</h1>
-<p>The <code>spark-lite</code> profile runs a Spark master, one worker and the Spark History Server. <code>spark-full</code> runs three workers. Spark's default catalog is <code>iceberg</code>, already pointed at the Iceberg REST catalog, so <code>spark-sql</code> reads and writes Iceberg tables with no extra settings. The end-to-end tests run the commands below on every release.</p>
+<p>The <code>spark-lite</code> profile runs a Spark master, one worker and the Spark History Server. <code>spark-full</code> runs three workers. Spark's default catalog is <code>iceberg</code>, already pointed at the Iceberg REST catalog, so <code>spark-sql</code> reads and writes Iceberg tables with no extra settings.</p>
 <p>This guide builds on <a href="../kafka/">Kafka</a>, which writes and reads a topic, and <a href="../flink-sql/">Flink SQL</a>, whose Avro records the last step reads. Start the profile:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/spark/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>spark-lite
 </span></code></pre></div></td></tr></table></div>
@@ -1488,6 +1488,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="run-sql-against-iceberg">Run SQL Against Iceberg</h2>
 <p>This creates a namespace and a table in the <code>iceberg</code> catalog, inserts three rows and counts them:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/spark/commands.sh:run-sql</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span>
@@ -1501,6 +1502,7 @@
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5"></a><span class="s2">  SELECT count(*) FROM iceberg.demo.t;"</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The query prints <code>3</code>. The table is in the same catalog that Flink, Kafka Connect and Trino use, and <a href="../iceberg-ingestion/">Ingest into Iceberg</a> shows the other engines writing to it.</p>
+<hr />
 <h2 id="see-finished-applications">See Finished Applications</h2>
 <p>Every Spark application writes an event log to <code>/tmp/spark-events</code>, which all Spark containers share. This lists the logs:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/spark/commands.sh:event-logs</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>spark-master<span class="w"> </span>ls<span class="w"> </span>/tmp/spark-events
@@ -1511,6 +1513,7 @@
 <p><img alt="Spark History Server listing the finished spark-sql application" class="screenshot" src="../../images/spark-history.png" /></p>
 <p>The master UI at <a href="http://127.0.0.1:9080" rel="nofollow"><code>http://127.0.0.1:9080</code></a> lists the worker:</p>
 <p><img alt="Spark master UI with one worker" class="screenshot" src="../../images/spark-master.png" /></p>
+<hr />
 <h2 id="read-a-kafka-topic">Read a Kafka Topic</h2>
 <p>The Kafka connector for Spark is in the shared volume with its dependencies, so a job reads Kafka with no <code>--packages</code> option. Start <code>kafka-lite</code> beside Spark:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/spark/commands.sh:up-kafka-lite</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>kafka-lite
@@ -1555,6 +1558,7 @@
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>spark-master<span class="w"> </span>/opt/spark/bin/spark-submit<span class="w"> </span>/tmp/read_kafka.py
 </span></code></pre></div></td></tr></table></div>
 <p>The job prints a table with the values <code>{"n":1}</code>, <code>{"n":2}</code> and <code>{"n":3}</code>. Kafka returns each message as binary <code>key</code> and <code>value</code> columns, with the <code>topic</code>, <code>partition</code>, <code>offset</code>, <code>timestamp</code> and <code>timestampType</code> beside them.</p>
+<hr />
 <h2 id="read-avro-records-written-with-the-schema-registry">Read Avro Records Written with the Schema Registry</h2>
 <p>Run <a href="../flink-sql/#run-the-sql">Flink SQL</a> first: this job reads the <code>orders</code> topic that it fills, and without it stops with <code>HTTP Error 404: Not Found</code>. The topic holds Avro records written with the Karapace schema registry. Each value is a zero byte, the 4-byte id of the schema, and then the record in Avro's binary encoding, so Spark cannot read it as text. Save this job as <code>read_avro.py</code>. It gets the latest schema of the subject <code>orders-value</code> from Karapace, drops the 5 bytes and decodes the rest with <code>from_avro</code>, which needs no <code>--packages</code> option because the Avro module is in the shared volume. This works when all records were written with the subject's latest schema version.</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/spark/read_avro.py</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-7-1"> 1</a></span>
@@ -1615,8 +1619,10 @@
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>spark-master<span class="w"> </span>/opt/spark/bin/spark-submit<span class="w"> </span>/tmp/read_avro.py
 </span></code></pre></div></td></tr></table></div>
 <p>The job prints a table with the columns <code>supplier</code> and <code>price</code>, and the rows <code>a</code> 5.0, <code>a</code> 10.0 and <code>b</code> 7.5.</p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, submit applications to <code>spark://spark-master:7077</code>. Spark's settings, including the catalog and S3 access to SeaweedFS, are in <code>spark/spark-defaults.conf</code> in the workspace. A job that calls a model server on your machine reads its address from <code>LLM_BASE_URL</code> and the model from <code>LLM_MODEL</code>, which every Spark container has, as <a href="../local-models/">Host Model Access</a> explains.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace. It runs the Iceberg and Kafka steps above with a table and a topic of its own for each run, and writes the PySpark job into the master container itself:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/spark/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-9-1"> 1</a></span>
@@ -1686,6 +1692,7 @@
 </span><span id="__span-9-33"><a id="__codelineno-9-33" name="__codelineno-9-33"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>spark-master<span class="w"> </span>/opt/spark/bin/spark-submit<span class="w"> </span><span class="s2">"/tmp/read_kafka_</span><span class="nv">$run</span><span class="s2">.py"</span><span class="w"> </span><span class="m">2</span>&gt;/dev/null
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>3</code>, <code>Created topic</code> with the topic's name, and a table with the values <code>{"n":1}</code>, <code>{"n":2}</code> and <code>{"n":3}</code>.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-10-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>spark-lite<span class="w"> </span>kafka-lite
 </span></code></pre></div></td></tr></table></div>
@@ -1709,6 +1716,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1781,7 +1790,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

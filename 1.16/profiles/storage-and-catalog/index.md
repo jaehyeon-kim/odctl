@@ -1,5 +1,7 @@
 # Storage and Catalog
 
+______________________________________________________________________
+
 ## PostgreSQL
 
 Profiles: `postgres`. Stack `postgres`, defined in `compose-infra.yml`.
@@ -23,6 +25,8 @@ Depends on: `deps`. `odctl up postgres` also starts: `deps`.
 | Service    | Image                                               | Host:container ports | Memory limit |
 | ---------- | --------------------------------------------------- | -------------------- | ------------ |
 | `postgres` | `ghcr.io/jaehyeon-kim/odctl/postgres:<CLI version>` | `5432:5432`          | `1g`         |
+
+______________________________________________________________________
 
 ## SeaweedFS
 
@@ -50,6 +54,8 @@ Depends on: `deps`. `odctl up storage` also starts: `deps`.
 | `seaweed`      | `chrislusf/seaweedfs:4.56` | `8333:8333`, `8889:8888`, `9333:9333` | `1024m`      |
 | `seaweed-init` | `chrislusf/seaweedfs:4.56` | none                                  | not set      |
 
+______________________________________________________________________
+
 ## Iceberg REST Catalog
 
 Profiles: `catalog`. Stack `catalog`, defined in `compose-infra.yml`.
@@ -67,6 +73,8 @@ Depends on: `postgres`, `storage`. `odctl up catalog` also starts: `deps`, `post
 | Service   | Image                               | Host:container ports | Memory limit |
 | --------- | ----------------------------------- | -------------------- | ------------ |
 | `catalog` | `azul/zulu-openjdk:25-jre-headless` | `8181:8181`          | `512m`       |
+
+______________________________________________________________________
 
 ## Valkey
 
@@ -86,6 +94,8 @@ Depends on: `deps`. `odctl up valkey` also starts: `deps`.
 | Service  | Image                               | Host:container ports | Memory limit |
 | -------- | ----------------------------------- | -------------------- | ------------ |
 | `valkey` | `valkey/valkey-bundle:9.1.4-alpine` | `6379:6379`          | `512m`       |
+
+______________________________________________________________________
 
 ## Apache Fluss
 
@@ -109,6 +119,8 @@ Depends on: `deps`. `odctl up fluss` also starts: `deps`.
 | `fluss-zookeeper`   | `zookeeper:3.9.6`    | none                 | `512m`       |
 | `fluss-coordinator` | `apache/fluss:1.0.0` | `9123:9123`          | `1g`         |
 | `fluss-tablet-1`    | `apache/fluss:1.0.0` | `9124:9123`          | `2g`         |
+
+______________________________________________________________________
 
 ## Shared Dependencies
 

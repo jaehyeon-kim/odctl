@@ -1,8 +1,10 @@
 # Everyday Commands
 
-This page shows the commands you use once a stack runs: look at a profile before you start it, read its state and its logs, restart it and stop it. It continues with `kafka-lite` from [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/index.md). The [CLI Reference](https://jaehyeon.me/odctl/latest/cli/index.md) lists every option.
+This page runs the commands that preview, inspect, restart and stop a profile, on `kafka-lite` from [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/index.md). The [CLI Reference](https://jaehyeon.me/odctl/latest/cli/index.md) lists every option.
 
-## Look Before You Start
+______________________________________________________________________
+
+## Preview a Profile
 
 This lists each profile with its services and host ports:
 
@@ -24,6 +26,8 @@ odctl up kafka-lite --dry-run
 
 The dry run prints which compose files and profiles it would start:
 
+______________________________________________________________________
+
 ## See the State
 
 This prints the installed CLI version and whether Docker is reachable:
@@ -39,6 +43,8 @@ This lists every container odctl manages, from every profile, including one-shot
 ```bash
 odctl ps --all
 ```
+
+______________________________________________________________________
 
 ## Read the Logs
 
@@ -56,6 +62,8 @@ odctl logs kafka-lite -s connect --since 10m --until 1s -t -n 2
 
 `--since` and `--until` each take a time such as `2026-10-24T05:00:00` or a duration before now such as `10m`.
 
+______________________________________________________________________
+
 ## Restart a Profile
 
 This restarts the profile's containers and keeps them, with their data:
@@ -64,7 +72,9 @@ This restarts the profile's containers and keeps them, with their data:
 odctl restart kafka-lite
 ```
 
-It prints `Restarting containers...` and `Restart complete.` A restart does not apply an edit to a compose file or `.env`. `odctl recreate` replaces the containers to apply one, as [Change the Stack's Settings](https://jaehyeon.me/odctl/latest/guides/customise/index.md) shows. `odctl pull` downloads a profile's images before you start it, as [Which Images Run](https://jaehyeon.me/odctl/latest/how-it-works/#which-images-run) shows.
+It prints `Restarting containers...` and `Restart complete.` A restart does not apply an edit to a compose file or `.env`. `odctl recreate` replaces the containers to apply one, as [Stack Settings](https://jaehyeon.me/odctl/latest/guides/customise/index.md) shows. `odctl pull` downloads a profile's images before you start it, as [Which Images Run](https://jaehyeon.me/odctl/latest/how-it-works/#which-images-run) shows.
+
+______________________________________________________________________
 
 ## Preview a Stop
 
@@ -95,6 +105,8 @@ odctl down kafka-lite --volumes --dry-run
 
 `kafka-lite` has no named volume of its own, and no other profile has a container, so the only named volume listed is the shared jar volume `odctl-shared-deps`. The dry run reads each container's volumes from Docker, so `connect` and `kafka` show their three unnamed volumes each, and a container with none, such as `karapace`, gets no line. Without Docker the dry run cannot count them, and says so. `odctl down --volumes` removes the shared jar volume with the last profile, and the unnamed volumes with their containers, as [Where Data Lives](https://jaehyeon.me/odctl/latest/how-it-works/#where-data-lives) explains.
 
+______________________________________________________________________
+
 ## Stop Everything
 
 `odctl down` with a name leaves the profiles it depends on in place, as [Which Containers a Command Touches](https://jaehyeon.me/odctl/latest/how-it-works/#which-containers-a-command-touches) explains. This stops every profile and also removes the named volumes, such as the shared jar volume `odctl-shared-deps`. It asks `Are you sure?` first, and stops only after you answer `y`:
@@ -109,9 +121,11 @@ In a script, `--yes` answers the prompt:
 odctl down --all --volumes --yes
 ```
 
+______________________________________________________________________
+
 ## JSON for Scripts
 
-`list`, `explain`, `ps` and `info` print JSON with `--json`, which a script or an AI assistant reads more easily than a table. odctl prints the JSON on standard output and every warning on standard error, so a pipe receives only the JSON. [JSON Output](https://jaehyeon.me/odctl/latest/json-output/index.md) lists the keys of each command. The outputs below are cut where they show `...`.
+`list`, `explain`, `ps` and `info` print JSON with `--json`. odctl prints the JSON on standard output and every warning on standard error, so a pipe receives only the JSON. [JSON Output](https://jaehyeon.me/odctl/latest/json-output/index.md) lists the keys of each command. The outputs below are cut where they show `...`.
 
 `list` gives one object for each profile, and `starts` lists the profiles that `odctl up` starts:
 

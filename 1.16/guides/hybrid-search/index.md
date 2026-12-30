@@ -1,6 +1,6 @@
-# Hybrid Search in PostgreSQL
+# Hybrid Search
 
-odctl's PostgreSQL image adds pgvector for vector search and pg_textsearch for BM25 keyword ranking. Vector search finds the rows whose embeddings are nearest to a query embedding. BM25 is a ranking function that scores a text by how often it holds the query's words, weighted by how rare each word is. Both extensions are created in the `vector` database. Hybrid search runs both and combines their rankings. This guide does all three on one table of texts. The end-to-end tests run the SQL below on every release.
+odctl's PostgreSQL image adds pgvector for vector search and pg_textsearch for BM25 keyword ranking. Vector search finds the rows whose embeddings are nearest to a query embedding. BM25 is a ranking function that scores a text by how often it holds the query's words, weighted by how rare each word is. Both extensions are created in the `vector` database. Hybrid search runs both and combines their rankings. This guide does all three on one table of texts.
 
 This guide builds on [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/index.md).
 
@@ -16,6 +16,8 @@ Start the profile and open `psql` in the container:
 odctl up postgres
 docker exec -it postgres psql -U user -d vector
 ```
+
+______________________________________________________________________
 
 ## Vector Similarity with pgvector
 
@@ -34,6 +36,8 @@ SELECT id FROM docs ORDER BY embedding <-> '[0,1,0]' LIMIT 1;
 
 `<->` is the Euclidean distance, so the nearest row comes first, and the query returns id `3`. The index is an HNSW index: HNSW (hierarchical navigable small world) is a graph of the vectors in layers, which finds near neighbours without comparing the query with every row.
 
+______________________________________________________________________
+
 ## Keyword Ranking with pg_textsearch
 
 This adds a BM25 index on the texts and returns the best match for `ranking function`:
@@ -47,6 +51,8 @@ SELECT id FROM docs ORDER BY content <@> 'ranking function' LIMIT 1;
 Ordering by `content <@> 'query'` puts the best BM25 match first, so the query returns id `2`. pg_textsearch works only when PostgreSQL preloads it, and odctl's compose file sets `shared_preload_libraries` to do that.
 
 To use the extensions in another database, run `CREATE EXTENSION vector;` or `CREATE EXTENSION pg_textsearch;` there.
+
+______________________________________________________________________
 
 ## Combine the Two Rankings
 
@@ -83,9 +89,13 @@ Text `2` comes first, because it is second by vector and first by words:
 
 Each inner query takes its best 20 rows, so both indexes can be used on a large table. `score < 0` leaves out the texts that hold none of the words, because `<@>` returns a negative number for a match and 0 for no match. The constant 60 is the usual choice: a larger one makes the first places count for less.
 
+______________________________________________________________________
+
 ## From Another Container
 
 Inside the [`odctl` network](https://jaehyeon.me/odctl/latest/how-it-works/#how-you-reach-a-service), connect to `postgres:5432` with the same user and password, for example `postgresql://user:password@postgres:5432/vector`. The `feast-vector` feature server of the `feast` profile keeps its online store in the same database and searches it with pgvector, as [Serve Vectors from the Stack](https://jaehyeon.me/odctl/latest/guides/feast-vector-retrieval/#serve-vectors-from-the-stack) shows.
+
+______________________________________________________________________
 
 ## Runnable Example
 
@@ -129,6 +139,8 @@ SQL
 ```
 
 It prints the three texts' ids with their scores, id `2` first. The BM25 index build also prints `NOTICE` lines.
+
+______________________________________________________________________
 
 ## Clean Up
 

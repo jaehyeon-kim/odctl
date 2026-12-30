@@ -1432,7 +1432,7 @@
 
 
 <h1 id="ingest-into-iceberg">Ingest into Iceberg</h1>
-<p>This guide writes Iceberg tables from Kafka Connect and from Flink through the same REST catalog, <code>http://catalog:8181</code>, with the files on SeaweedFS under <code>s3://warehouse</code>. SeaweedFS is an object store with an S3 API, which odctl's <code>storage</code> profile runs. The end-to-end tests run the commands below on every release.</p>
+<p>This guide writes Iceberg tables from Kafka Connect and from Flink through the same REST catalog, <code>http://catalog:8181</code>, with the files on SeaweedFS under <code>s3://warehouse</code>. SeaweedFS is an object store with an S3 API, which odctl's <code>storage</code> profile runs.</p>
 <p>This guide builds on <a href="../kafka-connect/">Kafka Connect</a>, which registers a connector, and <a href="../flink-sql/">Flink SQL</a>, which runs statements in the SQL client.</p>
 <p><img alt="Kafka Connect, Flink SQL and Spark SQL create tables through the catalog and write files to SeaweedFS; the catalog keeps its tables in PostgreSQL; Trino reads the same tables" src="../../assets/diagrams/path-iceberg.png" /></p>
 <p><code>kafka-lite</code> does not start the catalog, so start both:</p>
@@ -1468,8 +1468,9 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="kafka-connect-sink">Kafka Connect Sink</h2>
-<p>The Iceberg sink in Kafka Connect reads a topic and commits its records to an Iceberg table through the catalog. Look at the sink in the middle: it writes data files to SeaweedFS and commits each batch through the catalog, which keeps its tables in PostgreSQL.</p>
+<p>The Iceberg sink in Kafka Connect reads a topic and commits its records to an Iceberg table through the catalog. The sink writes data files to SeaweedFS and commits each batch through the catalog, which keeps its tables in PostgreSQL.</p>
 <p><img alt="A producer writes to a Kafka topic; the Iceberg sink in Connect writes data files to SeaweedFS and commits them through the catalog, which keeps its tables in PostgreSQL; Connect loads the sink from the deps volume" src="../../assets/diagrams/path-kafka-connect.png" /></p>
 <p>The sink writes to a table that exists. This creates the namespace <code>demo</code> and the table <code>kc</code> through the catalog's REST API:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/iceberg-ingestion/commands.sh:create-table</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span>
@@ -1563,6 +1564,7 @@
 <p><img alt="Kafka UI listing the demo-iceberg sink as running" class="screenshot" src="../../images/kafka-connect.png" /></p>
 <p>The table's data and metadata files are in SeaweedFS, whose browser at <a href="http://127.0.0.1:8889" rel="nofollow"><code>http://127.0.0.1:8889</code></a> lists the buckets, including <code>warehouse</code>.</p>
 <p><img alt="SeaweedFS listing the buckets" class="screenshot" src="../../images/seaweedfs.png" /></p>
+<hr />
 <h2 id="flink-sql">Flink SQL</h2>
 <p>Start Flink and open its SQL client. <code>flink-lite</code> uses the catalog that is already running:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/iceberg-ingestion/commands.sh:flink-client</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-7-1">1</a></span>
@@ -1587,11 +1589,14 @@
 </span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8"></a><span class="k">SELECT</span><span class="w"> </span><span class="k">COUNT</span><span class="p">(</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">ice</span><span class="p">.</span><span class="n">demo_flink</span><span class="p">.</span><span class="n">t</span><span class="p">;</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The <code>SELECT</code> prints <code>3</code>. Type <code>QUIT;</code> to leave the client.</p>
+<hr />
 <h2 id="spark-sql">Spark SQL</h2>
 <p>Spark's default catalog already points at the same REST catalog, as <a href="../spark/#run-sql-against-iceberg">Spark</a> shows when it creates and queries a table.</p>
 <p>Every engine sees the same tables, so a table written by one can be read by the others, and by Trino through its <code>iceberg</code> catalog.</p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, an Iceberg client uses the catalog at <code>http://catalog:8181</code>, the warehouse <code>s3://warehouse</code>, and SeaweedFS at <code>http://seaweed:8333</code> with the key <code>user</code> and the secret <code>password</code>.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace. It runs the Kafka Connect sink and the Flink SQL steps above with names of its own for each run, so it can run again:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/iceberg-ingestion/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-9-1"> 1</a></span>
@@ -1737,6 +1742,7 @@
 </span><span id="__span-9-71"><a id="__codelineno-9-71" name="__codelineno-9-71"></a><span class="s">SQL</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>5 records written by the Kafka Connect sink</code> with the table's name, then a table with <code>flink_rows</code> equal to <code>3</code>. The SQL client also prints warnings about the JVM and the terminal on its error output, which do not affect the result.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-10-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>flink-lite<span class="w"> </span>kafka-lite<span class="w"> </span>catalog
 </span></code></pre></div></td></tr></table></div>
@@ -1760,6 +1766,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1832,7 +1840,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

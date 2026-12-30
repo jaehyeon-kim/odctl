@@ -1,6 +1,6 @@
 # Spark
 
-The `spark-lite` profile runs a Spark master, one worker and the Spark History Server. `spark-full` runs three workers. Spark's default catalog is `iceberg`, already pointed at the Iceberg REST catalog, so `spark-sql` reads and writes Iceberg tables with no extra settings. The end-to-end tests run the commands below on every release.
+The `spark-lite` profile runs a Spark master, one worker and the Spark History Server. `spark-full` runs three workers. Spark's default catalog is `iceberg`, already pointed at the Iceberg REST catalog, so `spark-sql` reads and writes Iceberg tables with no extra settings.
 
 This guide builds on [Kafka](https://jaehyeon.me/odctl/latest/guides/kafka/index.md), which writes and reads a topic, and [Flink SQL](https://jaehyeon.me/odctl/latest/guides/flink-sql/index.md), whose Avro records the last step reads. Start the profile:
 
@@ -16,6 +16,8 @@ odctl up spark-lite
 | Master URL inside the `odctl` network           | `spark://spark-master:7077`  |
 | Spark History Server inside the `odctl` network | `http://spark-history:18080` |
 
+______________________________________________________________________
+
 ## Run SQL Against Iceberg
 
 This creates a namespace and a table in the `iceberg` catalog, inserts three rows and counts them:
@@ -29,6 +31,8 @@ docker exec spark-master /opt/spark/bin/spark-sql -e "
 ```
 
 The query prints `3`. The table is in the same catalog that Flink, Kafka Connect and Trino use, and [Ingest into Iceberg](https://jaehyeon.me/odctl/latest/guides/iceberg-ingestion/index.md) shows the other engines writing to it.
+
+______________________________________________________________________
 
 ## See Finished Applications
 
@@ -45,6 +49,8 @@ The event logs are on a volume held in memory, so [`odctl down`](https://jaehyeo
 The History Server lists the `spark-sql` run:
 
 The master UI at `http://127.0.0.1:9080` lists the worker:
+
+______________________________________________________________________
 
 ## Read a Kafka Topic
 
@@ -89,6 +95,8 @@ docker exec spark-master /opt/spark/bin/spark-submit /tmp/read_kafka.py
 
 The job prints a table with the values `{"n":1}`, `{"n":2}` and `{"n":3}`. Kafka returns each message as binary `key` and `value` columns, with the `topic`, `partition`, `offset`, `timestamp` and `timestampType` beside them.
 
+______________________________________________________________________
+
 ## Read Avro Records Written with the Schema Registry
 
 Run [Flink SQL](https://jaehyeon.me/odctl/latest/guides/flink-sql/#run-the-sql) first: this job reads the `orders` topic that it fills, and without it stops with `HTTP Error 404: Not Found`. The topic holds Avro records written with the Karapace schema registry. Each value is a zero byte, the 4-byte id of the schema, and then the record in Avro's binary encoding, so Spark cannot read it as text. Save this job as `read_avro.py`. It gets the latest schema of the subject `orders-value` from Karapace, drops the 5 bytes and decodes the rest with `from_avro`, which needs no `--packages` option because the Avro module is in the shared volume. This works when all records were written with the subject's latest schema version.
@@ -131,9 +139,13 @@ docker exec spark-master /opt/spark/bin/spark-submit /tmp/read_avro.py
 
 The job prints a table with the columns `supplier` and `price`, and the rows `a` 5.0, `a` 10.0 and `b` 7.5.
 
+______________________________________________________________________
+
 ## From Another Container
 
 Inside the [`odctl` network](https://jaehyeon.me/odctl/latest/how-it-works/#how-you-reach-a-service), submit applications to `spark://spark-master:7077`. Spark's settings, including the catalog and S3 access to SeaweedFS, are in `spark/spark-defaults.conf` in the workspace. A job that calls a model server on your machine reads its address from `LLM_BASE_URL` and the model from `LLM_MODEL`, which every Spark container has, as [Host Model Access](https://jaehyeon.me/odctl/latest/guides/local-models/index.md) explains.
+
+______________________________________________________________________
 
 ## Runnable Example
 
@@ -176,6 +188,8 @@ docker exec spark-master /opt/spark/bin/spark-submit "/tmp/read_kafka_$run.py" 2
 ```
 
 It prints `3`, `Created topic` with the topic's name, and a table with the values `{"n":1}`, `{"n":2}` and `{"n":3}`.
+
+______________________________________________________________________
 
 ## Clean Up
 

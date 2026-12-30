@@ -993,21 +993,30 @@
 
 
 <h1 id="troubleshooting">Troubleshooting</h1>
+<p>Each section names an error of odctl or of one of its services, its cause and the fix.</p>
+<hr />
 <h2 id="containers-exit-or-docker-runs-out-of-memory">Containers Exit or Docker Runs Out of Memory</h2>
-<p>Each service has a memory limit, listed on its <a href="../profiles/">profile page</a>. The limits of everything you start add up, and Docker needs that much memory available. Give Docker the memory that <a href="../getting-started/#requirements">Getting Started</a> names, start fewer profiles at once, or choose a lite profile over a full one. To lower a limit, edit <code>mem_limit</code> in the compose file in <code>.odctl</code> and run <code>odctl recreate &lt;profile&gt;</code>, as <a href="../guides/customise/">Change the Stack's Settings</a> shows for SeaweedFS. To raise the limit of one running container at once, until it is next recreated, use <code>docker update</code>, as the same section shows for the OpenMetadata ingestion container.</p>
+<p>Each service has a memory limit, listed on its <a href="../profiles/">profile page</a>. The limits of everything you start add up, and Docker needs that much memory available. Give Docker the memory that <a href="../getting-started/#requirements">Getting Started</a> names, start fewer profiles at once, or choose a lite profile over a full one. To lower a limit, edit <code>mem_limit</code> in the compose file in <code>.odctl</code> and run <code>odctl recreate &lt;profile&gt;</code>, as <a href="../guides/customise/">Stack Settings</a> shows for SeaweedFS. To raise the limit of one running container at once, until it is next recreated, use <code>docker update</code>, as the same section shows for the OpenMetadata ingestion container.</p>
+<hr />
 <h2 id="uploads-fail-with-http-500-and-seaweed-exited-with-code-137">Uploads Fail with HTTP 500 and Seaweed Exited with Code 137</h2>
-<p><code>seaweed</code> reached its memory limit while it buffered a large upload, and the kernel killed it. The client sees HTTP 500 and every profile that uses S3 loses its storage until the container starts again. <code>docker inspect seaweed --format '{{.State.OOMKilled}}'</code> prints <code>true</code> after such a kill. A model or file of several hundred MB can reach the limit. Raise <code>mem_limit</code> and <code>GOMEMLIMIT</code> together, as <a href="../guides/customise/">Change the Stack's Settings</a> shows for 2 GB. A workspace made by a release before <code>GOMEMLIMIT</code> was added lacks it until you run <code>odctl init --force</code>, which <a href="../how-it-works/#start-again">Start Again</a> describes.</p>
+<p><code>seaweed</code> reached its memory limit while it buffered a large upload, and the kernel killed it. The client sees HTTP 500 and every profile that uses S3 loses its storage until the container starts again. <code>docker inspect seaweed --format '{{.State.OOMKilled}}'</code> prints <code>true</code> after such a kill. A model or file of several hundred MB can reach the limit. Raise <code>mem_limit</code> and <code>GOMEMLIMIT</code> together, as <a href="../guides/customise/">Stack Settings</a> shows for 2 GB. A workspace made by a release before <code>GOMEMLIMIT</code> was added lacks it until you run <code>odctl init --force</code>, which <a href="../how-it-works/#start-again">Start Again</a> describes.</p>
+<hr />
 <h2 id="a-port-is-already-in-use">A Port Is Already in Use</h2>
-<p>Every service publishes fixed host ports, listed on its profile page. If another program holds one, <code>odctl up</code> fails to start that service. Stop the other program, or change the host side of the port mapping in <code>.odctl/compose-*.yml</code> and run <code>odctl recreate &lt;profile&gt;</code>, as <a href="../guides/customise/">Change the Stack's Settings</a> shows for Trino. Containers still reach each other on their internal ports, so only clients on your host need the new port.</p>
+<p>Every service publishes fixed host ports, listed on its profile page. If another program holds one, <code>odctl up</code> fails to start that service. Stop the other program, or change the host side of the port mapping in <code>.odctl/compose-*.yml</code> and run <code>odctl recreate &lt;profile&gt;</code>, as <a href="../guides/customise/">Stack Settings</a> shows for Trino. Containers still reach each other on their internal ports, so only clients on your host need the new port.</p>
+<hr />
 <h2 id="use-127001-not-localhost">Use 127.0.0.1, Not localhost</h2>
 <p>Host addresses in <code>odctl explain</code> and on these pages use <code>127.0.0.1</code>. With IPv6 enabled in Docker, <code>localhost</code> can resolve to a service's IPv6 address, and services that listen on IPv4 only reset the connection. <code>localhost</code> works when Docker's IPv6 is off.</p>
+<hr />
 <h2 id="no-published-image-for-a-tag">No Published Image for a TAG</h2>
 <p><code>odctl up</code> checks the images odctl builds before it starts anything. If the registry says an image for the resolved <code>TAG</code> does not exist, it stops with <code>No published image for TAG=...</code> and lists the missing images. An image already on your machine passes without a registry call. If the registry cannot be reached, odctl starts anyway and Docker reports what it finds.</p>
 <p>The usual causes are a CLI version whose images are not published yet, or a <code>TAG</code> in <code>.odctl/.env</code> that you changed by hand. Set <code>TAG</code> to a published version in <code>.odctl/.env</code>, or install a CLI version whose images exist.</p>
+<hr />
 <h2 id="workspace-tag-differs-from-the-cli-version">Workspace TAG Differs from the CLI Version</h2>
 <p>After you upgrade the CLI, every command except <code>odctl init</code> warns that <code>.odctl/.env</code> sets an older <code>TAG</code>. The workspace keeps the old profiles, images and compose files until you run <code>odctl init --force</code>. <a href="../how-it-works/#start-again">Start Again</a> says what that command removes.</p>
+<hr />
 <h2 id="a-service-is-up-but-does-not-work">A Service Is Up but Does Not Work</h2>
 <p><code>odctl logs &lt;profile&gt;</code> shows the logs of a profile's containers. Add <code>-s &lt;service&gt;</code> for one service, or <code>-f</code> to follow them. <code>odctl ps --all</code> shows every container odctl manages and its state.</p>
+<hr />
 <h2 id="older-messages-are-missing">Older Messages Are Missing</h2>
 <p>The Kafka brokers delete old messages, so a consumer that starts from the beginning of a topic sees only what is left. <a href="../guides/kafka/#keep-messages-longer">Keep Messages Longer</a> gives the limits, shows how to read them and shows how to set <code>retention.ms</code> and <code>retention.bytes</code> to <code>-1</code> on a topic that must keep everything.</p>
 
@@ -1029,6 +1038,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1101,7 +1112,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>

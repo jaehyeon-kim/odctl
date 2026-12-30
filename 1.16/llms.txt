@@ -73,7 +73,7 @@
 - [AI Assistants](https://jaehyeon.me/odctl/latest/ai/index.md)
 - [Plugin](https://jaehyeon.me/odctl/latest/ai/plugin/index.md)
 - [Agent Skill](https://jaehyeon.me/odctl/latest/ai/agent-skill/index.md)
-- [MCP Server](https://jaehyeon.me/odctl/latest/guides/mcp-server/index.md)
+- [MCP Server](https://jaehyeon.me/odctl/latest/ai/mcp-server/index.md)
 - [APIs, CLIs and MCP](https://jaehyeon.me/odctl/latest/ai/service-access/index.md)
 
 ## CLI Reference

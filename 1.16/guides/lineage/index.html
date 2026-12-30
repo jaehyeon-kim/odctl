@@ -1562,10 +1562,9 @@
 <h1 id="openlineage-and-marquez">OpenLineage and Marquez</h1>
 <p>The <code>lineage</code> profile runs Marquez. Marquez has an API that receives OpenLineage events and keeps jobs, runs and datasets on PostgreSQL, and a web UI that draws the lineage graph. OpenLineage is an open standard for events that say which job read and wrote which datasets in each run.</p>
 <p>Anything that sends OpenLineage events over HTTP can report to Marquez. A section below sets up each of Airflow, a Spark job and <code>feast apply</code>.</p>
-<p>The end-to-end tests run the commands below on every release. They skip the <code>up</code> commands and the <code>.env</code> edit, because the workflow starts each profile itself and sets the transport in its shell.</p>
 <p>This guide builds on <a href="../../getting-started/">Getting Started</a>.</p>
-<p>Your job, Airflow, Spark and Feast send their events to <code>marquez-api</code>, and <code>marquez-web</code> reads the API to draw the graph:</p>
-<p><img alt="Your job, Airflow, spark-submit with the OpenLineage listener and feast apply send OpenLineage events to marquez-api, which keeps them in PostgreSQL; marquez-web reads the API to draw the graph" src="../../assets/diagrams/path-lineage.png" /></p>
+<p>Airflow, Spark, Feast and any other job that sends OpenLineage events send them to <code>marquez-api</code>, and <code>marquez-web</code> reads the API to draw the graph:</p>
+<p><img alt="Any job, Airflow, spark-submit with the OpenLineage listener and feast apply send OpenLineage events to marquez-api, which keeps them in PostgreSQL; marquez-web reads the API to draw the graph" src="../../assets/diagrams/path-lineage.png" /></p>
 <p>Start the profile:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/lineage/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>lineage
 </span></code></pre></div></td></tr></table></div>
@@ -1591,6 +1590,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="send-openlineage-events">Send OpenLineage Events</h2>
 <p>A run is reported as a <code>START</code> event and a <code>COMPLETE</code> event with the same run id. The job reads one dataset and writes another:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/lineage/commands.sh:send</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1"> 1</a></span>
@@ -1620,6 +1620,7 @@
 </span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13"></a><span class="k">done</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The run id is a UUID, as OpenLineage requires. Each request prints nothing when Marquez accepts the event.</p>
+<hr />
 <h2 id="read-the-lineage-back">Read the Lineage Back</h2>
 <p>These read the namespaces, the job and the output dataset back from the API:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/lineage/commands.sh:read</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span>
@@ -1631,6 +1632,7 @@
 <p>Marquez writes the job, the run and the dataset from the events, so all three read back. The first command lists the namespaces, which include <code>demo</code>. The second returns the job <code>demo-job</code> as JSON, with <code>raw-orders</code> among its inputs, <code>demo-dataset</code> among its outputs and a <code>latestRun</code> in state <code>COMPLETED</code>. The third returns the dataset. The UI shows them under the <code>demo</code> namespace.</p>
 <p>The UI draws the job between the datasets it read and wrote:</p>
 <p><img alt="Marquez lineage graph of demo-job between two datasets" class="screenshot" src="../../images/marquez.png" /></p>
+<hr />
 <h2 id="lineage-from-airflow">Lineage from Airflow</h2>
 <p>The <code>airflow</code> image includes Airflow's OpenLineage provider. It sends a <code>START</code> event and a <code>COMPLETE</code> event for each DAG run and each task, and for a SQL task it reads the tables from the SQL. It sends events only when it has a transport, which is the setting that says where to send them. odctl leaves the transport empty, so with no change Airflow sends nothing and logs no error. The same transport can send the events to OpenMetadata instead, as <a href="../openmetadata/#lineage-from-airflow">Lineage from Airflow</a> in the OpenMetadata guide shows. This section builds on <a href="../airflow-dags/">Airflow DAGs from S3</a>, which explains how to upload and run a DAG.</p>
 <p>Set the transport in the <code>.env</code> key <code>AIRFLOW_OPENLINEAGE_TRANSPORT</code>. Its value is JSON: <code>type</code> is <code>http</code>, and <code>url</code> is the address of <code>marquez-api</code> inside the <code>odctl</code> network, from the table at the top of this page. <code>sed -i.bak</code> works with both GNU and macOS <code>sed</code>, and keeps the original as <code>.env.bak</code>. Run this in the folder that holds your <code>.odctl</code> workspace, then start Airflow:</p>
@@ -1740,7 +1742,7 @@
 <span class="normal"><a href="#__codelineno-10-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1"></a>lineage_orders.build_daily_orders ['odctl.dev.raw_orders'] ['odctl.dev.daily_orders']
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2"></a>lineage_orders.seed_raw_orders [] ['odctl.dev.raw_orders']
 </span></code></pre></div></td></tr></table></div>
-<p>Airflow's provider names each job after the DAG and the task, and each dataset after the database, the schema and the table. Four more facts explain the output:</p>
+<p>Airflow's provider names each job after the DAG and the task, and each dataset after the database, the schema and the table. In the output:</p>
 <ul>
 <li>Airflow puts its jobs in the namespace <code>default</code>, which <code>AIRFLOW__OPENLINEAGE__NAMESPACE</code> in <code>.odctl/compose-orch.yml</code> changes after <code>odctl recreate airflow</code>.</li>
 <li>Airflow gives each table the namespace <code>postgres://postgres:5432</code>, the address of the database.</li>
@@ -1750,6 +1752,7 @@
 <p>The UI draws the graph of the second task at <a href="http://127.0.0.1:3003/lineage/job/default/lineage_orders.build_daily_orders">http://127.0.0.1:3003/lineage/job/default/lineage_orders.build_daily_orders</a>:</p>
 <p><img alt="Marquez lineage graph of the two Airflow tasks, joined by the table raw_orders" class="screenshot" src="../../images/marquez-airflow.png" /></p>
 <p>The graph runs from <code>seed_raw_orders</code> through the table <code>raw_orders</code> to <code>build_daily_orders</code> and <code>daily_orders</code>, because the second task reads the table the first one wrote.</p>
+<hr />
 <h2 id="lineage-from-spark">Lineage from Spark</h2>
 <p>The OpenLineage Spark listener is a Spark listener, a class that Spark calls as a job runs. It sends the events with the datasets each statement read and wrote. The listener's jar is <code>openlineage.jar</code> in <code>/mnt/shared-deps/spark</code>. The Spark containers already put that folder on the classpath, so the job needs no <code>--packages</code> option. This section builds on <a href="../spark/">Spark</a>. Start the profile:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/lineage/commands.sh:spark-up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-11-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>spark-lite
@@ -1837,6 +1840,7 @@
 </span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4"></a>spark_orders.atomic_replace_table.demo_raw_orders [] ['demo/raw_orders']
 </span></code></pre></div></td></tr></table></div>
 <p>Spark reports one job for each statement that writes a table. The listener names each job after the application name, with <code>-</code> turned into <code>_</code> (<code>spark_orders</code>), the kind of write and the table. The first line is the job that read <code>raw_orders</code> and wrote <code>daily_orders</code>. The listener names an Iceberg table by its place in the warehouse bucket, so the datasets are <code>demo/raw_orders</code> and <code>demo/daily_orders</code> in the namespace <code>s3://warehouse</code>. The application is a fifth job, <code>spark_orders</code>, with no datasets, so the read-back leaves it out.</p>
+<hr />
 <h2 id="lineage-from-feast">Lineage from Feast</h2>
 <p><code>feast apply</code> can send an event for the feature views it applies. It does so when the <code>openlineage</code> block of <code>feature_store.yaml</code> says <code>enabled: true</code>. The bundled repository of the <code>feast</code> profile has no such block, so Feast sends nothing until you add one.</p>
 <p>The block needs the OpenLineage extra of the Feast client. The <code>airflow</code> image has it and the <code>feast</code> services do not, so this section runs <code>feast apply</code> in the <code>airflow</code> container, started in <a href="#lineage-from-airflow">Lineage from Airflow</a>. It builds on <a href="../feast-iceberg/">Feast with Iceberg</a>, whose <code>feature_repo/definitions.py</code> it uses: save that file first if you have not. The feature view <code>driver_stats</code> is over the Iceberg table <code>demo.driver_stats</code>, and <code>apply</code> does not read the table.</p>
@@ -1904,8 +1908,10 @@
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-20-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1"></a>feast_feature_views_lineage_demo ['driver', '.demo.driver_stats'] ['driver_stats']
 </span></code></pre></div></td></tr></table></div>
 <p>Feast reports one job for the project's feature views. Its inputs are the entity <code>driver</code> and the data source, and its output is the feature view <code>driver_stats</code>. The source is named <code>.demo.driver_stats</code> because an <code>IcebergSource</code> with no <code>name</code> joins its <code>warehouse</code>, <code>namespace</code> and <code>table</code>, and the definitions pass an empty <code>warehouse</code>.</p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, send events to <code>http://marquez-api:5000/api/v1/lineage</code>. For an OpenLineage client's HTTP transport, set the URL to <code>http://marquez-api:5000</code>, because the transport adds <code>api/v1/lineage</code> by default.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace. It gives each run a new id, so it reports a new run every time:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/lineage/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-21-1"> 1</a></span>
@@ -1953,6 +1959,7 @@
 </span><span id="__span-21-22"><a id="__codelineno-21-22" name="__codelineno-21-22"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>python3<span class="w"> </span>-c<span class="w"> </span><span class="s1">'import json, sys; run = json.load(sys.stdin)["latestRun"]; print(run["id"], run["state"])'</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the new run's id and <code>COMPLETED</code>.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-22-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>lineage<span class="w"> </span>airflow<span class="w"> </span>spark-lite
 </span></code></pre></div></td></tr></table></div>
@@ -1976,6 +1983,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -2048,7 +2057,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

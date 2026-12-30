@@ -1,5 +1,7 @@
 # AI Engineering
 
+______________________________________________________________________
+
 ## Langfuse
 
 Profiles: `langfuse`. Stack `aieng`, defined in `compose-aieng.yml`.
@@ -27,6 +29,8 @@ Depends on: `postgres`, `storage`, `ch-lite`, `valkey`. `odctl up langfuse` also
 | ----------------- | --------------------------------- | -------------------- | ------------ |
 | `langfuse-web`    | `langfuse/langfuse:4.72.0`        | `3005:3000`          | `2g`         |
 | `langfuse-worker` | `langfuse/langfuse-worker:4.72.0` | none                 | `2g`         |
+
+______________________________________________________________________
 
 ## ag-ui-kit
 

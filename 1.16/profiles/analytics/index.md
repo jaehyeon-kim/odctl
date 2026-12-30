@@ -1,5 +1,7 @@
 # Analytics
 
+______________________________________________________________________
+
 ## ClickHouse
 
 Profiles: `ch-lite`, `ch-full`. Stack `analytics`, defined in `compose-analytics.yml`.
@@ -39,6 +41,8 @@ Depends on: `deps`. `odctl up ch-full` also starts: `deps`.
 | `ch-21`      | `clickhouse/clickhouse-server:25.12-alpine` | `8125:8123`, `9002:9000` | `4g`         |
 | `ch-22`      | `clickhouse/clickhouse-server:25.12-alpine` | `8126:8123`, `9003:9000` | `4g`         |
 
+______________________________________________________________________
+
 ## Trino
 
 Profiles: `trino`. Stack `analytics`, defined in `compose-analytics.yml`.
@@ -68,6 +72,8 @@ Depends on: `postgres`. `odctl up trino` also starts: `deps`, `postgres`.
 | Service | Image               | Host:container ports | Memory limit |
 | ------- | ------------------- | -------------------- | ------------ |
 | `trino` | `trinodb/trino:484` | `8080:8080`          | `4g`         |
+
+______________________________________________________________________
 
 ## Metabase
 

@@ -878,10 +878,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#run-it" class="md-nav__link">
+  <a href="#run-the-dag" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Run It
+        Run the DAG
       
     </span>
   </a>
@@ -1385,10 +1385,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#run-it" class="md-nav__link">
+  <a href="#run-the-dag" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Run It
+        Run the DAG
       
     </span>
   </a>
@@ -1460,9 +1460,9 @@
 
 
 <h1 id="airflow-dags-from-s3">Airflow DAGs from S3</h1>
-<p>The <code>airflow</code> profile runs <code>airflow standalone</code> in one container against odctl's PostgreSQL. It reads DAG files from <code>s3://airflow/dags</code> on SeaweedFS, so you deploy a DAG by uploading it. No volume or sync container is involved. The end-to-end tests run the steps below on every release.</p>
-<p>This guide builds on <a href="../../getting-started/">Getting Started</a>. Look at the left of the diagram: DAG files go to SeaweedFS, and Airflow reads them from there.</p>
-<p><img alt="You upload DAG files to SeaweedFS; Airflow reads them every 15 seconds, keeps its metadata in PostgreSQL and logs runs to MLflow" src="../../assets/diagrams/path-airflow.png" /></p>
+<p>The <code>airflow</code> profile runs <code>airflow standalone</code> in one container against odctl's PostgreSQL. It reads DAG files from <code>s3://airflow/dags</code> on SeaweedFS, so you deploy a DAG by uploading it. No volume or sync container is involved.</p>
+<p>This guide builds on <a href="../../getting-started/">Getting Started</a>.</p>
+<p><img alt="An S3 client uploads DAG files to SeaweedFS; Airflow reads them every 15 seconds, keeps its metadata in PostgreSQL and logs runs to MLflow" src="../../assets/diagrams/path-airflow.png" /></p>
 <p>Start the profile:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/airflow-dags/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>airflow
 </span></code></pre></div></td></tr></table></div>
@@ -1488,6 +1488,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="upload-a-dag">Upload a DAG</h2>
 <p>Any S3 client pointed at <a href="http://127.0.0.1:8333" rel="nofollow"><code>http://127.0.0.1:8333</code></a> with key <code>user</code> and secret <code>password</code> can upload. This uses boto3 inside the Airflow container to write the DAG <code>hello</code>, with one task that runs <code>echo hello</code>:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/airflow-dags/commands.sh:upload</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1"> 1</a></span>
@@ -1527,7 +1528,8 @@
 </span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18"></a><span class="s">PY</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The upload prints nothing. Airflow checks the bucket every 15 seconds and then parses the new file. The interval is set today by <code>refresh_interval</code> in <code>AIRFLOW__DAG_PROCESSOR__DAG_BUNDLE_CONFIG_LIST</code> in <code>.odctl/compose-orch.yml</code>, where an edit can change it. Two other profiles also read their code from a bucket; <a href="../../how-it-works/#where-data-lives">How It Works</a> compares the three.</p>
-<h2 id="run-it">Run It</h2>
+<hr />
+<h2 id="run-the-dag">Run the DAG</h2>
 <p>New DAGs start paused. Wait until the DAG is listed, then unpause it, trigger it and list its runs:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/airflow-dags/commands.sh:run</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span>
 <span class="normal"><a href="#__codelineno-2-2">2</a></span>
@@ -1539,6 +1541,7 @@
 </span></code></pre></div></td></tr></table></div>
 <p>The first command prints the <code>hello</code> line of the list. The last lists the run with its <code>run_id</code>, such as <code>manual__2026-10-24T04:55:03.340843+00:00</code>, in state <code>queued</code> or <code>running</code>, and listing it again a few seconds later shows <code>success</code>. The DAG page shows the run and the <code>say_hello</code> task.</p>
 <p><img alt="Airflow showing the hello DAG and its successful run" class="screenshot" src="../../images/airflow.png" /></p>
+<hr />
 <h2 id="plugins-and-packages">Plugins and Packages</h2>
 <p>Plugins are copied from <code>s3://airflow/plugins</code> when the container starts, because Airflow loads plugins only once. Run <code>odctl restart airflow</code> after changing one.</p>
 <p>Tasks already have the MLflow and Feast clients, the Apache Kafka provider with <code>confluent-kafka</code>, Evidently, Optuna, SHAP, desflow, PydanticAI and dateparser. <code>MLFLOW_TRACKING_URI</code> points at the <code>mlflow</code> profile. <code>LLM_BASE_URL</code> and <code>LLM_MODEL</code> give a task the address of a model server on your machine and the model to call, as <a href="../local-models/#call-the-model-from-a-container">Host Model Access</a> shows.</p>
@@ -1550,8 +1553,10 @@
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>airflow<span class="w"> </span>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import semver; print(semver.__version__)"</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The last command prints <code>3.0.4</code>. <a href="../customise/#install-extra-python-packages">Install Extra Python Packages</a> says when the packages are installed again.</p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, the Airflow API is <code>http://airflow:8080</code>, and tasks reach SeaweedFS at <code>http://seaweed:8333</code> and MLflow at <code>http://mlflow:5000</code>.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace. It runs the steps above and waits for each one:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/airflow-dags/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1"> 1</a></span>
@@ -1621,6 +1626,7 @@
 </span><span id="__span-4-33"><a id="__codelineno-4-33" name="__codelineno-4-33"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>airflow<span class="w"> </span>airflow<span class="w"> </span>dags<span class="w"> </span>list-runs<span class="w"> </span>hello<span class="w"> </span>-o<span class="w"> </span>plain
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the <code>hello</code> line from <code>airflow dags unpause</code> and then the run, in state <code>success</code>.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>airflow
 </span></code></pre></div></td></tr></table></div>
@@ -1644,6 +1650,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1716,7 +1724,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

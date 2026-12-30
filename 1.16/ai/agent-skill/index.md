@@ -1,6 +1,6 @@
 # Agent Skill
 
-The odctl skill gives an AI coding assistant the rules for using odctl, so it starts the right profiles, reaches their services at the right address and stops only what it started, instead of guessing.
+The odctl skill gives an AI coding assistant the rules for using odctl, so it starts the right profiles, reaches their services at the right address and stops only what it started.
 
 A skill is a folder in the Agent Skills format that Claude Code, Codex and other assistants read. The assistant loads the skill when a request needs one of the technologies odctl runs locally, such as Kafka, Spark, Trino or MLflow, or code that connects to them.
 
@@ -12,13 +12,17 @@ The folder is `skills/odctl/` in the repository:
 | `references/profiles.md` | for each profile, its addresses from the host and from a container, its logins, what `odctl up` also starts, its services, ports and memory limits, which services `odctl up` waits for, and where its data lives    |
 | `references/testing.md`  | odctl in a project's tests and CI: pinning the version, starting and stopping the profiles a job needs, and what a teardown removes                                                                                  |
 
-The commands, options, keys and profile notes are generated from odctl's CLI, `registry.yml` and compose files, so the folder lists what the release has. The rules and `references/testing.md` are written by hand in `scripts/skill/`.
+The folder lists the commands, options, keys and profiles of the release it belongs to.
 
 The skill does not install odctl or Docker. The assistant runs the `odctl` commands, so install odctl first, as [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/#install) shows.
+
+______________________________________________________________________
 
 ## Install with the Plugin
 
 The [plugin](https://jaehyeon.me/odctl/latest/ai/plugin/index.md) installs the skill for Claude Code, Codex and Antigravity, together with the MCP server.
+
+______________________________________________________________________
 
 ## Install without the Plugin
 
@@ -47,6 +51,8 @@ gh skill install jaehyeon-kim/odctl odctl --pin "v$version" --agent claude-code 
 
 `--scope user` installs for every project, in your home folder. `--scope project`, the default, installs for the current project, inside its git repository. Another assistant takes its own `--agent` value, listed in `gh skill install --help`.
 
+______________________________________________________________________
+
 ## Check the Install
 
 Check that the folder holds `SKILL.md`:
@@ -58,6 +64,8 @@ ls ~/.claude/skills/odctl/SKILL.md
 In Claude Code, `/skills` lists the loaded skills, and `odctl` must be among them. After a project copy, check `.claude/skills/odctl/SKILL.md` in the project instead.
 
 Then ask the assistant for a stack, such as "run Kafka and Flink on my machine with odctl". It reads the skill when the request names one of the technologies.
+
+______________________________________________________________________
 
 ## Limits
 

@@ -543,10 +543,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#customise-it" class="md-nav__link">
+  <a href="#workspace-files" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Customise It
+        Workspace Files
       
     </span>
   </a>
@@ -1080,10 +1080,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#customise-it" class="md-nav__link">
+  <a href="#workspace-files" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Customise It
+        Workspace Files
       
     </span>
   </a>
@@ -1150,10 +1150,12 @@
 
 <h1 id="how-it-works">How It Works</h1>
 <p>This page explains how odctl chooses, starts and reaches its services, where their data lives and how to change them. It builds on <a href="../getting-started/">Getting Started</a>.</p>
+<hr />
 <h2 id="profiles">Profiles</h2>
 <p>A profile is a named group of services that start together, such as <code>kafka-lite</code> or <code>airflow</code>. odctl uses Docker Compose profiles: each service in a compose file lists the profiles it belongs to. <code>registry.yml</code> lists every profile, the compose file it lives in and the profiles it depends on. A tool with a small and a clustered form has two profiles, <code>-lite</code> and <code>-full</code>, such as <code>kafka-lite</code> with one broker and <code>kafka-full</code> with three. <code>odctl list</code> prints every profile, and <a href="../profiles/">Profiles</a> has a page for each one.</p>
+<hr />
 <h2 id="what-odctl-up-does">What <code>odctl up</code> Does</h2>
-<p>Take <code>odctl up flink-lite</code> as an example. Flink keeps its tables in Iceberg, so it needs the Iceberg REST catalog. The catalog keeps its metadata in PostgreSQL and its files in SeaweedFS, an object store with an S3 API. All of them need the shared jars in <code>deps</code>.</p>
+<p><code>odctl up flink-lite</code> shows the order. Flink keeps its tables in Iceberg, so it needs the Iceberg REST catalog. The catalog keeps its metadata in PostgreSQL and its files in SeaweedFS, an object store with an S3 API. All of them need the shared jars in <code>deps</code>.</p>
 <p><img alt="odctl up flink-lite, step by step: deps, then postgres and storage, then catalog, then flink-lite" src="../assets/diagrams/odctl-up.gif" /></p>
 <p>odctl reads these links from <code>registry.yml</code> and starts the profiles from left to right:</p>
 <ol>
@@ -1170,7 +1172,7 @@
 <p>Each profile lists the profiles it needs under <code>depends_on</code> in <code>registry.yml</code>. odctl follows those lists from the profiles you name, one level at a time, until no new profile appears. It then sorts the result: <code>deps</code> first, <code>postgres</code> and <code>storage</code> next, <code>catalog</code> and <code>valkey</code> after them, and every other profile last, in alphabetical order.</p>
 <p>The profiles are then grouped by compose file, in that order, except that a file starts after the files that hold its profiles' dependencies. When the dependencies of two files point at each other, that order cannot hold, and the order above decides. Each file is started with one <code>docker compose up --wait</code>. That call returns once every service it started is running, and healthy where it has a health check, so a file starts only after the files before it are ready. <code>deps</code> is the exception: it starts attached, because its init container copies the jars and exits, and <code>--wait</code> treats an exiting container as a failure.</p>
 <h3 id="before-anything-starts">Before Anything Starts</h3>
-<p><code>odctl up</code> checks four things before it starts a container. The diagram shows them in order, and the list below explains each one:</p>
+<p><code>odctl up</code> checks four things, in this order, before it starts a container:</p>
 <p><img alt="odctl up checks that Docker runs, the profiles exist and the images are published before it starts a container" src="../assets/diagrams/odctl-up-checks.png" /></p>
 <ol>
 <li><strong>Docker is reachable.</strong> If not, it stops.</li>
@@ -1181,13 +1183,15 @@
 <h3 id="which-containers-a-command-touches">Which Containers a Command Touches</h3>
 <p><code>down</code>, <code>ps</code>, <code>logs</code>, <code>restart</code> and <code>recreate</code> act only on the profiles you name, not on their dependencies. <code>odctl down flink-lite</code> stops Flink and leaves PostgreSQL, SeaweedFS and the catalog running for other profiles. odctl finds the containers by their compose labels: the project is the one the compose file names in its top-level <code>name:</code>, such as <code>odctl-flink</code>, and the service belongs to one of the named profiles. odctl runs each file as that project, so a <code>COMPOSE_PROJECT_NAME</code> set in the shell or in <code>.env</code> does not change it.</p>
 <p>There is one exception. When a profile depends on another profile in the same compose file, both are included, because compose refuses a command on a service whose dependency is left out. <code>odctl down --volumes</code> removes the shared <code>deps</code> volume and the <code>odctl</code> network only when no other profile has a container left.</p>
+<hr />
 <h2 id="how-you-reach-a-service">How You Reach a Service</h2>
 <p>Every service publishes its ports on the host at <code>127.0.0.1</code> only, so a browser or client on your machine uses <code>http://127.0.0.1:&lt;port&gt;</code>, and other machines on your network cannot reach them. This works the same on macOS, Linux and WSL2: Docker Desktop forwards the port to the host's <code>127.0.0.1</code>, and WSL2 forwards it to Windows' <code>localhost</code>. To open a port to your network, remove <code>127.0.0.1:</code> from its line in <code>.odctl/compose-*.yml</code> and run <code>odctl recreate &lt;profile&gt;</code>. Each profile page lists the ports.</p>
-<p>Inside Docker, services reach each other by name on the <code>odctl</code> network, for example <code>http://catalog:8181</code> or <code>broker-1:19092</code> for Kafka. A container of your own reaches them the same way when it joins that network:</p>
+<p>Inside Docker, services reach each other by name on the <code>odctl</code> network, for example <code>http://catalog:8181</code> or <code>broker-1:19092</code> for Kafka. Any other container reaches them the same way when it joins that network:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/how-it-works/commands.sh:reach</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1"></a>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--network<span class="w"> </span>odctl<span class="w"> </span>curlimages/curl:8.17.0<span class="w"> </span>-s<span class="w"> </span>http://catalog:8181/v1/config
 </span></code></pre></div></td></tr></table></div>
 <p>With the <code>catalog</code> profile running, it prints the catalog's configuration as JSON, which starts with <code>{"defaults":</code>.</p>
 <p>A service that calls a model server on the host, such as Ollama or LM Studio, reaches the host at <code>host.docker.internal</code>, and finds the server's address in <code>LLM_BASE_URL</code>. Docker Desktop and OrbStack resolve that name by themselves; Docker Engine on Linux and inside WSL2 needs <code>ODCTL_HOST_GATEWAY=true</code> in <code>.env</code>. <a href="../guides/local-models/">Host Model Access</a> covers each platform.</p>
+<hr />
 <h2 id="where-data-lives">Where Data Lives</h2>
 <p>Most services keep their data inside their containers. PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper are the exception: their images declare data volumes, so Docker gives each of these containers unnamed volumes, which a recreate passes on to the new container. The Kafka image declares three volumes too, so <code>kafka</code>, <code>kafka-1</code> to <code>kafka-3</code> and <code>connect</code> get unnamed volumes. Kafka keeps its topics in <code>/tmp/kafka-logs</code> inside the container, not in those volumes, so a recreate loses a topic's data. Label Studio keeps its uploaded files in the named volume <code>label-studio-data</code>, and ag-ui-kit its conversations in <code>ag-ui-kit-data</code>.</p>
 <table>
@@ -1254,6 +1258,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="which-images-run">Which Images Run</h2>
 <p>Most services run their project's official image, pinned to an exact version; <a href="../guides/desflow/">desflow</a> and <a href="../guides/ag-ui-kit/">ag-ui-kit</a> are the exceptions below. odctl builds seven images of its own and publishes them to <code>ghcr.io/jaehyeon-kim/odctl/</code>:</p>
 <table>
@@ -1302,6 +1307,7 @@
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/how-it-works/commands.sh:up-pull</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>catalog<span class="w"> </span>--pull
 </span></code></pre></div></td></tr></table></div>
 <p>The desflow and ag-ui-kit images are the two with no version in the compose files. <code>DESFLOW_VERSION</code> and <code>AG_UI_KIT_VERSION</code> in <code>.env</code> or in the shell fix their versions. While one is empty, <code>odctl up</code> of its profile runs the newest release, whose number it reads from PyPI. It never runs a <code>latest</code> tag, because Docker does not pull a tag it already has. <a href="../guides/desflow/#choose-the-version">Choose the Version</a> says what happens without a network, and why an older version of desflow needs a new database.</p>
+<hr />
 <h2 id="workspace">Workspace</h2>
 <p>odctl runs from one of two places: the files bundled with the CLI, or a workspace that <code>odctl init</code> copies them into.</p>
 <h3 id="with-and-without-odctl-init">With and Without <code>odctl init</code></h3>
@@ -1340,11 +1346,11 @@
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/how-it-works/commands.sh:tag-override</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1"></a><span class="nv">TAG</span><span class="o">=</span><span class="m">1</span>.1.0<span class="w"> </span>odctl<span class="w"> </span>explain<span class="w"> </span>postgres<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>odctl/postgres
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the panel's line for the <code>postgres</code> container, with the image <code>ghcr.io/jaehyeon-kim/odctl/postgres:1.1.0</code>.</p>
-<p><code>MODEL_URI</code>, the model <code>mlflow-serve</code> serves, is set the same way, in the shell for <code>odctl up mlflow</code> or <code>odctl recreate mlflow</code>, with or without a workspace. <a href="../guides/mlflow/#serve-the-model">MLflow Tracking and Model Serving</a> shows the command.</p>
+<p><code>MODEL_URI</code>, the model <code>mlflow-serve</code> serves, is set the same way, in the shell for <code>odctl up mlflow</code> or <code>odctl recreate mlflow</code>, with or without a workspace. <a href="../guides/mlflow/#serve-the-model">MLflow</a> shows the command.</p>
 <p>odctl looks for <code>.odctl</code> in the current directory. <code>--workspace PATH</code> uses the workspace folder at <code>PATH</code> instead, such as <code>../shared/.odctl</code>, so one workspace can serve several projects. It goes before the command:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/how-it-works/commands.sh:workspace-flag</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1"></a>odctl<span class="w"> </span>--workspace<span class="w"> </span>./.odctl<span class="w"> </span>ps<span class="w"> </span>catalog
 </span></code></pre></div></td></tr></table></div>
-<h3 id="customise-it">Customise It</h3>
+<h3 id="workspace-files">Workspace Files</h3>
 <p><code>odctl init</code> copies everything odctl runs into <code>.odctl</code>. It copies each top-level file or folder that is missing. A folder that exists gets no new files, and <code>.env</code> is written only when it is missing or with <code>--force</code>. Running it again therefore keeps your edits.</p>
 <table>
 <thead>
@@ -1364,7 +1370,7 @@
 </tr>
 <tr>
 <td><code>.env</code></td>
-<td><code>TAG</code>, the time zone of the services that read it (<code>TZ</code>, <code>UTC</code> by default), the version of the desflow image (<code>DESFLOW_VERSION</code>, empty for the newest release) and of the ag-ui-kit image (<code>AG_UI_KIT_VERSION</code>, the same), the agent of ag-ui-kit's web chat (<code>AG_UI_KIT_AGENT</code>, empty for the example agent; <a href="../guides/ag-ui-kit/#connect-your-own-agent">Connect Your Own Agent</a>), extra Python packages for Airflow (<code>_AIRFLOW_PIP_DEPS</code>), the MLflow services (<code>_MLOPS_PIP_DEPS</code>), the OpenMetadata ingestion container (<code>_METADATA_PIP_DEPS</code>), where Airflow sends its OpenLineage events (<code>AIRFLOW_OPENLINEAGE_TRANSPORT</code>, empty by default, so Airflow sends none; <a href="../guides/lineage/#lineage-from-airflow">Lineage from Airflow</a> sets it), whether OpenMetadata's AutoPilot creates default agents for a service added in its UI (<code>METADATA_AUTOPILOT</code>, off by default), the model the MLflow model server serves (<code>MODEL_URI</code>), the address of a model server on the host as the containers reach it (<code>LLM_BASE_URL</code>, empty for Ollama on the host), the model the services call on it by default (<code>LLM_MODEL</code>, empty by default, so Trino starts without its <code>ai</code> catalog), and whether odctl maps <code>host.docker.internal</code> to the host (<code>ODCTL_HOST_GATEWAY</code>, off by default; <a href="../guides/local-models/">Host Model Access</a>)</td>
+<td>The keys in the table below</td>
 </tr>
 <tr>
 <td><code>grafana/dashboards/</code></td>
@@ -1396,25 +1402,108 @@
 </tr>
 </tbody>
 </table>
+<p><code>odctl init</code> writes these keys to <code>.env</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th>Sets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TAG</code></td>
+<td>the CLI version</td>
+<td>the tag of odctl's own images</td>
+</tr>
+<tr>
+<td><code>TZ</code></td>
+<td><code>UTC</code></td>
+<td>the time zone of the services that read it</td>
+</tr>
+<tr>
+<td><code>DESFLOW_VERSION</code></td>
+<td>empty, the newest release</td>
+<td>the version of the desflow image, <code>1.6.0</code> or later</td>
+</tr>
+<tr>
+<td><code>AG_UI_KIT_VERSION</code></td>
+<td>empty, the newest release</td>
+<td>the version of the ag-ui-kit image, <code>0.4.0</code> or later</td>
+</tr>
+<tr>
+<td><code>AG_UI_KIT_AGENT</code></td>
+<td>empty, the example agent</td>
+<td>the AG-UI endpoint that ag-ui-kit's web chat calls (<a href="../guides/ag-ui-kit/#connect-an-agent">Connect an Agent</a>)</td>
+</tr>
+<tr>
+<td><code>_AIRFLOW_PIP_DEPS</code></td>
+<td>empty</td>
+<td>extra Python packages in each new Airflow container</td>
+</tr>
+<tr>
+<td><code>_MLOPS_PIP_DEPS</code></td>
+<td>empty</td>
+<td>extra Python packages in each new <code>mlflow</code> and <code>mlflow-serve</code> container</td>
+</tr>
+<tr>
+<td><code>_METADATA_PIP_DEPS</code></td>
+<td>empty</td>
+<td>extra Python packages in each new <code>openmetadata-ingestion</code> container</td>
+</tr>
+<tr>
+<td><code>AIRFLOW_OPENLINEAGE_TRANSPORT</code></td>
+<td>empty, Airflow sends none</td>
+<td>where Airflow sends its OpenLineage events, as JSON (<a href="../guides/lineage/#lineage-from-airflow">Lineage from Airflow</a>)</td>
+</tr>
+<tr>
+<td><code>METADATA_AUTOPILOT</code></td>
+<td><code>false</code></td>
+<td><code>true</code> lets OpenMetadata's AutoPilot create default agents for a service added in its UI</td>
+</tr>
+<tr>
+<td><code>MODEL_URI</code></td>
+<td>empty, <code>mlflow-serve</code> waits idle</td>
+<td>the model that <code>mlflow-serve</code> serves</td>
+</tr>
+<tr>
+<td><code>LLM_BASE_URL</code></td>
+<td>empty, Ollama at <code>http://host.docker.internal:11434/v1</code></td>
+<td>the address of a model server on the host, as the containers reach it</td>
+</tr>
+<tr>
+<td><code>LLM_MODEL</code></td>
+<td>empty, Trino starts without its <code>ai</code> catalog</td>
+<td>the model that the services call by default</td>
+</tr>
+<tr>
+<td><code>ODCTL_HOST_GATEWAY</code></td>
+<td>empty, off</td>
+<td><code>true</code> maps <code>host.docker.internal</code> to the host (<a href="../guides/local-models/">Host Model Access</a>)</td>
+</tr>
+</tbody>
+</table>
 <h3 id="apply-a-change">Apply a Change</h3>
 <p>A restart keeps the container, so it does not apply an edited compose file or <code>.env</code>. Run <code>odctl recreate &lt;profile&gt;</code> to replace the profile's containers from their current definition. Add <code>--pull</code> to fetch the images again first:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/how-it-works/commands.sh:recreate-pull</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1"></a>odctl<span class="w"> </span>recreate<span class="w"> </span>catalog<span class="w"> </span>--pull
 </span></code></pre></div></td></tr></table></div>
-<p>Recreating discards the data inside those containers, with the exceptions that <a href="#where-data-lives">Where Data Lives</a> lists. <code>odctl restart &lt;profile&gt;</code> is enough for files a service reads when it starts, such as <code>trino/rules.json</code>, the Grafana dashboards and the Grafana alert rules. Removing an alerting file needs <code>odctl down telemetry</code> and then <code>odctl up telemetry</code>, as <a href="../guides/alert-rules/#get-a-notification">Alert Rules in Grafana</a> explains. <a href="../guides/customise/">Change the Stack's Settings</a> has a tested example of each kind of edit.</p>
+<p>Recreating discards the data inside those containers, with the exceptions that <a href="#where-data-lives">Where Data Lives</a> lists. <code>odctl restart &lt;profile&gt;</code> is enough for files a service reads when it starts, such as <code>trino/rules.json</code>, the Grafana dashboards and the Grafana alert rules. Removing an alerting file needs <code>odctl down telemetry</code> and then <code>odctl up telemetry</code>, as <a href="../guides/alert-rules/#get-a-notification">Alert Rules</a> explains. <a href="../guides/customise/">Stack Settings</a> has an example of each kind of edit.</p>
 <h3 id="start-again">Start Again</h3>
 <p><code>odctl init --force</code> deletes <code>.odctl</code> and copies the bundled files again, with <code>TAG</code> set to the current CLI version. Your edits are lost, so it asks for confirmation first. In a script, <code>--yes</code> answers the prompt:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/how-it-works/commands.sh:init-force</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-7-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1"></a>odctl<span class="w"> </span>init<span class="w"> </span>--force<span class="w"> </span>--yes
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="what-stays-stable-in-1x">What Stays Stable in 1.x</h2>
 <p>A project that pins <code>odctl&gt;=1.0,&lt;2</code> keeps working, because every 1.x release keeps what a script or a project reads from odctl. These seven things stay the same:</p>
 <ul>
 <li>The profile names, such as <code>kafka-lite</code> (<a href="#profiles">Profiles</a>).</li>
 <li>The host ports that the services publish (<a href="#how-you-reach-a-service">How You Reach a Service</a>).</li>
-<li>The <code>.env</code> keys that odctl reads from the shell or <code>.odctl/.env</code> (<a href="#customise-it">Customise It</a>).</li>
+<li>The <code>.env</code> keys that odctl reads from the shell or <code>.odctl/.env</code> (<a href="#workspace-files">Workspace Files</a>).</li>
 <li>The names of the named volumes, <code>odctl-shared-deps</code>, <code>spark-events-data</code>, <code>label-studio-data</code> and <code>ag-ui-kit-data</code>, and which services keep their data in a volume (<a href="#where-data-lives">Where Data Lives</a>).</li>
 <li>The files <code>odctl init</code> copies into <code>.odctl</code> (<a href="#workspace">Workspace</a>).</li>
 <li>The keys of the <code>--json</code> output of <code>list</code>, <code>explain</code>, <code>ps</code>, <code>info</code> and <code>check llm</code> (<a href="../json-output/">JSON Output</a>).</li>
-<li>The names of the MCP tools and of their parameters (<a href="../guides/mcp-server/">MCP Server</a>).</li>
+<li>The names of the MCP tools and of their parameters (<a href="../ai/mcp-server/">MCP Server</a>).</li>
 </ul>
 <p>Removing or renaming a profile, an <code>.env</code> key that odctl reads, a named volume, a workspace file, a JSON key, an MCP tool or an MCP tool's parameter, changing a published port's number, or changing the type of a JSON value, waits for 2.0. Adding a profile, a port, an <code>.env</code> key, a JSON key, an MCP tool or an optional MCP parameter breaks nothing. Any other change of behaviour gets a line under Upgrading in the <a href="../about/changelog/">Changelog</a>.</p>
 
@@ -1436,6 +1525,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1508,7 +1599,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>

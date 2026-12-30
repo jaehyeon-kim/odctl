@@ -16,7 +16,7 @@
         <link rel="prev" href="../plugin/">
       
       
-        <link rel="next" href="../../guides/mcp-server/">
+        <link rel="next" href="../mcp-server/">
       
       
         
@@ -754,7 +754,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guides/mcp-server/" class="md-nav__link">
+      <a href="../mcp-server/" class="md-nav__link">
         
   
   
@@ -1036,7 +1036,7 @@
 
 
 <h1 id="agent-skill">Agent Skill</h1>
-<p>The odctl skill gives an AI coding assistant the rules for using odctl, so it starts the right profiles, reaches their services at the right address and stops only what it started, instead of guessing.</p>
+<p>The odctl skill gives an AI coding assistant the rules for using odctl, so it starts the right profiles, reaches their services at the right address and stops only what it started.</p>
 <p>A skill is a folder in the Agent Skills format that Claude Code, Codex and other assistants read. The assistant loads the skill when a request needs one of the technologies odctl runs locally, such as Kafka, Spark, Trino or MLflow, or code that connects to them.</p>
 <p>The folder is <code>skills/odctl/</code> in the repository:</p>
 <table>
@@ -1061,10 +1061,12 @@
 </tr>
 </tbody>
 </table>
-<p>The commands, options, keys and profile notes are generated from odctl's CLI, <code>registry.yml</code> and compose files, so the folder lists what the release has. The rules and <code>references/testing.md</code> are written by hand in <code>scripts/skill/</code>.</p>
+<p>The folder lists the commands, options, keys and profiles of the release it belongs to.</p>
 <p>The skill does not install odctl or Docker. The assistant runs the <code>odctl</code> commands, so install odctl first, as <a href="../../getting-started/#install">Getting Started</a> shows.</p>
+<hr />
 <h2 id="install-with-the-plugin">Install with the Plugin</h2>
 <p>The <a href="../plugin/">plugin</a> installs the skill for Claude Code, Codex and Antigravity, together with the MCP server.</p>
+<hr />
 <h2 id="install-without-the-plugin">Install without the Plugin</h2>
 <p>Copy <code>skills/odctl/</code> into the skills folder of your assistant. Take it from the repository at the tag of the release you installed, which is <code>v</code> followed by the <code>cli_version</code> that <code>odctl info --json</code> prints. For Claude Code, <code>~/.claude/skills/odctl/</code> is for every project and <code>.claude/skills/odctl/</code> in a project is for that project. These lines copy it for every project:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ai/commands.sh:copy</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span>
@@ -1092,12 +1094,14 @@
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3"></a>gh<span class="w"> </span>skill<span class="w"> </span>install<span class="w"> </span>jaehyeon-kim/odctl<span class="w"> </span>odctl<span class="w"> </span>--pin<span class="w"> </span><span class="s2">"v</span><span class="nv">$version</span><span class="s2">"</span><span class="w"> </span>--agent<span class="w"> </span>claude-code<span class="w"> </span>--scope<span class="w"> </span>user
 </span></code></pre></div></td></tr></table></div>
 <p><code>--scope user</code> installs for every project, in your home folder. <code>--scope project</code>, the default, installs for the current project, inside its git repository. Another assistant takes its own <code>--agent</code> value, listed in <code>gh skill install --help</code>.</p>
+<hr />
 <h2 id="check-the-install">Check the Install</h2>
 <p>Check that the folder holds <code>SKILL.md</code>:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ai/commands.sh:check-copy</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1"></a>ls<span class="w"> </span>~/.claude/skills/odctl/SKILL.md
 </span></code></pre></div></td></tr></table></div>
 <p>In Claude Code, <code>/skills</code> lists the loaded skills, and <code>odctl</code> must be among them. After a project copy, check <code>.claude/skills/odctl/SKILL.md</code> in the project instead.</p>
 <p>Then ask the assistant for a stack, such as "run Kafka and Flink on my machine with odctl". It reads the skill when the request names one of the technologies.</p>
+<hr />
 <h2 id="limits">Limits</h2>
 <ul>
 <li>The skill's rules cover odctl's container lifecycle: starting, waiting, stopping, addresses and logins.</li>
@@ -1125,6 +1129,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1154,7 +1160,7 @@
         
         
           
-          <a href="../../guides/mcp-server/" class="md-footer__link md-footer__link--next" aria-label="Next: MCP Server">
+          <a href="../mcp-server/" class="md-footer__link md-footer__link--next" aria-label="Next: MCP Server">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
@@ -1197,7 +1203,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

@@ -1137,8 +1137,9 @@
 
 
 <h1 id="profiles">Profiles</h1>
-<p>A profile is what <code>odctl up</code> starts. These pages are generated from <code>registry.yml</code> and the compose files when the site is built.</p>
+<p>A profile is what <code>odctl up</code> starts. Each page lists the profiles of one area with their services, images, host ports and memory limits.</p>
 <div class="same-columns">
+<hr />
 <h2 id="messaging"><a href="messaging/">Messaging</a></h2>
 <table>
 <thead>
@@ -1161,6 +1162,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="stream-and-batch-processing"><a href="stream-and-batch-processing/">Stream and Batch Processing</a></h2>
 <table>
 <thead>
@@ -1193,6 +1195,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="analytics"><a href="analytics/">Analytics</a></h2>
 <table>
 <thead>
@@ -1225,6 +1228,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="workflows-and-simulation"><a href="workflows-and-simulation/">Workflows and Simulation</a></h2>
 <table>
 <thead>
@@ -1257,6 +1261,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="mlops"><a href="mlops/">MLOps</a></h2>
 <table>
 <thead>
@@ -1289,6 +1294,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="metadata-and-lineage"><a href="metadata-and-lineage/">Metadata and Lineage</a></h2>
 <table>
 <thead>
@@ -1311,6 +1317,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="observability"><a href="observability/">Observability</a></h2>
 <table>
 <thead>
@@ -1328,6 +1335,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="storage-and-catalog"><a href="storage-and-catalog/">Storage and Catalog</a></h2>
 <table>
 <thead>
@@ -1370,6 +1378,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="ai-engineering"><a href="ai-engineering/">AI Engineering</a></h2>
 <table>
 <thead>
@@ -1415,6 +1424,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1487,7 +1498,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>

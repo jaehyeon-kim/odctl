@@ -1528,11 +1528,12 @@
 
 
 <h1 id="python-in-flink-sql">Python in Flink SQL</h1>
-<p>Flink SQL has no function for some calculations, such as a percentile that keeps up to date as rows arrive. You can write that function in Python and call it from SQL like a built-in one. This guide writes an aggregate function for the 95th percentile of request times, with a package of its own, and uses it in a streaming query. The end-to-end tests run the steps below on every release.</p>
+<p>Flink SQL can call a function written in Python in the same way as a built-in one. This guide writes an aggregate function for the 95th percentile of request times, which keeps up to date as rows arrive and uses an extra Python package, and calls it in a streaming query.</p>
 <p>odctl's Flink image holds Python 3.12 and PyFlink, Flink's Python API, at the version of Flink itself. pandas, NumPy, PyArrow and Requests come with it.</p>
 <p>This guide builds on <a href="../flink-sql/">Flink SQL</a>, which explains the SQL client, lists the endpoints and writes to PostgreSQL. It needs only <code>flink-lite</code>:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/flink-python/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>flink-lite
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="write-the-function">Write the Function</h2>
 <p>Save the function as <code>functions.py</code>. Flink keeps one accumulator for each group, here a sketch, which is a small summary of the values seen so far. <code>accumulate</code> adds a value to it, and <code>get_value</code> reads the percentile from it:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/flink-python/functions.py</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1"> 1</a></span>
@@ -1620,6 +1621,7 @@
 <span class="normal"><a href="#__codelineno-3-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1"></a>docker<span class="w"> </span>cp<span class="w"> </span>functions.py<span class="w"> </span>flink-jobmanager:/tmp/functions.py
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2"></a>docker<span class="w"> </span>cp<span class="w"> </span>requirements.txt<span class="w"> </span>flink-jobmanager:/tmp/requirements.txt
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="run-the-query">Run the Query</h2>
 <p>This creates the PostgreSQL table for the result:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/flink-python/commands.sh:create-table</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1">1</a></span>
@@ -1671,6 +1673,7 @@
 </span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5"></a>(2 rows)
 </span></code></pre></div></td></tr></table></div>
 <p>With more values than the sketch keeps, the percentile is a close estimate, not the exact value.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace. It writes both files into the container itself, and uses a table of its own for each run, so it can run again:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/flink-python/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-10-1"> 1</a></span>
@@ -1816,6 +1819,7 @@
 </span><span id="__span-10-71"><a id="__codelineno-10-71" name="__codelineno-10-71"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>postgres<span class="w"> </span>psql<span class="w"> </span>-U<span class="w"> </span>user<span class="w"> </span>-d<span class="w"> </span>odctl<span class="w"> </span>-c<span class="w"> </span><span class="s2">"SELECT * FROM service_latency_</span><span class="nv">$run</span><span class="s2"> ORDER BY service"</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the same table with both services.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-11-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>flink-lite
 </span></code></pre></div></td></tr></table></div>
@@ -1839,6 +1843,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1911,7 +1917,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

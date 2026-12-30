@@ -903,7 +903,7 @@
 <p><strong>Run an open data stack on your machine, with its services already connected, from one command.</strong></p>
 <p>odctl is a command-line tool that runs an open data stack on your machine with Docker Compose. You name the <a href="how-it-works/#profiles">profiles</a> you want, such as <code>kafka-lite</code> or <code>airflow</code>, and odctl starts them together with the services they depend on.</p>
 <p><img alt="odctl architecture" src="assets/diagram.png" /></p>
-<p>A Compose file of your own is enough for one small project. <a href="about/why-odctl/">Why odctl</a> explains what odctl adds when several projects need different parts of the stack.</p>
+<p><a href="about/why-odctl/">Why odctl</a> explains when plain Docker Compose is enough, and what odctl adds for several projects.</p>
 <h2 id="commands">Commands</h2>
 <p>Each command has its own section in the CLI reference, with its options and examples. The Example column links to a page that runs the command and shows its output, and <a href="everyday-commands/">Everyday Commands</a> runs most of them on one profile.</p>
 <table>
@@ -918,12 +918,12 @@
 <tr>
 <td><a href="cli/#odctl-list"><code>odctl list</code></a></td>
 <td>See every profile and what it runs, as a table or, with <code>--json</code>, as JSON</td>
-<td><a href="everyday-commands/#look-before-you-start">Everyday Commands</a></td>
+<td><a href="everyday-commands/#preview-a-profile">Everyday Commands</a></td>
 </tr>
 <tr>
 <td><a href="cli/#odctl-explain"><code>odctl explain</code></a></td>
 <td>See a profile's services, images, ports and the profiles it depends on, as a panel or, with <code>--json</code>, as JSON</td>
-<td><a href="everyday-commands/#look-before-you-start">Everyday Commands</a></td>
+<td><a href="everyday-commands/#preview-a-profile">Everyday Commands</a></td>
 </tr>
 <tr>
 <td><a href="cli/#odctl-ps"><code>odctl ps</code></a></td>
@@ -973,12 +973,12 @@
 <tr>
 <td><a href="cli/#odctl-recreate"><code>odctl recreate</code></a></td>
 <td>Replace a profile's containers, to apply an edit to a compose file or <code>.env</code></td>
-<td><a href="guides/customise/">Change the Stack's Settings</a></td>
+<td><a href="guides/customise/">Stack Settings</a></td>
 </tr>
 <tr>
 <td><a href="cli/#odctl-mcp"><code>odctl mcp</code></a></td>
 <td>Give an AI agent odctl's commands as MCP tools; needs the <code>mcp</code> extra</td>
-<td><a href="guides/mcp-server/">MCP Server</a></td>
+<td><a href="ai/mcp-server/">MCP Server</a></td>
 </tr>
 </tbody>
 </table>
@@ -1064,6 +1064,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1120,7 +1122,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="assets/javascripts/bundle.d7400e89.min.js"></script>

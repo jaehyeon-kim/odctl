@@ -1,4 +1,4 @@
-# Commands from docs/guides/mcp-server.md. .github/scripts/smoke.sh runs
+# Commands from docs/ai/mcp-server.md. .github/scripts/smoke.sh runs
 # list-tools and list-tools-changes in the kafka-lite case, and starts the server
 # that the .mcp.json of claude-code names. claude-code needs Claude Code, so
 # smoke.sh does not run it.

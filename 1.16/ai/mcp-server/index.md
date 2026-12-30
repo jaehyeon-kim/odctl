@@ -1,18 +1,20 @@
-# Connect an AI Agent with MCP
+# MCP Server
 
-MCP, the Model Context Protocol, lets an AI agent discover and call the tools of a server. A tool is a function with a name and named parameters.
+`odctl mcp` starts an MCP server that offers odctl's commands as tools. MCP, the Model Context Protocol, lets an AI agent discover and call the tools of a server. A tool is a function with a name and named parameters.
 
-`odctl mcp` starts an MCP server that offers odctl's commands as tools. An MCP client, such as an AI assistant, starts `odctl mcp` as a process. It exchanges messages with the process over its standard input and output, which MCP calls stdio. The agent calls a tool and odctl runs the command.
+An MCP client, such as an AI assistant, starts `odctl mcp` as a process. It exchanges messages with the process over its standard input and output, which MCP calls stdio. The agent calls a tool and odctl runs the command.
 
-The server offers five tools that only read, each running the command of the same name:
+The server offers five tools that only read. Each runs the command of the same name:
 
-- `list` returns every profile with its services and ports.
-- `explain` takes `profile` and returns that profile's services, images, ports, volumes and usage.
-- `ps` takes `profiles` and returns their containers and the active profiles, or every container odctl manages when `profiles` is left out.
-- `info` returns the odctl version, the image tag, the workspace, whether Docker is reachable and odctl's own images.
-- `logs` takes `profiles`, `service`, `tail`, `timestamps`, `since` and `until`, and returns the logs of the containers of those profiles.
+| Tool      | Parameters                                                                  | Returns                                                                                             |
+| --------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `list`    | none                                                                        | every profile with its services and ports                                                           |
+| `explain` | `profile`                                                                   | the profile's services, images, ports, volumes and usage                                            |
+| `ps`      | `profiles`, optional                                                        | the containers and the active profiles; without `profiles`, every container odctl manages           |
+| `info`    | none                                                                        | the odctl version, the image tag, the workspace, whether Docker is reachable and odctl's own images |
+| `logs`    | `profiles`, `service`, `tail` (default 100), `timestamps`, `since`, `until` | the logs of the containers of those profiles                                                        |
 
-`tail` defaults to 100 lines, so one call cannot fill the agent's context with a long log. `odctl logs` prints all lines, and a call can pass another number.
+`odctl logs` prints all lines. The tool returns the last 100 lines of each container, so one call cannot fill the agent's context with a long log, unless the call passes another `tail`.
 
 Results and errors:
 
@@ -24,9 +26,11 @@ Results and errors:
 
 The server offers the tools `up` and `down` only when you start it with `--allow-changes`, as [Allow Up and Down](#allow-up-and-down) explains. The [plugin](https://jaehyeon.me/odctl/latest/ai/plugin/index.md) starts the server without that option, so an assistant that uses the plugin gets the five tools that only read. The tool names and their parameter names stay the same in every 1.x release, as [What Stays Stable in 1.x](https://jaehyeon.me/odctl/latest/how-it-works/#what-stays-stable-in-1x) says.
 
-Two services of the stack serve MCP of their own, over HTTP, with tools for their data rather than for the stack. `feast-vector` serves its vector search at `http://127.0.0.1:6568/mcp`, as [Connect an MCP Client](https://jaehyeon.me/odctl/latest/guides/feast-vector-retrieval/#connect-an-mcp-client) shows. OpenMetadata serves its catalogue at `http://127.0.0.1:8585/mcp`, as [Features That Need No Setting](https://jaehyeon.me/odctl/latest/guides/openmetadata/#features-that-need-no-setting) shows.
+Several services of the stack also serve MCP over HTTP, with tools for their data rather than for the stack, and [APIs, CLIs and MCP](https://jaehyeon.me/odctl/latest/ai/service-access/index.md) lists them. For example, `feast-vector` serves its vector search at `http://127.0.0.1:6568/mcp`, as [Connect an MCP Client](https://jaehyeon.me/odctl/latest/guides/feast-vector-retrieval/#connect-an-mcp-client) shows. OpenMetadata serves its catalogue at `http://127.0.0.1:8585/mcp`, as [Features That Need No Setting](https://jaehyeon.me/odctl/latest/guides/openmetadata/#features-that-need-no-setting) shows.
 
-This guide builds on [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/index.md) and [JSON Output](https://jaehyeon.me/odctl/latest/json-output/index.md).
+This page builds on [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/index.md) and [JSON Output](https://jaehyeon.me/odctl/latest/json-output/index.md).
+
+______________________________________________________________________
 
 ## Install
 
@@ -38,7 +42,9 @@ uv tool install "odctl[mcp]"
 
 Without the extra, `odctl mcp` exits with an error that names this command. `uv tool install` keeps odctl in an environment of its own, so the client scripts below need the `mcp` package in an environment of their own. This makes one in the current folder: `python -m venv .venv`, then `source .venv/bin/activate` and `pip install "mcp>=2.3.0,<3"`. Keep it out of an environment that holds the client of the [Feast guide](https://jaehyeon.me/odctl/latest/guides/feast-iceberg/#connect-an-mcp-client), which needs `mcp` below 2.
 
-## Add It to an MCP Client
+______________________________________________________________________
+
+## Add odctl to an MCP Client
 
 Claude Code is Anthropic's command-line coding agent, and it is an MCP client. The scripts in the next sections start the server themselves and need no client set up, so skip this section if you use only them. Run this in the folder of your project to add odctl to the project:
 
@@ -65,6 +71,8 @@ The command writes this entry to `.mcp.json`:
 ```
 
 Any MCP client that starts a server over stdio needs the same two things, the command `odctl` and the argument `mcp`. odctl reads the `.odctl` workspace of the folder where the client starts it. When your client starts servers in another folder, put `"--workspace", "<absolute path to .odctl>"` before `"mcp"` in the highlighted `args`. The `--workspace` option sets the workspace for every tool, because it is read once, when the server starts.
+
+______________________________________________________________________
 
 ## List the Tools
 
@@ -106,6 +114,8 @@ info: Show the odctl version, the image tag, the workspace, whether Docker is re
 logs: Fetch the logs of the containers of some profiles, as `odctl logs` prints them, the last 100 lines of each by default.
 ```
 
+______________________________________________________________________
+
 ## Allow Up and Down
 
 The tools `up` and `down` start and stop profiles, so an agent that can call them changes what runs on your machine. They exist only when the server starts with the option `--allow-changes`. An option shows in the client's configuration, where an environment variable left set in a shell could allow changes without anyone seeing it. This lists the seven tools:
@@ -125,6 +135,8 @@ down: Stop the named profiles. With `volumes`, also remove their volumes, and th
 ```
 
 `up` takes `profiles` and `pull`, and `down` takes `profiles` and `volumes`. Each returns what the command prints. The server marks both as destructive, so a client can ask before it runs them. `up` replaces a container whose definition changed, and the data inside it goes with it. `down` takes named profiles only. `odctl down --all --volumes` asks before it removes the data of every profile, and so does `odctl down --volumes` with names that cover every profile, but a server cannot ask. So `down` with `volumes` refuses names that cover every profile `odctl down --all --volumes` would stop. The names need not include `deps`, because a named teardown with `volumes` also removes it once no other profile has a container. The guard compares profile names, not volumes, so one call can still remove a volume another profile uses: `down` of `spark-lite` with `volumes` removes `spark-events-data`, which `spark-full` uses too.
+
+______________________________________________________________________
 
 ## Runnable Example
 

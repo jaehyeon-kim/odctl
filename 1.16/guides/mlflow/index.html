@@ -94,7 +94,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#mlflow-tracking-and-model-serving" class="md-skip">
+        <a href="#mlflow" class="md-skip">
           Skip to content
         </a>
       
@@ -1861,11 +1861,11 @@
   
 
 
-<h1 id="mlflow-tracking-and-model-serving">MLflow Tracking and Model Serving</h1>
-<p>The <code>mlflow</code> profile runs two containers. <code>mlflow</code> is the tracking server and model registry, with runs on PostgreSQL and artifacts on SeaweedFS under <code>s3://mlflow</code>. <code>mlflow-serve</code> scores a registered model over HTTP. The end-to-end tests run the commands below on every release.</p>
-<p>This guide builds on <a href="../../getting-started/">Getting Started</a>. One section, <a href="#serve-a-model-that-reads-online-features">Serve a Model That Reads Online Features</a>, also needs <a href="../feast-refresh/#push-features">Keep Feast Features Fresh</a>. <a href="../mlflow-webhooks/">Receive MLflow Webhooks</a> and <a href="../mlflow-gateway/">MLflow's AI Gateway</a> build on this guide.</p>
-<p>Your code logs runs and models to the tracking server, and <code>mlflow-serve</code> loads a registered model from it:</p>
-<p><img alt="Your code logs runs and models to the mlflow server, which keeps them in PostgreSQL and SeaweedFS; mlflow-serve loads a model from it and answers /invocations" src="../../assets/diagrams/path-mlflow.png" /></p>
+<h1 id="mlflow">MLflow</h1>
+<p>The <code>mlflow</code> profile runs two containers. <code>mlflow</code> is the tracking server and model registry, with runs on PostgreSQL and artifacts on SeaweedFS under <code>s3://mlflow</code>. <code>mlflow-serve</code> scores a registered model over HTTP.</p>
+<p>This guide builds on <a href="../../getting-started/">Getting Started</a>. One section, <a href="#serve-a-model-that-reads-online-features">Serve a Model That Reads Online Features</a>, also needs <a href="../feast-refresh/#push-features">Feast Refresh</a>. <a href="../mlflow-webhooks/">MLflow Webhooks</a> and <a href="../mlflow-gateway/">MLflow AI Gateway</a> build on this guide.</p>
+<p>The MLflow client logs runs and models to the tracking server, and <code>mlflow-serve</code> loads a registered model from it:</p>
+<p><img alt="The MLflow client logs runs and models to the mlflow server, which keeps them in PostgreSQL and SeaweedFS; mlflow-serve loads a model from it and answers /invocations" src="../../assets/diagrams/path-mlflow.png" /></p>
 <p>Start the profile:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/mlflow/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>mlflow
 </span></code></pre></div></td></tr></table></div>
@@ -1900,6 +1900,7 @@
 </span></code></pre></div></td></tr></table></div>
 <p>PostgreSQL keeps the <code>mlflow</code> database across <code>odctl recreate</code> (<a href="../../how-it-works/#where-data-lives">Where Data Lives</a>), and a server refuses a database whose schema an older MLflow created. So the <code>mlflow</code> command in <code>.odctl/compose-mlops.yml</code> runs <code>mlflow db upgrade</code> before the server on every start. The upgrade creates the tables on an empty database, upgrades an older one and leaves a current one unchanged. It adds about a second to each start.</p>
 <p>The server also runs MLflow's AI Gateway and automatic evaluation, whose judges run in the server's job workers. The <code>mlflow</code> service sets <code>MLFLOW_GATEWAY_URI=http://127.0.0.1:5000</code>, so a judge with a <code>gateway:/</code> model reaches the gateway at an address that <code>--allowed-hosts</code> accepts.</p>
+<hr />
 <h2 id="log-a-run-with-an-artifact">Log a Run with an Artifact</h2>
 <p>This logs a run with a parameter, a metric and a small file as an artifact, then prints where the artifacts are stored and the run's artifact list:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/mlflow/steps.py:log-run</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1"> 1</a></span>
@@ -1935,6 +1936,7 @@
 <p>The code prints the artifact URI and the list <code>['notes.txt']</code>. The artifact URI starts with <code>mlflow-artifacts:/</code>. The server proxies artifacts, so the client uploads through the tracking server and needs no S3 address or keys. Downloads go through the tracking server too, as <a href="#load-a-model-from-your-machine">Load a Model from Your Machine</a> shows. The run and its artifact appear in the UI.</p>
 <p>The runs are listed under the experiment in the Model training view:</p>
 <p><img alt="MLflow runs of the demo experiment" class="screenshot" src="../../images/mlflow.png" /></p>
+<hr />
 <h2 id="register-a-model">Register a Model</h2>
 <p>This trains a small XGBoost classifier, registers it as <code>demo-model</code> and points the alias <code>champion</code> at the latest version:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/mlflow/steps.py:register-model</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1"> 1</a></span>
@@ -1968,6 +1970,7 @@
 <p>The run prints <code>Created version '1' of model 'demo-model'</code>.</p>
 <p>The registry lists each version, with the <code>champion</code> alias on the latest:</p>
 <p><img alt="MLflow model registry with demo-model and its champion alias" class="screenshot" src="../../images/mlflow-model.png" /></p>
+<hr />
 <h2 id="serve-the-model">Serve the Model</h2>
 <p><code>mlflow-serve</code> starts with the profile and waits idle while <code>MODEL_URI</code> is empty. Set <code>MODEL_URI</code> in the shell, as <a href="../../how-it-works/#with-and-without-odctl-init">How It Works</a> shows for <code>TAG</code>, and replace the containers with <code>odctl recreate mlflow</code>, so <code>mlflow-serve</code> starts with the value. Then score two rows:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/mlflow/commands.sh:serve</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1">1</a></span>
@@ -1995,12 +1998,13 @@
 <span class="normal"><a href="#__codelineno-6-3">3</a></span>
 <span class="normal"><a href="#__codelineno-6-4">4</a></span>
 <span class="normal"><a href="#__codelineno-6-5">5</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1"></a>odctl<span class="w"> </span>restart<span class="w"> </span>mlflow
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2"></a><span class="c1"># The server answers nothing while the model loads: 16 seconds in one run.</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2"></a><span class="c1"># The server answers nothing while the model loads.</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3"></a><span class="k">until</span><span class="w"> </span>curl<span class="w"> </span>-fs<span class="w"> </span>http://127.0.0.1:5003/ping<span class="w"> </span>&gt;/dev/null<span class="p">;</span><span class="w"> </span><span class="k">do</span><span class="w"> </span>sleep<span class="w"> </span><span class="m">2</span><span class="p">;</span><span class="w"> </span><span class="k">done</span>
 </span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4"></a>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:5003/invocations<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span>-d<span class="w"> </span><span class="s1">'{"inputs": [[0.0], [3.0]]}'</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The predictions now come from version 2: <code>{"predictions": [0, 1]}</code> instead of <code>[0, 0]</code>.</p>
+<hr />
 <h2 id="load-a-model-from-your-machine">Load a Model from Your Machine</h2>
 <p>Downloads go through the tracking server, as uploads do, so <code>mlflow.artifacts.download_artifacts</code> and a <code>load_model</code> call such as <code>mlflow.sklearn.load_model</code> work from your machine with no setting:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/mlflow/steps.py:download</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-7-1">1</a></span>
@@ -2018,6 +2022,7 @@
 </span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7"></a><span class="nb">print</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">listdir</span><span class="p">(</span><span class="n">path</span><span class="p">)))</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The output is a listing of the model files that includes <code>MLmodel</code>.</p>
+<hr />
 <h2 id="serve-a-model-that-reads-online-features">Serve a Model That Reads Online Features</h2>
 <p>The MLflow image has no Feast client. A model can still read online features from <code>feast-serve</code> over HTTP, with an <code>mlflow.pyfunc.PythonModel</code> whose <code>predict</code> method sends the request. This one reads <code>conv_rate</code> of the <code>driver_pushed</code> feature view and scores a driver 1 when it is above 0.5. Apply the push definitions as <a href="../feast-refresh/#push-features">Push Features</a> shows, then run <a href="../feast-refresh/#from-flink-sql">From Flink SQL</a>, so the online store holds <code>conv_rate</code> 0.9 for driver 1001, then save the model class as <code>driver_score.py</code>:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/mlflow/driver_score.py</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-8-1"> 1</a></span>
@@ -2113,15 +2118,18 @@
 </span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"dataframe_split": {"columns": ["driver_id"], "data": [[1001]]}}'</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The reply is <code>{"predictions": [1]}</code>. Right after <code>apply</code>, <code>feast-serve</code> may not know the feature view yet (see <a href="../feast-refresh/#over-http">Over HTTP</a>), and the reply is an error. Run the command again after a minute. The model costs one HTTP request to <code>feast-serve</code> for each prediction request, and <code>mlflow-serve</code> keeps its 1,500 MB memory limit, which a model with large libraries can reach. The limit is set today by <code>mem_limit</code> in the <code>mlflow-serve</code> service of <code>.odctl/compose-mlops.yml</code>, where an edit can change it.</p>
+<hr />
 <h2 id="connect-an-ai-assistant">Connect an AI Assistant</h2>
 <p>MLflow has an MCP server that runs on your machine and connects to the tracking server. Its tools search and read experiments, runs and traces, and some change or delete them. MLflow marks it as experimental. This adds it to Claude Code, which starts it with <a href="https://docs.astral.sh/uv/">uv</a> when it needs it:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/mlflow/commands.sh:mcp-add</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-12-1">1</a></span>
 <span class="normal"><a href="#__codelineno-12-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1"></a>claude<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>mlflow<span class="w"> </span>-e<span class="w"> </span><span class="nv">MLFLOW_TRACKING_URI</span><span class="o">=</span>http://127.0.0.1:5004<span class="w"> </span>--<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2"></a><span class="w">  </span>uv<span class="w"> </span>run<span class="w"> </span>--no-project<span class="w"> </span>--python<span class="w"> </span><span class="m">3</span>.12<span class="w"> </span>--with<span class="w"> </span><span class="s2">"mlflow[mcp]==3.18.0"</span><span class="w"> </span>mlflow<span class="w"> </span>mcp<span class="w"> </span>run
 </span></code></pre></div></td></tr></table></div>
-<p>The first start downloads MLflow, which can take longer than the assistant waits. Run the part from <code>uv</code> once in a terminal first, and stop it with Ctrl+C when it waits for input. <a href="../../ai/service-access/">APIs, CLIs and MCP Servers</a> lists every service's.</p>
+<p>The first start downloads MLflow, which can take longer than the assistant waits. Run the part from <code>uv</code> once in a terminal first, and stop it with Ctrl+C when it waits for input. <a href="../../ai/service-access/">APIs, CLIs and MCP</a> lists every service's.</p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, set the tracking URI to <code>http://mlflow:5000</code> and score at <code>http://mlflow-serve:5003/invocations</code>. Airflow tasks use these addresses too.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace, in an environment with the MLflow and XGBoost versions named above installed. It logs a run, registers <code>demo-model</code>, serves it with <code>MODEL_URI</code> set in the shell and scores two rows:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/mlflow/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-13-1"> 1</a></span>
@@ -2205,6 +2213,7 @@
 </span><span id="__span-13-40"><a id="__codelineno-13-40" name="__codelineno-13-40"></a><span class="nb">echo</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the artifact URI, <code>Created version</code> with the new version number, the recreate messages and <code>{"predictions": [0, 0]}</code>.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-14-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>mlflow
 </span></code></pre></div></td></tr></table></div>
@@ -2228,6 +2237,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -2300,7 +2311,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

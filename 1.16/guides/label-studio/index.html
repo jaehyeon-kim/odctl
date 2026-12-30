@@ -94,7 +94,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#labelling-data-with-label-studio" class="md-skip">
+        <a href="#label-studio" class="md-skip">
           Skip to content
         </a>
       
@@ -1827,8 +1827,8 @@
   
 
 
-<h1 id="labelling-data-with-label-studio">Labelling Data with Label Studio</h1>
-<p>The <code>label-studio</code> profile runs Label Studio, where people label data: a person reads each task and picks its label. A project holds the tasks and the labelling setup, and each label a person gives is an annotation. Label Studio keeps projects, tasks and annotations in the <code>labelstudio</code> database on odctl's PostgreSQL, and uploaded files in a volume (<a href="#keep-data-across-a-recreate">Keep Data Across a Recreate</a>). The end-to-end tests run the commands below on every release.</p>
+<h1 id="label-studio">Label Studio</h1>
+<p>The <code>label-studio</code> profile runs Label Studio, where people label data: a person reads each task and picks its label. A project holds the tasks and the labelling setup, and each label a person gives is an annotation. Label Studio keeps projects, tasks and annotations in the <code>labelstudio</code> database on odctl's PostgreSQL, and uploaded files in a volume (<a href="#keep-data-across-a-recreate">Keep Data Across a Recreate</a>).</p>
 <p>This guide builds on <a href="../../getting-started/">Getting Started</a>. Its samples are requests to the driver model of the <a href="../mlflow/#serve-a-model-that-reads-online-features">MLflow guide</a>, which scores a driver 1 when the <code>conv_rate</code> feature is above 0.5. Run the commands in the folder that holds your <code>.odctl</code> workspace, and in one terminal, because later steps use the variables that earlier ones set. Start the profile:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/label-studio/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>label-studio
 </span></code></pre></div></td></tr></table></div>
@@ -1858,35 +1858,34 @@
 <p>Labels go from Label Studio to a table that your training and monitoring code can join to its predictions:</p>
 <p><img alt="A client labels tasks in label-studio, which keeps them in the labelstudio database; load.py reads the exported annotations.json and writes one row per task to dev.labels in the odctl database" src="../../assets/diagrams/path-label-studio.png" /></p>
 <p>Both green boxes are the same <code>postgres</code> container: Label Studio's own data is in the <code>labelstudio</code> database, and the label table is <code>dev.labels</code> in the <code>odctl</code> database.</p>
+<hr />
 <h2 id="log-in">Log In</h2>
 <p>Open <a href="http://127.0.0.1:8088">http://127.0.0.1:8088</a> and log in with the user and password in the table above. The login takes an email address, not a user name. The API steps below use the same user's token instead of the password.</p>
+<hr />
 <h2 id="create-a-project">Create a Project</h2>
 <p>A project's label config is the labelling setup, written in Label Studio's XML tags. This one shows each task's <code>text</code> and offers two choices, <code>1</code> and <code>0</code>, the two scores the driver model gives. The command creates the project and keeps its ID in <code>PROJECT_ID</code>:</p>
-<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/label-studio/commands.sh:project</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1"> 1</a></span>
-<span class="normal"><a href="#__codelineno-1-2"> 2</a></span>
-<span class="normal"><a href="#__codelineno-1-3"> 3</a></span>
-<span class="normal"><a href="#__codelineno-1-4"> 4</a></span>
-<span class="normal"><a href="#__codelineno-1-5"> 5</a></span>
-<span class="normal"><a href="#__codelineno-1-6"> 6</a></span>
-<span class="normal"><a href="#__codelineno-1-7"> 7</a></span>
-<span class="normal"><a href="#__codelineno-1-8"> 8</a></span>
-<span class="normal"><a href="#__codelineno-1-9"> 9</a></span>
-<span class="normal"><a href="#__codelineno-1-10">10</a></span>
-<span class="normal"><a href="#__codelineno-1-11">11</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1"></a><span class="c1"># A project that labels each request 1 or 0, the two scores the driver model</span>
+<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/label-studio/commands.sh:project</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span>
+<span class="normal"><a href="#__codelineno-1-2">2</a></span>
+<span class="normal"><a href="#__codelineno-1-3">3</a></span>
+<span class="normal"><a href="#__codelineno-1-4">4</a></span>
+<span class="normal"><a href="#__codelineno-1-5">5</a></span>
+<span class="normal"><a href="#__codelineno-1-6">6</a></span>
+<span class="normal"><a href="#__codelineno-1-7">7</a></span>
+<span class="normal"><a href="#__codelineno-1-8">8</a></span>
+<span class="normal"><a href="#__codelineno-1-9">9</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1"></a><span class="c1"># A project that labels each request 1 or 0, the two scores the driver model</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2"></a><span class="c1"># gives. It prints the project ID. $text names each task's text field, which</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3"></a><span class="c1"># Label Studio fills in, so it stays in single quotes. The shellcheck line tells</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4"></a><span class="c1"># the repository's shell linter that this is intended.</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5"></a><span class="nv">TOKEN</span><span class="o">=</span>odctl-label-studio-token
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6"></a><span class="c1"># shellcheck disable=SC2016</span>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7"></a><span class="nv">PROJECT_ID</span><span class="o">=</span><span class="k">$(</span>curl<span class="w"> </span>-s<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8088/api/projects<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Token </span><span class="nv">$TOKEN</span><span class="s2">"</span><span class="w"> </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
-</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"title": "Driver requests", "label_config": "&lt;View&gt;&lt;Text name=\"text\" value=\"$text\"/&gt;&lt;Choices name=\"label\" toName=\"text\"&gt;&lt;Choice value=\"1\"/&gt;&lt;Choice value=\"0\"/&gt;&lt;/Choices&gt;&lt;/View&gt;"}'</span><span class="w"> </span><span class="se">\</span>
-</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import json, sys; print(json.load(sys.stdin)['id'])"</span><span class="k">)</span>
-</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11"></a><span class="nb">echo</span><span class="w"> </span><span class="s2">"</span><span class="nv">$PROJECT_ID</span><span class="s2">"</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3"></a><span class="c1"># Label Studio fills in, so it stays in single quotes.</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4"></a><span class="nv">TOKEN</span><span class="o">=</span>odctl-label-studio-token
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5"></a><span class="nv">PROJECT_ID</span><span class="o">=</span><span class="k">$(</span>curl<span class="w"> </span>-s<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8088/api/projects<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6"></a><span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Token </span><span class="nv">$TOKEN</span><span class="s2">"</span><span class="w"> </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"title": "Driver requests", "label_config": "&lt;View&gt;&lt;Text name=\"text\" value=\"$text\"/&gt;&lt;Choices name=\"label\" toName=\"text\"&gt;&lt;Choice value=\"1\"/&gt;&lt;Choice value=\"0\"/&gt;&lt;/Choices&gt;&lt;/View&gt;"}'</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>python3<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import json, sys; print(json.load(sys.stdin)['id'])"</span><span class="k">)</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9"></a><span class="nb">echo</span><span class="w"> </span><span class="s2">"</span><span class="nv">$PROJECT_ID</span><span class="s2">"</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the project ID, which is <code>1</code> for the first project:</p>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1"></a>1
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="import-tasks">Import Tasks</h2>
 <p>Each task is a JSON object. Its keys become the task's data: <code>text</code> is the field the label config shows, and <code>sample_id</code> is the ID of the request, so the label can be joined back to the request's prediction later:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/label-studio/commands.sh:import</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span>
@@ -1912,10 +1911,11 @@
 <span class="normal"><a href="#__codelineno-6-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1"></a>r-1 Driver 1001, conv_rate 0.9
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2"></a>r-2 Driver 1002, conv_rate 0.75
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="label-the-tasks">Label the Tasks</h2>
 <p>Open the project at <a href="http://127.0.0.1:8088/projects/1">http://127.0.0.1:8088/projects/1</a>, or use your <code>PROJECT_ID</code> in place of <code>1</code>. Open a task, pick a choice and click Submit. This is the labelling view of the first task after it was labelled <code>1</code>. The task list is on the left, and the task's text and the two choices are in the middle:</p>
 <p><img alt="Label Studio labelling view of task r-1, with 1 chosen" class="screenshot" src="../../images/label-studio.png" /></p>
-<p>If you labelled the tasks in the UI, skip the next command, because it adds a second annotation to each task. Otherwise a script can add the annotations through the API, which is how the end-to-end tests label them. This labels <code>r-1</code> with <code>1</code> and <code>r-2</code> with <code>0</code>. A label is what a person judges, so it can differ from the model's score:</p>
+<p>If you labelled the tasks in the UI, skip the next command, because it adds a second annotation to each task. Otherwise a script can add the annotations through the API. This labels <code>r-1</code> with <code>1</code> and <code>r-2</code> with <code>0</code>. A label is what a person judges, so it can differ from the model's score:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/label-studio/commands.sh:annotate</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-7-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-7-2"> 2</a></span>
 <span class="normal"><a href="#__codelineno-7-3"> 3</a></span>
@@ -1943,6 +1943,7 @@
 <span class="normal"><a href="#__codelineno-8-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1"></a>201
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2"></a>201
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="load-the-labels-into-postgresql">Load the Labels into PostgreSQL</h2>
 <p>Export the project's tasks with their annotations as JSON. The file <code>annotations.json</code> holds one object for each task that has at least one annotation, with its data and its list of annotations:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/label-studio/commands.sh:export</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-9-1">1</a></span>
@@ -2052,6 +2053,7 @@
 </span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4"></a> r-2       | 0     | label-studio
 </span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5"></a>(2 rows)
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, call the API at <code>http://label-studio:8080</code> with the same token. The container calls Label Studio's own port, 8080, not the port published on the host:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/label-studio/commands.sh:container</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-13-1">1</a></span>
@@ -2066,10 +2068,12 @@
 </span></code></pre></div></td></tr></table></div>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-14-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1"></a>user@odctl.io
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="connect-other-services">Connect Other Services</h2>
 <p>Label Studio 1.23.1 and later refuse calls to private addresses, and every container on the <code>odctl</code> network has one. odctl sets <code>ML_BLOCK_LOCAL_IP</code> and <code>USE_DEFAULT_BANNED_SUBNETS</code> to <code>false</code> in <code>.odctl/compose-mlops.yml</code>, so Label Studio can call an ML backend or a webhook receiver that runs as a container on that network. The UI and API are published on <code>127.0.0.1</code> only.</p>
 <p>Give that container a network alias with a dot, such as <code>docker run --network odctl --network-alias my-backend.odctl ...</code>, and use <code>http://my-backend.odctl:9090</code>. Label Studio's URL check refuses a host name with no dot: a webhook at <code>http://my-backend:9090</code> is refused with "Enter a valid URL", and an ML backend at that address connects but gets no automatic webhook, so annotation events never reach it. The Start Training button still works, because it calls the backend's address directly.</p>
 <p>For S3 storage, start the <code>storage</code> profile with <code>odctl up storage</code>, which creates the <code>label-studio</code> bucket. odctl sets <code>LABEL_STUDIO_S3_ENDPOINT</code> to <code>http://seaweed:8333</code>, an address Label Studio trusts, so leave the endpoint field of a storage connection empty and give the bucket <code>label-studio</code> with the access key <code>user</code> and the secret <code>password</code>. Turn off pre-signed URLs (<code>presign=False</code> in the API) for files that a browser loads: a pre-signed URL names <code>seaweed:8333</code>, which the browser on your host cannot open. With them off, Label Studio sends each file itself.</p>
+<hr />
 <h2 id="keep-data-across-a-recreate">Keep Data Across a Recreate</h2>
 <p>Label Studio keeps its data folder, <code>/label-studio/data</code>, in the named volume <code>label-studio-data</code>. The folder holds the files you upload, the exports, and the <code>SECRET_KEY</code> that Label Studio generates on its first start and that signs personal access tokens. A recreate therefore keeps uploads and tokens, as the database keeps projects, tasks and annotations. <code>odctl down label-studio</code> and <code>odctl recreate label-studio</code> keep the volume, and <code>odctl down label-studio --volumes</code> removes it.</p>
 <p>To keep a copy outside Docker, write the folder to a file in the current folder:</p>
@@ -2089,6 +2093,7 @@
 </span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2"></a>odctl<span class="w"> </span>restart<span class="w"> </span>label-studio
 </span></code></pre></div></td></tr></table></div>
 <p>odctl also sets <code>SENTRY_DSN</code> and <code>FRONTEND_SENTRY_DSN</code> to empty values and <code>LATEST_VERSION_CHECK</code> to <code>false</code>, so Label Studio sends no error reports and does not ask PyPI for a newer version.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.py</code>. It creates a project, imports two tasks, labels them through the API and loads the labels into the label table. Start the profile first, then run it with <code>python3 example.py</code>:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/label-studio/example.py</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-17-1"> 1</a></span>
@@ -2270,6 +2275,7 @@
 </span><span id="__span-18-4"><a id="__codelineno-18-4" name="__codelineno-18-4"></a> e-2       | 0     | label-studio
 </span><span id="__span-18-5"><a id="__codelineno-18-5" name="__codelineno-18-5"></a>(2 rows)
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-19-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>label-studio
 </span></code></pre></div></td></tr></table></div>
@@ -2293,6 +2299,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -2365,7 +2373,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

@@ -94,7 +94,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#add-a-connector-to-openmetadata" class="md-skip">
+        <a href="#openmetadata-connectors" class="md-skip">
           Skip to content
         </a>
       
@@ -1072,10 +1072,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#upload-it" class="md-nav__link">
+  <a href="#upload-the-connector" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Upload It
+        Upload the Connector
       
     </span>
   </a>
@@ -1083,10 +1083,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#run-its-agent" class="md-nav__link">
+  <a href="#run-the-agent" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Run Its Agent
+        Run the Agent
       
     </span>
   </a>
@@ -1094,10 +1094,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#change-it" class="md-nav__link">
+  <a href="#change-the-connector" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Change It
+        Change the Connector
       
     </span>
   </a>
@@ -1105,10 +1105,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#install-a-package-it-imports" class="md-nav__link">
+  <a href="#install-extra-python-packages" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Install a Package It Imports
+        Install Extra Python Packages
       
     </span>
   </a>
@@ -1441,10 +1441,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#upload-it" class="md-nav__link">
+  <a href="#upload-the-connector" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Upload It
+        Upload the Connector
       
     </span>
   </a>
@@ -1452,10 +1452,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#run-its-agent" class="md-nav__link">
+  <a href="#run-the-agent" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Run Its Agent
+        Run the Agent
       
     </span>
   </a>
@@ -1463,10 +1463,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#change-it" class="md-nav__link">
+  <a href="#change-the-connector" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Change It
+        Change the Connector
       
     </span>
   </a>
@@ -1474,10 +1474,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#install-a-package-it-imports" class="md-nav__link">
+  <a href="#install-extra-python-packages" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Install a Package It Imports
+        Install Extra Python Packages
       
     </span>
   </a>
@@ -1515,10 +1515,11 @@
   
 
 
-<h1 id="add-a-connector-to-openmetadata">Add a Connector to OpenMetadata</h1>
-<p>This guide adds a system that OpenMetadata has no connector for to its catalogue, with one Python file.</p>
-<p>It builds on <a href="../openmetadata/">Catalogue a Database with OpenMetadata</a>: start the <code>metadata</code> profile and set <code>AUTH</code> there, as <a href="../openmetadata/#get-a-token">Get a Token</a> shows. The <a href="../openmetadata/#runnable-example">Runnable Example</a> of that guide also runs the steps of this one.</p>
-<p>A custom connector is a Python class that reports databases, schemas and tables from a system OpenMetadata has no connector for. The ingestion container copies every file under <code>s3://openmetadata/connectors</code> into <code>/opt/airflow/connectors</code>, which is on its <code>PYTHONPATH</code>, so an agent can import a module or a package from there. <a href="../../how-it-works/#where-data-lives">How It Works</a> compares the three profiles that read code from a bucket. A connector module must not have the name of an installed package such as <code>metadata</code> or <code>airflow</code>, because the connectors folder comes before the installed packages on the Python path.</p>
+<h1 id="openmetadata-connectors">OpenMetadata Connectors</h1>
+<p>A custom connector is a Python class that reports databases, schemas and tables from a system OpenMetadata has no connector for. This guide writes one in one file, uploads it and runs its agent.</p>
+<p>It builds on <a href="../openmetadata/">OpenMetadata</a>: start the <code>metadata</code> profile and set <code>AUTH</code> there, as <a href="../openmetadata/#get-a-token">Get a Token</a> shows. The <a href="../openmetadata/#runnable-example">Runnable Example</a> of that guide also runs the steps of this one.</p>
+<p>The ingestion container copies every file under <code>s3://openmetadata/connectors</code> into <code>/opt/airflow/connectors</code>, which is on its <code>PYTHONPATH</code>, so an agent can import a module or a package from there. <a href="../../how-it-works/#where-data-lives">How It Works</a> compares the three profiles that read code from a bucket. A connector module must not have the name of an installed package such as <code>metadata</code> or <code>airflow</code>, because the connectors folder comes before the installed packages on the Python path.</p>
+<hr />
 <h2 id="write-the-connector">Write the Connector</h2>
 <p>This connector reports one database, one schema and one table, written in the code. Save it as <code>demo_connector.py</code>:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/openmetadata/connector/demo_connector.py</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1"> 1</a></span>
@@ -1645,7 +1646,8 @@
 </span><span id="__span-0-61"><a id="__codelineno-0-61" name="__codelineno-0-61"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 </span><span id="__span-0-62"><a id="__codelineno-0-62" name="__codelineno-0-62"></a>        <span class="k">pass</span>
 </span></code></pre></div></td></tr></table></div>
-<h2 id="upload-it">Upload It</h2>
+<hr />
+<h2 id="upload-the-connector">Upload the Connector</h2>
 <p>Upload it from the folder that holds the file. The command runs boto3 inside the ingestion container, which has the S3 settings, and reaches SeaweedFS at <code>http://seaweed:8333</code>, its S3 address inside the <code>odctl</code> network. It prints nothing:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/openmetadata/connector/commands.sh:upload</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span>
 <span class="normal"><a href="#__codelineno-1-2">2</a></span>
@@ -1660,7 +1662,8 @@
 <p>The container checks S3 every 15 seconds and copies the file within about 15 seconds of the upload. The interval is set today by <code>INTERVAL_SECONDS</code> in <code>.odctl/openmetadata/connector_sync.py</code>, where an edit can change it. List the connectors folder until <code>demo_connector.py</code> is there:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/openmetadata/connector/commands.sh:copied</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>openmetadata-ingestion<span class="w"> </span>ls<span class="w"> </span>/opt/airflow/connectors
 </span></code></pre></div></td></tr></table></div>
-<h2 id="run-its-agent">Run Its Agent</h2>
+<hr />
+<h2 id="run-the-agent">Run the Agent</h2>
 <p>Create the service and its agent through the API, as <a href="../openmetadata/#register-postgresql-as-a-database-service">Register PostgreSQL as a Database Service</a> does, with the same <code>AUTH</code>. The service is of type <code>CustomDatabase</code>, and <code>sourcePythonClass</code> names the module and the class. This sets <code>SVC</code> to the id of the new service:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/openmetadata/connector/commands.sh:service</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span>
 <span class="normal"><a href="#__codelineno-3-2">2</a></span>
@@ -1697,7 +1700,8 @@
 </span></code></pre></div></td></tr></table></div>
 <p>The reply is the table <code>orders</code> with its columns <code>id</code> and <code>amount</code>. The UI shows the same table under the service <code>demo_connector</code>, with its columns and the agent run that created it:</p>
 <p><img alt="OpenMetadata showing the orders table of the demo_connector service" class="screenshot" src="../../images/openmetadata-custom.png" /></p>
-<h2 id="change-it">Change It</h2>
+<hr />
+<h2 id="change-the-connector">Change the Connector</h2>
 <p>A change to the connector needs no restart. Rename the table in the file:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/openmetadata/connector/commands.sh:change</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-7-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1"></a>sed<span class="w"> </span>-i.bak<span class="w"> </span><span class="s1">'s/name="orders"/name="orders_v2"/'</span><span class="w"> </span>demo_connector.py
 </span></code></pre></div></td></tr></table></div>
@@ -1712,7 +1716,8 @@
 <span class="normal"><a href="#__codelineno-10-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-H<span class="w"> </span><span class="s2">"</span><span class="nv">$AUTH</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2"></a><span class="w">  </span><span class="s2">"http://127.0.0.1:8585/api/v1/tables/name/demo_connector.demo_db.public.orders_v2"</span>
 </span></code></pre></div></td></tr></table></div>
-<h2 id="install-a-package-it-imports">Install a Package It Imports</h2>
+<hr />
+<h2 id="install-extra-python-packages">Install Extra Python Packages</h2>
 <p><code>_METADATA_PIP_DEPS</code> in <code>.odctl/.env</code> installs extra Python packages in the <code>openmetadata-ingestion</code> container, for a connector that imports them:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/how-it-works/commands.sh:metadata-deps</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-11-1">1</a></span>
 <span class="normal"><a href="#__codelineno-11-2">2</a></span>
@@ -1721,6 +1726,7 @@
 </span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>openmetadata-ingestion<span class="w"> </span>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import dateparser; print(dateparser.__version__)"</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The last command prints <code>1.4.3</code>. <a href="../customise/#install-extra-python-packages">Install Extra Python Packages</a> says when the packages are installed again.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-12-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>metadata
 </span></code></pre></div></td></tr></table></div>
@@ -1747,6 +1753,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1819,7 +1827,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

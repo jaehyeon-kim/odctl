@@ -1,8 +1,8 @@
 # Airflow DAGs from S3
 
-The `airflow` profile runs `airflow standalone` in one container against odctl's PostgreSQL. It reads DAG files from `s3://airflow/dags` on SeaweedFS, so you deploy a DAG by uploading it. No volume or sync container is involved. The end-to-end tests run the steps below on every release.
+The `airflow` profile runs `airflow standalone` in one container against odctl's PostgreSQL. It reads DAG files from `s3://airflow/dags` on SeaweedFS, so you deploy a DAG by uploading it. No volume or sync container is involved.
 
-This guide builds on [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/index.md). Look at the left of the diagram: DAG files go to SeaweedFS, and Airflow reads them from there.
+This guide builds on [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/index.md).
 
 Start the profile:
 
@@ -15,6 +15,8 @@ odctl up airflow
 | Web UI and REST API from the host              | `http://127.0.0.1:8085`, user `user`, password `password` |
 | Web UI and REST API inside the `odctl` network | `http://airflow:8080`                                     |
 | DAG folder                                     | `s3://airflow/dags` on SeaweedFS                          |
+
+______________________________________________________________________
 
 ## Upload a DAG
 
@@ -43,7 +45,9 @@ PY
 
 The upload prints nothing. Airflow checks the bucket every 15 seconds and then parses the new file. The interval is set today by `refresh_interval` in `AIRFLOW__DAG_PROCESSOR__DAG_BUNDLE_CONFIG_LIST` in `.odctl/compose-orch.yml`, where an edit can change it. Two other profiles also read their code from a bucket; [How It Works](https://jaehyeon.me/odctl/latest/how-it-works/#where-data-lives) compares the three.
 
-## Run It
+______________________________________________________________________
+
+## Run the DAG
 
 New DAGs start paused. Wait until the DAG is listed, then unpause it, trigger it and list its runs:
 
@@ -55,6 +59,8 @@ docker exec airflow airflow dags list-runs hello
 ```
 
 The first command prints the `hello` line of the list. The last lists the run with its `run_id`, such as `manual__2026-10-24T04:55:03.340843+00:00`, in state `queued` or `running`, and listing it again a few seconds later shows `success`. The DAG page shows the run and the `say_hello` task.
+
+______________________________________________________________________
 
 ## Plugins and Packages
 
@@ -72,9 +78,13 @@ docker exec airflow python -c "import semver; print(semver.__version__)"
 
 The last command prints `3.0.4`. [Install Extra Python Packages](https://jaehyeon.me/odctl/latest/guides/customise/#install-extra-python-packages) says when the packages are installed again.
 
+______________________________________________________________________
+
 ## From Another Container
 
 Inside the [`odctl` network](https://jaehyeon.me/odctl/latest/how-it-works/#how-you-reach-a-service), the Airflow API is `http://airflow:8080`, and tasks reach SeaweedFS at `http://seaweed:8333` and MLflow at `http://mlflow:5000`.
+
+______________________________________________________________________
 
 ## Runnable Example
 
@@ -117,6 +127,8 @@ docker exec airflow airflow dags list-runs hello -o plain
 ```
 
 It prints the `hello` line from `airflow dags unpause` and then the run, in state `success`.
+
+______________________________________________________________________
 
 ## Clean Up
 

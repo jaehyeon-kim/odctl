@@ -1,6 +1,8 @@
 # CLI Reference
 
-This page holds the output of `odctl --help` and of `odctl <command> --help`, captured when the site was built.
+Each section shows the help of one command: its arguments and its options.
+
+______________________________________________________________________
 
 ## odctl
 
@@ -71,6 +73,8 @@ Usage: odctl [OPTIONS] COMMAND [ARGS]...
    $ odctl down --all --volumes
 ```
 
+______________________________________________________________________
+
 ## odctl list
 
 ```text
@@ -103,6 +107,8 @@ Usage: odctl list [OPTIONS]
    $ odctl list -d
 ```
 
+______________________________________________________________________
+
 ## odctl explain
 
 ```text
@@ -130,6 +136,8 @@ Usage: odctl explain [OPTIONS] {profile}
 
    $ odctl explain spark-lite
 ```
+
+______________________________________________________________________
 
 ## odctl init
 
@@ -167,6 +175,8 @@ Usage: odctl init [OPTIONS]
    $ odctl init --force --yes
 ```
 
+______________________________________________________________________
+
 ## odctl pull
 
 ```text
@@ -196,6 +206,8 @@ Usage: odctl pull [OPTIONS] [profiles]...
 
    $ odctl pull flink-lite kafka-lite
 ```
+
+______________________________________________________________________
 
 ## odctl up
 
@@ -241,6 +253,8 @@ Usage: odctl up [OPTIONS] {profiles}...
 
    $ odctl up kafka-lite --pull
 ```
+
+______________________________________________________________________
 
 ## odctl down
 
@@ -291,6 +305,8 @@ Usage: odctl down [OPTIONS] [profiles]...
    $ odctl down --all -v --yes
 ```
 
+______________________________________________________________________
+
 ## odctl ps
 
 ```text
@@ -322,6 +338,8 @@ Usage: odctl ps [OPTIONS] [profiles]...
    $ odctl ps kafka-lite spark-lite
 ```
 
+______________________________________________________________________
+
 ## odctl info
 
 ```text
@@ -335,6 +353,8 @@ Usage: odctl info [OPTIONS]
 │ --help          Show this message and exit.                                  │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
+
+______________________________________________________________________
 
 ## odctl logs
 
@@ -377,6 +397,8 @@ Usage: odctl logs [OPTIONS] {profiles}...
    $ odctl logs kafka-lite --since 10m -t
 ```
 
+______________________________________________________________________
+
 ## odctl restart
 
 ```text
@@ -391,6 +413,8 @@ Usage: odctl restart [OPTIONS] {profiles}...
 │ --help          Show this message and exit.                                  │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
+
+______________________________________________________________________
 
 ## odctl recreate
 
@@ -408,6 +432,8 @@ Usage: odctl recreate [OPTIONS] {profiles}...
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
+______________________________________________________________________
+
 ## odctl mcp
 
 ```text
@@ -421,6 +447,8 @@ Usage: odctl mcp [OPTIONS]
 │ --help                   Show this message and exit.                         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ```
+
+______________________________________________________________________
 
 ## odctl check llm
 

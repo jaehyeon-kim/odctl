@@ -94,7 +94,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#hybrid-search-in-postgresql" class="md-skip">
+        <a href="#hybrid-search" class="md-skip">
           Skip to content
         </a>
       
@@ -1739,8 +1739,8 @@
   
 
 
-<h1 id="hybrid-search-in-postgresql">Hybrid Search in PostgreSQL</h1>
-<p>odctl's PostgreSQL image adds pgvector for vector search and pg_textsearch for BM25 keyword ranking. Vector search finds the rows whose embeddings are nearest to a query embedding. BM25 is a ranking function that scores a text by how often it holds the query's words, weighted by how rare each word is. Both extensions are created in the <code>vector</code> database. Hybrid search runs both and combines their rankings. This guide does all three on one table of texts. The end-to-end tests run the SQL below on every release.</p>
+<h1 id="hybrid-search">Hybrid Search</h1>
+<p>odctl's PostgreSQL image adds pgvector for vector search and pg_textsearch for BM25 keyword ranking. Vector search finds the rows whose embeddings are nearest to a query embedding. BM25 is a ranking function that scores a text by how often it holds the query's words, weighted by how rare each word is. Both extensions are created in the <code>vector</code> database. Hybrid search runs both and combines their rankings. This guide does all three on one table of texts.</p>
 <p>This guide builds on <a href="../../getting-started/">Getting Started</a>.</p>
 <table>
 <thead>
@@ -1769,6 +1769,7 @@
 <span class="normal"><a href="#__codelineno-0-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>postgres
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>postgres<span class="w"> </span>psql<span class="w"> </span>-U<span class="w"> </span>user<span class="w"> </span>-d<span class="w"> </span>vector
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="vector-similarity-with-pgvector">Vector Similarity with pgvector</h2>
 <p>This creates a table of three texts, each with its embedding, and returns the text nearest to <code>[0,1,0]</code>. In a real table a model computes the embeddings, of the texts and of the query. These have three dimensions so that you can compare them by eye:</p>
 <div class="language-sql highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/hybrid-search/steps.sql:vector</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span>
@@ -1788,6 +1789,7 @@
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">docs</span><span class="w"> </span><span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">embedding</span><span class="w"> </span><span class="o">&lt;-&gt;</span><span class="w"> </span><span class="s1">'[0,1,0]'</span><span class="w"> </span><span class="k">LIMIT</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
 </span></code></pre></div></td></tr></table></div>
 <p><code>&lt;-&gt;</code> is the Euclidean distance, so the nearest row comes first, and the query returns id <code>3</code>. The index is an HNSW index: HNSW (hierarchical navigable small world) is a graph of the vectors in layers, which finds near neighbours without comparing the query with every row.</p>
+<hr />
 <h2 id="keyword-ranking-with-pg_textsearch">Keyword Ranking with pg_textsearch</h2>
 <p>This adds a BM25 index on the texts and returns the best match for <code>ranking function</code>:</p>
 <div class="language-sql highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/hybrid-search/steps.sql:bm25</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span>
@@ -1798,6 +1800,7 @@
 </span></code></pre></div></td></tr></table></div>
 <p>Ordering by <code>content &lt;@&gt; 'query'</code> puts the best BM25 match first, so the query returns id <code>2</code>. pg_textsearch works only when PostgreSQL preloads it, and odctl's compose file sets <code>shared_preload_libraries</code> to do that.</p>
 <p>To use the extensions in another database, run <code>CREATE EXTENSION vector;</code> or <code>CREATE EXTENSION pg_textsearch;</code> there.</p>
+<hr />
 <h2 id="combine-the-two-rankings">Combine the Two Rankings</h2>
 <p>The two queries disagree: text <code>3</code> has the nearest embedding, and only text <code>2</code> holds the words. Their scores have different units, so this query adds up places and not scores. Each text gets <code>1 / (60 + place)</code> from each ranking that lists it, which is called reciprocal rank fusion:</p>
 <div class="language-sql highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/hybrid-search/steps.sql:combined</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1"> 1</a></span>
@@ -1844,8 +1847,10 @@
 </span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6"></a>(3 rows)
 </span></code></pre></div></td></tr></table></div>
 <p>Each inner query takes its best 20 rows, so both indexes can be used on a large table. <code>score &lt; 0</code> leaves out the texts that hold none of the words, because <code>&lt;@&gt;</code> returns a negative number for a match and 0 for no match. The constant 60 is the usual choice: a larger one makes the first places count for less.</p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, connect to <code>postgres:5432</code> with the same user and password, for example <code>postgresql://user:password@postgres:5432/vector</code>. The <code>feast-vector</code> feature server of the <code>feast</code> profile keeps its online store in the same database and searches it with pgvector, as <a href="../feast-vector-retrieval/#serve-vectors-from-the-stack">Serve Vectors from the Stack</a> shows.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace. It runs the combined query on a table named <code>demo_docs</code>, which it drops and creates again on every run:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/hybrid-search/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-1"> 1</a></span>
@@ -1917,6 +1922,7 @@
 </span><span id="__span-5-34"><a id="__codelineno-5-34" name="__codelineno-5-34"></a>SQL
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the three texts' ids with their scores, id <code>2</code> first. The BM25 index build also prints <code>NOTICE</code> lines.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>postgres
 </span></code></pre></div></td></tr></table></div>
@@ -1940,6 +1946,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -2012,7 +2020,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

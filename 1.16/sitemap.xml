@@ -45,6 +45,10 @@
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>
+         <loc>https://jaehyeon.me/odctl/latest/ai/mcp-server/</loc>
+         <lastmod>2026-12-30</lastmod>
+    </url>
+    <url>
          <loc>https://jaehyeon.me/odctl/latest/ai/plugin/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
@@ -142,10 +146,6 @@
     </url>
     <url>
          <loc>https://jaehyeon.me/odctl/latest/guides/local-models/</loc>
-         <lastmod>2026-12-30</lastmod>
-    </url>
-    <url>
-         <loc>https://jaehyeon.me/odctl/latest/guides/mcp-server/</loc>
          <lastmod>2026-12-30</lastmod>
     </url>
     <url>

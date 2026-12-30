@@ -1740,7 +1740,7 @@
 
 
 <h1 id="valkey">Valkey</h1>
-<p>The <code>valkey</code> profile runs the Valkey Bundle image as one container named <code>valkey</code>. Valkey is an in-memory key-value store that speaks the Redis protocol. The Bundle image adds modules for JSON documents, Bloom filters and vector search. The end-to-end tests run the commands below on every release.</p>
+<p>The <code>valkey</code> profile runs the Valkey Bundle image as one container named <code>valkey</code>. Valkey is an in-memory key-value store that speaks the Redis protocol. The Bundle image adds modules for JSON documents, Bloom filters and vector search.</p>
 <p>This guide builds on <a href="../../getting-started/">Getting Started</a>.</p>
 <p>Start the profile:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/valkey/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>valkey
@@ -1772,8 +1772,10 @@
 </tbody>
 </table>
 <p>The memory limit is set today by <code>mem_limit</code> in the <code>valkey</code> service of <code>.odctl/compose-store.yml</code>, where an edit can change it.</p>
+<hr />
 <h2 id="users-and-permissions">Users and Permissions</h2>
 <p>The unauthenticated <code>default</code> user is turned off, so every client logs in as <code>user</code>. That user has every command, every key pattern and every Pub/Sub channel. Channels are a separate permission in Valkey, and the profile grants them explicitly, so <code>PUBLISH</code> and <code>SUBSCRIBE</code> work as well as key commands.</p>
+<hr />
 <h2 id="write-and-read-keys">Write and Read Keys</h2>
 <p><code>valkey-cli</code> is in the container. Log in with a URL that carries the user and password:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/valkey/commands.sh:round-trip</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span>
@@ -1788,10 +1790,13 @@
 </span></code></pre></div></td></tr></table></div>
 <p><code>--no-auth-warning</code> stops <code>valkey-cli</code> printing a warning about the password on the command line. <code>ping</code> answers <code>PONG</code>. <code>mset</code> writes both keys in one command and prints <code>OK</code>. <code>mget</code> reads them back in one round trip and prints <code>{"a":1}</code> and <code>{"a":2}</code>. <code>del</code> prints <code>2</code>, the number of keys it removed.</p>
 <p><img alt="valkey-cli output for ping, mset, mget and del" class="screenshot" src="../../images/valkey-cli.png" /></p>
+<hr />
 <h2 id="persistence">Persistence</h2>
 <p>Valkey writes an append-only file and saves a snapshot every 60 seconds when at least one key has changed. Both settings are in the <code>command</code> of the <code>valkey</code> service in <code>.odctl/compose-store.yml</code> (<code>--appendonly yes</code> and <code>--save 60 1</code>). Both files are inside the container, so a restart keeps the data and <code>odctl down</code> removes it.</p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, connect to <code>valkey:6379</code> with the same user and password, for example <code>redis://user:password@valkey:6379</code> for a Redis client. Three profiles start Valkey for a service of their own: Feast's online store, as <a href="../feast-iceberg/">Feast with Iceberg</a> shows; the MLflow AI Gateway's budget, as <a href="../mlflow-gateway/#share-a-budget-across-workers">MLflow</a> shows; and Langfuse's queue of traces, as <a href="../langfuse/">Langfuse</a> shows.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace. It also stores a JSON document with the JSON module and reads one field of it:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/valkey/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1"> 1</a></span>
@@ -1829,6 +1834,7 @@
 </span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>valkey<span class="w"> </span>valkey-cli<span class="w"> </span>--no-auth-warning<span class="w"> </span>-u<span class="w"> </span><span class="s2">"</span><span class="nv">$vk</span><span class="s2">"</span><span class="w"> </span>del<span class="w"> </span><span class="s1">'model:1'</span><span class="w"> </span><span class="s1">'model:2'</span><span class="w"> </span><span class="s1">'doc:1'</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>PONG</code>, <code>OK</code>, the two values, <code>OK</code>, <code>[5]</code> for the <code>stars</code> field and <code>3</code> for the three deleted keys.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>valkey
 </span></code></pre></div></td></tr></table></div>
@@ -1855,6 +1861,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1927,7 +1935,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

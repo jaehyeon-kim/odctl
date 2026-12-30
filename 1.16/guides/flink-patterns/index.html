@@ -1528,13 +1528,14 @@
 
 
 <h1 id="patterns-in-flink-sql">Patterns in Flink SQL</h1>
-<p>Someone who tests a stolen card number often makes a few very small payments and then a large one. No single payment shows this, only their order does. <code>MATCH_RECOGNIZE</code> finds such a sequence of rows in a stream. This guide finds three or more payments under 5 followed by one over 500, by the same card within 10 minutes. The end-to-end tests run the SQL below on every release.</p>
+<p><code>MATCH_RECOGNIZE</code> finds a sequence of rows in a stream. This guide finds three or more payments under 5 followed by one over 500, by the same card within 10 minutes. No single payment shows this pattern of a stolen card number, only their order does.</p>
 <p>This guide builds on <a href="../flink-sql/">Flink SQL</a>, which explains the SQL client and lists the endpoints. It needs only <code>flink-lite</code>:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/flink-patterns/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>flink-lite
 </span></code></pre></div></td></tr></table></div>
 <p>Open the SQL client:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/flink-patterns/commands.sh:sql-client</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>flink-jobmanager<span class="w"> </span>/opt/flink/bin/sql-client.sh
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="create-the-payments">Create the Payments</h2>
 <p>These statements print results in the terminal and declare eight generated payments, one a minute. <code>card-1</code> pays 2 three times and then 900. <code>card-2</code> pays 30 three times and then 900:</p>
 <div class="language-sql highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/flink-patterns/steps.sql:payments</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span>
@@ -1554,6 +1555,7 @@
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8"></a><span class="p">)</span><span class="w"> </span><span class="k">WITH</span><span class="w"> </span><span class="p">(</span><span class="s1">'connector'</span><span class="o">=</span><span class="s1">'datagen'</span><span class="p">,</span><span class="s1">'fields.seq.kind'</span><span class="o">=</span><span class="s1">'sequence'</span><span class="p">,</span><span class="s1">'fields.seq.start'</span><span class="o">=</span><span class="s1">'1'</span><span class="p">,</span><span class="s1">'fields.seq.end'</span><span class="o">=</span><span class="s1">'8'</span><span class="p">);</span>
 </span></code></pre></div></td></tr></table></div>
 <p>A pattern needs a time column to order the rows by. Here it is the event time <code>ts</code>, which <code>WATERMARK</code> declares.</p>
+<hr />
 <h2 id="find-the-pattern">Find the Pattern</h2>
 <div class="language-sql highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/flink-patterns/steps.sql:pattern</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-3-2"> 2</a></span>
@@ -1603,6 +1605,7 @@
 <li><code>MEASURES</code> gives the columns of the result, one row for each match.</li>
 </ul>
 <p>To run the pattern on a Kafka topic, declare <code>payments</code> with the Kafka connector, as <a href="../flink-sql/#run-the-sql">Flink SQL</a> does, with a <code>WATERMARK</code> on its time column.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/flink-patterns/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-1"> 1</a></span>
@@ -1668,6 +1671,7 @@
 </span><span id="__span-5-31"><a id="__codelineno-5-31" name="__codelineno-5-31"></a><span class="s">SQL</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the same table with the one match of <code>card-1</code>.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>flink-lite
 </span></code></pre></div></td></tr></table></div>
@@ -1691,6 +1695,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1763,7 +1769,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

@@ -94,7 +94,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#produce-and-consume-with-kafka" class="md-skip">
+        <a href="#kafka" class="md-skip">
           Skip to content
         </a>
       
@@ -1593,9 +1593,9 @@
   
 
 
-<h1 id="produce-and-consume-with-kafka">Produce and Consume with Kafka</h1>
-<p>The <code>kafka-lite</code> profile runs one Kafka broker in KRaft mode, the Karapace schema registry, a <a href="../kafka-connect/">Kafka Connect</a> worker and Kafka UI. KRaft mode means the brokers keep the cluster's metadata themselves, with no ZooKeeper. <code>kafka-full</code> runs three brokers with the same services beside them. The end-to-end tests run the commands below on every release.</p>
-<p>This guide builds on <a href="../../getting-started/">Getting Started</a>, which installs odctl and says where the code on this page comes from.</p>
+<h1 id="kafka">Kafka</h1>
+<p>The <code>kafka-lite</code> profile runs one Kafka broker in KRaft mode, the Karapace schema registry, a <a href="../kafka-connect/">Kafka Connect</a> worker and Kafka UI. KRaft mode means the brokers keep the cluster's metadata themselves, with no ZooKeeper. <code>kafka-full</code> runs three brokers with the same services beside them.</p>
+<p>This guide builds on <a href="../../getting-started/">Getting Started</a>.</p>
 <p>Start the profile:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/kafka/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>kafka-lite
 </span></code></pre></div></td></tr></table></div>
@@ -1633,6 +1633,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="create-a-topic">Create a Topic</h2>
 <p>The Kafka command-line tools are in the broker container, which is <code>kafka</code> in <code>kafka-lite</code> and <code>kafka-1</code> in <code>kafka-full</code>. This creates the topic <code>demo</code> with one partition:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/kafka/commands.sh:create-topic</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span>
@@ -1640,6 +1641,7 @@
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2"></a><span class="w">  </span>--create<span class="w"> </span>--topic<span class="w"> </span>demo<span class="w"> </span>--partitions<span class="w"> </span><span class="m">1</span><span class="w"> </span>--replication-factor<span class="w"> </span><span class="m">1</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The command prints <code>Created topic demo.</code></p>
+<hr />
 <h2 id="produce-and-consume">Produce and Consume</h2>
 <p>The producer writes five JSON records to <code>demo</code>, and the consumer reads them back from the start of the topic:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/kafka/commands.sh:produce-consume</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span>
@@ -1655,6 +1657,7 @@
 <p>The consumer prints the five records, <code>{"n":1}</code> to <code>{"n":5}</code>, one per line, and then <code>Processed a total of 5 messages</code>. It reads through a consumer group, so its offsets are stored in the broker's <code>__consumer_offsets</code> topic.</p>
 <p>Kafka UI at <a href="http://127.0.0.1:8086" rel="nofollow"><code>http://127.0.0.1:8086</code></a> shows the topics, their messages, the consumer groups and the schemas in Karapace.</p>
 <p><img alt="Kafka UI listing the topics of odctl-cluster" class="screenshot" src="../../images/kafka-ui.png" /></p>
+<hr />
 <h2 id="keep-messages-longer">Keep Messages Longer</h2>
 <p>The brokers delete old messages. A partition keeps data for one day or up to 500 MB, and a segment is deleted once either limit is passed. Both limits are set today in <code>.odctl/compose-kafka.yml</code>, where an edit can change them: <code>KAFKA_LOG_RETENTION_MS</code> is <code>86400000</code> and <code>KAFKA_LOG_RETENTION_BYTES</code> is <code>524288000</code>. A topic created without settings takes these values, which this command reads:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/kafka/commands.sh:retention-default</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span>
@@ -1675,13 +1678,16 @@
 </span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6"></a><span class="w">  </span>--describe<span class="w"> </span>--entity-type<span class="w"> </span>topics<span class="w"> </span>--entity-name<span class="w"> </span><span class="nb">history</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The describe command lists the settings of that topic: <code>retention.ms=-1</code> and <code>retention.bytes=-1</code>. <code>retention.bytes</code> applies to each partition, so a topic with three partitions at 500 MB can hold 1.5 GB. To change an existing topic, use <code>kafka-configs.sh --alter --add-config</code> with the same two settings. If older messages are missing, see <a href="../../troubleshooting/#older-messages-are-missing">Troubleshooting</a>.</p>
+<hr />
 <h2 id="connect-an-ai-assistant">Connect an AI Assistant</h2>
 <p>Kafka UI serves an MCP endpoint, which gives an AI assistant its functions as tools: it lists topics, reads messages and consumer groups, and reaches the schema registry and Kafka Connect. This adds it to Claude Code:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/kafka/commands.sh:mcp-add</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1"></a>claude<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>--transport<span class="w"> </span>sse<span class="w"> </span>kafka-ui<span class="w"> </span>http://127.0.0.1:8086/mcp/sse
 </span></code></pre></div></td></tr></table></div>
-<p>Another assistant needs the same address with the SSE transport. The cluster is named <code>odctl-cluster</code>, which most tools take as an argument. Like the UI, the endpoint has no login and its tools can also delete a topic, so let your assistant ask before it calls one that changes something. <a href="../../ai/service-access/">APIs, CLIs and MCP Servers</a> lists every service's.</p>
+<p>Another assistant needs the same address with the SSE transport. The cluster is named <code>odctl-cluster</code>, which most tools take as an argument. Like the UI, the endpoint has no login and its tools can also delete a topic, so set the assistant to ask before it calls one that changes something. <a href="../../ai/service-access/">APIs, CLIs and MCP</a> lists every service's.</p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, clients reach the broker at <code>broker-1:19092</code>, and <code>kafka-full</code> adds <code>broker-2:19093</code> and <code>broker-3:19094</code>. Karapace is <code>http://karapace:8081</code> and Kafka UI is <code>http://kafka-ui:8080</code>.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace. It starts <code>kafka-lite</code>, creates <code>demo</code> if it does not exist, writes five records and reads five back:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/kafka/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-1"> 1</a></span>
@@ -1713,6 +1719,7 @@
 </span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14"></a><span class="w">  </span>--topic<span class="w"> </span>demo<span class="w"> </span>--from-beginning<span class="w"> </span>--max-messages<span class="w"> </span><span class="m">5</span><span class="w"> </span>--timeout-ms<span class="w"> </span><span class="m">60000</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>{"n":1}</code> to <code>{"n":5}</code> and <code>Processed a total of 5 messages</code>. When you run it again, it adds five more records and still reads the first five.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-7-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>kafka-lite
 </span></code></pre></div></td></tr></table></div>
@@ -1736,6 +1743,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1808,7 +1817,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

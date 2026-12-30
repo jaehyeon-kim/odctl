@@ -94,7 +94,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#receive-mlflow-webhooks" class="md-skip">
+        <a href="#mlflow-webhooks" class="md-skip">
           Skip to content
         </a>
       
@@ -1717,11 +1717,13 @@
   
 
 
-<h1 id="receive-mlflow-webhooks">Receive MLflow Webhooks</h1>
-<p>A webhook lets another program act when a model changes, such as a deploy that starts when a new version is registered. This guide runs a receiver, sends it each event of the registry and checks the signatures.</p>
-<p>It builds on <a href="../mlflow/">MLflow Tracking and Model Serving</a>: start the <code>mlflow</code> profile and install the client as that guide shows.</p>
+<h1 id="mlflow-webhooks">MLflow Webhooks</h1>
+<p>MLflow's model registry sends a webhook, a signed HTTP request, when a model or a model version changes, so another program can act on it, such as a deploy that starts when a new version is registered. This guide runs a receiver, sends it each event of the registry and checks the signatures.</p>
+<p>It builds on <a href="../mlflow/">MLflow</a>: start the <code>mlflow</code> profile and install the client as that guide shows.</p>
+<hr />
 <h2 id="what-the-registry-sends">What the Registry Sends</h2>
-<p>The model registry can send a webhook on six events: a registered model or a model version created, a model version tag set or deleted, and a model version alias created or deleted. The <code>mlflow</code> service sets <code>MLFLOW_WEBHOOK_ALLOWED_SCHEMES=http,https</code> and <code>MLFLOW_WEBHOOK_ALLOW_PRIVATE_IPS=true</code>, so a webhook can reach a receiver on the <code>odctl</code> network, where every address is private. It also sets <code>MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY</code>, the key that encrypts each webhook's secret in the <code>mlflow</code> database. Both of the server's workers read the same key, so either worker can sign a delivery. The key is fixed in <code>compose-mlops.yml</code>, like odctl's other local passwords, so the stored secrets stay readable across restarts. To use your own, set <code>MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY</code> in the shell or in <code>.odctl/.env</code> before <code>odctl up mlflow</code>. It must be a Fernet key, 32 bytes in URL-safe base64, and a secret stored with one key cannot be read with another.</p>
+<p>The model registry can send a webhook on six events: a registered model or a model version created, a model version tag set or deleted, and a model version alias created or deleted. The <code>mlflow</code> service sets <code>MLFLOW_WEBHOOK_ALLOWED_SCHEMES=http,https</code> and <code>MLFLOW_WEBHOOK_ALLOW_PRIVATE_IPS=true</code>, so a webhook can reach a receiver on the <code>odctl</code> network, where every address is private. It also sets <code>MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY</code>, the key that encrypts each webhook's secret in the <code>mlflow</code> database. Both of the server's workers read the same key, so either worker can sign a delivery. The key is fixed in <code>compose-mlops.yml</code>, like odctl's other local passwords, so the stored secrets stay readable across restarts. To use another key, set <code>MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY</code> in the shell or in <code>.odctl/.env</code> before <code>odctl up mlflow</code>. It must be a Fernet key, 32 bytes in URL-safe base64, and a secret stored with one key cannot be read with another.</p>
+<hr />
 <h2 id="run-a-receiver">Run a Receiver</h2>
 <p>Save this receiver as <code>webhook_receiver.py</code>. It checks each delivery's signature with the webhook's secret and prints the event:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/mlflow/webhook_receiver.py</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1"> 1</a></span>
@@ -1817,6 +1819,7 @@
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3"></a><span class="w">  </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/webhook_receiver.py:/receiver.py:ro"</span><span class="w"> </span><span class="se">\</span>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4"></a><span class="w">  </span>python:3.12-slim<span class="w"> </span>python<span class="w"> </span>-u<span class="w"> </span>/receiver.py
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="register-the-webhook">Register the Webhook</h2>
 <p>Register a webhook for all six events and cause each of them once:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/mlflow/steps.py:webhook</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1"> 1</a></span>
@@ -1881,6 +1884,7 @@
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/mlflow/commands.sh:webhook-logs</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1"></a>docker<span class="w"> </span>logs<span class="w"> </span>webhook-receiver
 </span></code></pre></div></td></tr></table></div>
 <p>MLflow sends each delivery from a background thread, so a line can appear a second after the call that caused it. Each server worker also keeps the list of webhooks for an event for 60 seconds (<code>MLFLOW_WEBHOOK_CACHE_TTL</code>), so a webhook created within a minute of an earlier event of the same kind can miss events until that list expires.</p>
+<hr />
 <h2 id="remove-the-example">Remove the Example</h2>
 <p>Delete the webhook, so that later registry events are not sent to a receiver that is gone, and the model <code>webhook-demo</code>, so that a second run causes <code>registered_model.created</code> again. A worker can keep the deleted webhook in its list for up to 60 seconds, so an event in that time can still be sent to the receiver. Then remove the receiver:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/mlflow/steps.py:webhook-delete</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1"> 1</a></span>
@@ -1916,6 +1920,7 @@
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/mlflow/commands.sh:webhook-stop</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1"></a>docker<span class="w"> </span>rm<span class="w"> </span>-f<span class="w"> </span>webhook-receiver
 </span></code></pre></div></td></tr></table></div>
 <p>A webhook created before 1.12.0 has a secret encrypted with a key that no longer exists: delete it and create it again.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>mlflow
 </span></code></pre></div></td></tr></table></div>
@@ -1939,6 +1944,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -2011,7 +2018,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

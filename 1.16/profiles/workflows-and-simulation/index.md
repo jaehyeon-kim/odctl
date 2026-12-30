@@ -1,5 +1,7 @@
 # Workflows and Simulation
 
+______________________________________________________________________
+
 ## Apache Airflow
 
 Profiles: `airflow`. Stack `orch`, defined in `compose-orch.yml`.
@@ -20,6 +22,8 @@ Depends on: `postgres`, `storage`. `odctl up airflow` also starts: `deps`, `post
 | Service   | Image                                              | Host:container ports | Memory limit |
 | --------- | -------------------------------------------------- | -------------------- | ------------ |
 | `airflow` | `ghcr.io/jaehyeon-kim/odctl/airflow:<CLI version>` | `8085:8080`          | `3g`         |
+
+______________________________________________________________________
 
 ## Temporal
 
@@ -48,6 +52,8 @@ Depends on: `deps`. `odctl up temporal` also starts: `deps`.
 | Service    | Image                       | Host:container ports     | Memory limit |
 | ---------- | --------------------------- | ------------------------ | ------------ |
 | `temporal` | `temporalio/temporal:1.9.1` | `7233:7233`, `8233:8233` | `1g`         |
+
+______________________________________________________________________
 
 ## desflow
 

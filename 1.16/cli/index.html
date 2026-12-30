@@ -1122,7 +1122,8 @@
 
 
 <h1 id="cli-reference">CLI Reference</h1>
-<p>This page holds the output of <code>odctl --help</code> and of <code>odctl &lt;command&gt; --help</code>, captured when the site was built.</p>
+<p>Each section shows the help of one command: its arguments and its options.</p>
+<hr />
 <h2 id="odctl">odctl</h2>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-0-2"> 2</a></span>
@@ -1252,6 +1253,7 @@
 </span><span id="__span-0-63"><a id="__codelineno-0-63" name="__codelineno-0-63"></a>
 </span><span id="__span-0-64"><a id="__codelineno-0-64" name="__codelineno-0-64"></a>   $ odctl down --all --volumes
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="odctl-list">odctl list</h2>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-1-2"> 2</a></span>
@@ -1307,6 +1309,7 @@
 </span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26"></a>
 </span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27"></a>   $ odctl list -d
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="odctl-explain">odctl explain</h2>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-2-2"> 2</a></span>
@@ -1354,6 +1357,7 @@
 </span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22"></a>
 </span><span id="__span-2-23"><a id="__codelineno-2-23" name="__codelineno-2-23"></a>   $ odctl explain spark-lite
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="odctl-init">odctl init</h2>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-3-2"> 2</a></span>
@@ -1417,6 +1421,7 @@
 </span><span id="__span-3-30"><a id="__codelineno-3-30" name="__codelineno-3-30"></a>
 </span><span id="__span-3-31"><a id="__codelineno-3-31" name="__codelineno-3-31"></a>   $ odctl init --force --yes
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="odctl-pull">odctl pull</h2>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-4-2"> 2</a></span>
@@ -1468,6 +1473,7 @@
 </span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24"></a>
 </span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25"></a>   $ odctl pull flink-lite kafka-lite
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="odctl-up">odctl up</h2>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-5-2"> 2</a></span>
@@ -1549,6 +1555,7 @@
 </span><span id="__span-5-39"><a id="__codelineno-5-39" name="__codelineno-5-39"></a>
 </span><span id="__span-5-40"><a id="__codelineno-5-40" name="__codelineno-5-40"></a>   $ odctl up kafka-lite --pull
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="odctl-down">odctl down</h2>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-6-2"> 2</a></span>
@@ -1638,6 +1645,7 @@
 </span><span id="__span-6-43"><a id="__codelineno-6-43" name="__codelineno-6-43"></a>
 </span><span id="__span-6-44"><a id="__codelineno-6-44" name="__codelineno-6-44"></a>   $ odctl down --all -v --yes
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="odctl-ps">odctl ps</h2>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-7-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-7-2"> 2</a></span>
@@ -1691,6 +1699,7 @@
 </span><span id="__span-7-25"><a id="__codelineno-7-25" name="__codelineno-7-25"></a>
 </span><span id="__span-7-26"><a id="__codelineno-7-26" name="__codelineno-7-26"></a>   $ odctl ps kafka-lite spark-lite
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="odctl-info">odctl info</h2>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-8-1">1</a></span>
 <span class="normal"><a href="#__codelineno-8-2">2</a></span>
@@ -1710,6 +1719,7 @@
 </span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8"></a>│ --help          Show this message and exit.                                  │
 </span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9"></a>╰──────────────────────────────────────────────────────────────────────────────╯
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="odctl-logs">odctl logs</h2>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-9-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-9-2"> 2</a></span>
@@ -1783,6 +1793,7 @@
 </span><span id="__span-9-35"><a id="__codelineno-9-35" name="__codelineno-9-35"></a>
 </span><span id="__span-9-36"><a id="__codelineno-9-36" name="__codelineno-9-36"></a>   $ odctl logs kafka-lite --since 10m -t
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="odctl-restart">odctl restart</h2>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-10-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-10-2"> 2</a></span>
@@ -1804,6 +1815,7 @@
 </span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9"></a>│ --help          Show this message and exit.                                  │
 </span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10"></a>╰──────────────────────────────────────────────────────────────────────────────╯
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="odctl-recreate">odctl recreate</h2>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-11-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-11-2"> 2</a></span>
@@ -1827,6 +1839,7 @@
 </span><span id="__span-11-10"><a id="__codelineno-11-10" name="__codelineno-11-10"></a>│ --help          Show this message and exit.                                  │
 </span><span id="__span-11-11"><a id="__codelineno-11-11" name="__codelineno-11-11"></a>╰──────────────────────────────────────────────────────────────────────────────╯
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="odctl-mcp">odctl mcp</h2>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-12-1">1</a></span>
 <span class="normal"><a href="#__codelineno-12-2">2</a></span>
@@ -1846,6 +1859,7 @@
 </span><span id="__span-12-8"><a id="__codelineno-12-8" name="__codelineno-12-8"></a>│ --help                   Show this message and exit.                         │
 </span><span id="__span-12-9"><a id="__codelineno-12-9" name="__codelineno-12-9"></a>╰──────────────────────────────────────────────────────────────────────────────╯
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="odctl-check-llm">odctl check llm</h2>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-13-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-13-2"> 2</a></span>
@@ -1896,6 +1910,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1968,7 +1984,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>

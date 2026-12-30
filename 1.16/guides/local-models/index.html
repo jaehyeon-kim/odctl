@@ -1291,10 +1291,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#set-it-up-for-your-platform" class="md-nav__link">
+  <a href="#settings-by-platform" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Set It Up for Your Platform
+        Settings by Platform
       
     </span>
   </a>
@@ -1687,10 +1687,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#set-it-up-for-your-platform" class="md-nav__link">
+  <a href="#settings-by-platform" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Set It Up for Your Platform
+        Settings by Platform
       
     </span>
   </a>
@@ -1784,9 +1784,10 @@
 
 
 <h1 id="host-model-access">Host Model Access</h1>
-<p>A language model can run on your machine, outside Docker, in a server such as Ollama, LM Studio or llama.cpp's server. The services of the stack that run your code or call a model reach that server at <code>host.docker.internal</code>, and read its address from <code>LLM_BASE_URL</code>. The model server stays on the host because containers on macOS cannot use the Mac's GPU, and GPU access in containers differs by platform. Any server with an OpenAI-compatible API works. The end-to-end tests run the commands below on every release, against a small stand-in server on the runner.</p>
+<p>A language model can run on your machine, outside Docker, in a server such as Ollama, LM Studio or llama.cpp's server. The services of the stack that run your code or call a model reach that server at <code>host.docker.internal</code>, and read its address from <code>LLM_BASE_URL</code>. The model server stays on the host because containers on macOS cannot use the Mac's GPU, and GPU access in containers differs by platform. Any server with an OpenAI-compatible API works.</p>
 <p>This guide builds on <a href="../../getting-started/">Getting Started</a>.</p>
 <p><img alt="The airflow, spark, flink, mlflow, langfuse, trino and metabase containers on the odctl network call the model server on the host at LLM_BASE_URL through host.docker.internal; odctl check llm sends GET /models from a short-lived alpine container the same way" src="../../assets/diagrams/path-local-models.png" /></p>
+<hr />
 <h2 id="run-a-model-server-on-the-host">Run a Model Server on the Host</h2>
 <table>
 <thead>
@@ -1837,7 +1838,8 @@
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2"></a><span class="c1"># Then quit Ollama and start it again.</span>
 </span></code></pre></div></td></tr></table></div>
 <p>A server on <code>0.0.0.0</code> also accepts connections from your local network. Keep the host's firewall closed to it if that matters on your network.</p>
-<h2 id="set-it-up-for-your-platform">Set It Up for Your Platform</h2>
+<hr />
+<h2 id="settings-by-platform">Settings by Platform</h2>
 <p><code>odctl init</code> writes three keys to <code>.odctl/.env</code>:</p>
 <ul>
 <li><code>LLM_BASE_URL</code> is the server's OpenAI-compatible base URL as the containers reach it. It is empty by default, which means <code>http://host.docker.internal:11434/v1</code>, Ollama's address.</li>
@@ -1850,7 +1852,6 @@
 <th>Platform</th>
 <th>Engine</th>
 <th>Set <code>ODCTL_HOST_GATEWAY</code></th>
-<th>Tested</th>
 <th>What the vendor's docs say</th>
 </tr>
 </thead>
@@ -1859,49 +1860,42 @@
 <td>macOS</td>
 <td>OrbStack</td>
 <td>No; <code>true</code> also works</td>
-<td>Yes, with Ollama on <code>127.0.0.1</code></td>
 <td><code>host.docker.internal</code> reaches a server on the Mac (<a href="https://docs.orbstack.dev/docker/network">OrbStack</a>)</td>
 </tr>
 <tr>
 <td>macOS</td>
 <td>Docker Desktop</td>
 <td>No</td>
-<td>Not tested</td>
 <td><code>host.docker.internal</code> resolves to the host (<a href="https://docs.docker.com/desktop/features/networking/networking-how-tos/">Docker Desktop</a>)</td>
 </tr>
 <tr>
 <td>macOS</td>
 <td>Colima</td>
 <td>Not known</td>
-<td>Not tested</td>
 <td>Colima's <a href="https://github.com/abiosoft/colima/blob/main/docs/FAQ.md">FAQ</a> does not say how a container reaches the host</td>
 </tr>
 <tr>
 <td>Linux</td>
 <td>Docker Engine 20.10.0 or later</td>
 <td>Yes</td>
-<td>Yes, in the end-to-end tests</td>
 <td><code>host-gateway</code> in <code>--add-host</code> maps a name to the host (<a href="https://docs.docker.com/reference/cli/docker/container/run/#add-host">Docker Engine</a>)</td>
 </tr>
 <tr>
 <td>Linux</td>
 <td>Docker Desktop for Linux</td>
 <td>No</td>
-<td>Not tested</td>
 <td>As Docker Desktop on macOS</td>
 </tr>
 <tr>
 <td>WSL2</td>
 <td>Docker Desktop</td>
 <td>No</td>
-<td>Not tested</td>
 <td>As Docker Desktop on macOS</td>
 </tr>
 <tr>
 <td>WSL2</td>
 <td>Docker Engine inside the distribution</td>
 <td>Yes</td>
-<td>Not tested</td>
 <td>As Docker Engine on Linux; Windows is a separate host, as below (<a href="https://learn.microsoft.com/en-us/windows/wsl/networking">WSL networking</a>)</td>
 </tr>
 </tbody>
@@ -1914,6 +1908,7 @@
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/local-models/commands.sh:base-url</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1"></a>sed<span class="w"> </span>-i.bak<span class="w"> </span><span class="s1">'s|^LLM_BASE_URL=.*|LLM_BASE_URL="http://host.docker.internal:1234/v1"|'</span><span class="w"> </span>.odctl/.env
 </span></code></pre></div></td></tr></table></div>
 <p>A change to any of the keys reaches a running service when it is recreated, for example with <code>odctl recreate airflow</code>. A server that needs an API key is not supported.</p>
+<hr />
 <h2 id="check-the-connection">Check the Connection</h2>
 <p><code>odctl check llm</code> starts a short-lived <code>alpine:3.24</code> container on the <code>odctl</code> network, the way the stack's services run, and requests <code>&lt;LLM_BASE_URL&gt;/models</code>:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/local-models/commands.sh:check</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1">1</a></span>
@@ -1955,6 +1950,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="call-the-model-from-a-container">Call the Model from a Container</h2>
 <p>These services get <code>LLM_BASE_URL</code> and <code>LLM_MODEL</code>, and the host gateway when the flag is on:</p>
 <ul>
@@ -2055,6 +2051,7 @@
 </span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-i<span class="w"> </span>-e<span class="w"> </span><span class="nv">LLM_MODEL</span><span class="o">=</span><span class="s2">"</span><span class="nv">$MODEL</span><span class="s2">"</span><span class="w"> </span>airflow<span class="w"> </span>python<span class="w"> </span>-<span class="w"> </span>&lt;<span class="w"> </span>llm_task.py
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the model's reply. In a DAG, call <code>ask</code> from a task, as <a href="../airflow-dags/">Airflow DAGs from S3</a> shows for any task.</p>
+<hr />
 <h2 id="use-the-model-in-langfuse">Use the Model in Langfuse</h2>
 <p>Langfuse's Playground and its LLM-as-a-judge evaluations call a model through an LLM connection. Langfuse refuses a connection to a private address unless its host is listed, so the profile lists <code>host.docker.internal</code> in <code>LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST</code>. Start Langfuse, or recreate it if it was running when you changed <code>.env</code>:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-10-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>langfuse
@@ -2075,8 +2072,10 @@
 <p>The connection is named <code>host</code> and offers only that model:</p>
 <p><img alt="Langfuse LLM connections showing the host connection with the OpenAI adapter" class="screenshot" src="../../images/langfuse-llm-connection.png" /></p>
 <p><a href="../langfuse/">Langfuse</a> covers the rest of the profile.</p>
+<hr />
 <h2 id="use-the-model-in-mlflow">Use the Model in MLflow</h2>
 <p>MLflow's AI Gateway can route an endpoint to the server on the host. <a href="../mlflow-gateway/#call-a-model-on-the-host">Call a Model on the Host</a> in the MLflow guide creates one.</p>
+<hr />
 <h2 id="use-the-model-in-trino">Use the Model in Trino</h2>
 <p>Trino's catalog <code>ai</code>, in <code>.odctl/trino/catalog/ai.properties</code>, gives SQL functions such as <code>ai_gen</code>, <code>ai_classify</code> and <code>ai_translate</code> in its <code>ai</code> schema (<a href="https://trino.io/docs/484/functions/ai.html">AI functions</a>). Each call sends a chat request to the server on the host. Trino adds <code>/v1/chat/completions</code> to the catalog's endpoint, so the <code>trino</code> service passes <code>LLM_BASE_URL</code> without its <code>/v1</code>. The catalog reads its model from <code>LLM_MODEL</code>. When <code>LLM_MODEL</code> is empty, the <code>trino</code> service leaves the catalog out, because Trino refuses a catalog with no model and would not start. If Trino is not running, start it with <code>odctl up trino</code>, which reads the new <code>.env</code>; <code>odctl recreate</code> does not start the profiles Trino needs. If it is running, recreate it after the change to <code>.env</code> above:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/local-models/commands.sh:trino-model</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-12-1">1</a></span>
@@ -2089,9 +2088,10 @@
 </span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>trino<span class="w"> </span>trino<span class="w"> </span>--execute<span class="w"> </span><span class="s2">"SELECT ai.ai.ai_gen('Say hello in five words.')"</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the model's reply. The access rules in <code>.odctl/trino/rules.json</code> let every user run the functions of <code>ai.ai</code>, and no other catalog's functions. <a href="../trino-metabase/">Trino and Metabase</a> covers the rest of the profile.</p>
+<hr />
 <h2 id="use-the-model-in-metabase">Use the Model in Metabase</h2>
-<p>The <code>metabase</code> service sets <code>MB_LLM_VLLM_API_BASE_URL</code> to <code>LLM_BASE_URL</code>, so Metabase's admin AI settings list a vLLM connection to the server, with the models it lists. Metabase's vLLM provider works with any OpenAI-compatible server. Metabase refuses an LLM on a private or local address by default, so the service also sets <code>MB_LLM_ALLOWED_NETWORKS=allow-all</code>. Metabot needs a model that calls tools: Metabase's vLLM provider checks for tool calls and for a context window of at least 16,384 tokens, so a small model may not pass. The end-to-end tests check that Metabase lists the server's models; they do not run Metabot.</p>
-<p>With <code>qwen3.8:27b-mlx</code> on Ollama, Metabot built a count query on the sample <code>ORDERS</code> table in about two minutes. The query returns 18,760, but the model's reply says 4,000, so read the number from the query result, not from the reply:</p>
+<p>The <code>metabase</code> service sets <code>MB_LLM_VLLM_API_BASE_URL</code> to <code>LLM_BASE_URL</code>, so Metabase's admin AI settings list a vLLM connection to the server, with the models it lists. Metabase's vLLM provider works with any OpenAI-compatible server. Metabase refuses an LLM on a private or local address by default, so the service also sets <code>MB_LLM_ALLOWED_NETWORKS=allow-all</code>. Metabot needs a model that calls tools: Metabase's vLLM provider checks for tool calls and for a context window of at least 16,384 tokens, so a small model may not pass.</p>
+<p>Metabot answers a question with a query. The text of its reply can state a wrong number, so read the number from the query result:</p>
 <p><img alt="Metabot answering a question about the sample database with a count query" class="screenshot" src="../../images/metabase-metabot.png" /></p>
 
 
@@ -2112,6 +2112,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -2184,7 +2186,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

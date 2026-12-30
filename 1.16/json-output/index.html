@@ -924,7 +924,31 @@
 
 
 <h1 id="json-output">JSON Output</h1>
-<p><code>odctl list</code>, <code>odctl explain</code>, <code>odctl ps</code>, <code>odctl info</code> and <code>odctl check llm</code> print one JSON document with <code>--json</code>, for scripts and AI assistants. The <code>list</code>, <code>explain</code>, <code>ps</code> and <code>info</code> tools of the <a href="../guides/mcp-server/">MCP server</a> return the same documents. This page holds the JSON Schema of each document, captured when the site was built. A JSON Schema lists the keys of a document, the type of each value and which keys are always present. Standard output holds only the JSON document. Warnings and errors go to standard error. A usage error, such as an unknown option, exits with code 2. Any other failure exits with code 1 and prints nothing on standard output, except a failed <code>odctl check llm</code>: when its container ran but did not reach the model server, it prints its document, with <code>ok</code> set to <code>false</code>, and exits with code 1. <a href="../how-it-works/#what-stays-stable-in-1x">What Stays Stable in 1.x</a> says which changes to these keys wait for 2.0.</p>
+<p><code>odctl list</code>, <code>odctl explain</code>, <code>odctl ps</code>, <code>odctl info</code> and <code>odctl check llm</code> print one JSON document with <code>--json</code>, for scripts and AI assistants. The <code>list</code>, <code>explain</code>, <code>ps</code> and <code>info</code> tools of the <a href="../ai/mcp-server/">MCP server</a> return the same documents. This page holds the JSON Schema of each document. A JSON Schema lists the keys of a document, the type of each value and which keys are always present. Standard output holds only the JSON document. Warnings and errors go to standard error. <a href="../how-it-works/#what-stays-stable-in-1x">What Stays Stable in 1.x</a> says which changes to these keys wait for 2.0.</p>
+<table>
+<thead>
+<tr>
+<th>Exit code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>the command succeeded</td>
+</tr>
+<tr>
+<td>1</td>
+<td>the command failed, and standard output is empty</td>
+</tr>
+<tr>
+<td>2</td>
+<td>a usage error, such as an unknown option</td>
+</tr>
+</tbody>
+</table>
+<p><code>odctl check llm</code> differs in one case. When its container ran but did not reach the model server, it prints its document, with <code>ok</code> set to <code>false</code>, and exits with code 1.</p>
+<hr />
 <h2 id="odctl-list">odctl list</h2>
 <p><code>odctl list --json</code> prints an array with one object for each profile, sorted by profile name. Its schema:</p>
 <div class="language-json highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">  1</a></span>
@@ -1189,6 +1213,7 @@
 </span><span id="__span-0-130"><a id="__codelineno-0-130" name="__codelineno-0-130"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"array"</span>
 </span><span id="__span-0-131"><a id="__codelineno-0-131" name="__codelineno-0-131"></a><span class="p">}</span>
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="odctl-explain">odctl explain</h2>
 <p><code>odctl explain --json</code> prints one object for the profile you name. Its schema:</p>
 <div class="language-json highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">  1</a></span>
@@ -1515,6 +1540,7 @@
 </span><span id="__span-1-161"><a id="__codelineno-1-161" name="__codelineno-1-161"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span>
 </span><span id="__span-1-162"><a id="__codelineno-1-162" name="__codelineno-1-162"></a><span class="p">}</span>
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="odctl-ps">odctl ps</h2>
 <p><code>odctl ps --json</code> prints one object with the active profiles and the matching containers. Its schema:</p>
 <div class="language-json highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">  1</a></span>
@@ -1741,6 +1767,7 @@
 </span><span id="__span-2-111"><a id="__codelineno-2-111" name="__codelineno-2-111"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span>
 </span><span id="__span-2-112"><a id="__codelineno-2-112" name="__codelineno-2-112"></a><span class="p">}</span>
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="odctl-info">odctl info</h2>
 <p><code>odctl info --json</code> prints one object with the CLI version, the image tag, the workspace, Docker and odctl's own images. Its schema:</p>
 <div class="language-json highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">  1</a></span>
@@ -1961,6 +1988,7 @@
 </span><span id="__span-3-108"><a id="__codelineno-3-108" name="__codelineno-3-108"></a><span class="w">  </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"object"</span>
 </span><span id="__span-3-109"><a id="__codelineno-3-109" name="__codelineno-3-109"></a><span class="p">}</span>
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="odctl-check-llm">odctl check llm</h2>
 <p><code>odctl check llm --json</code> prints one object with the model server's URL, whether a container reached it, the cause of a failure and its models. Its schema:</p>
 <div class="language-json highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1"> 1</a></span>
@@ -2068,6 +2096,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -2140,7 +2170,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>

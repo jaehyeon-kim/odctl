@@ -94,7 +94,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#vector-retrieval-with-feast" class="md-skip">
+        <a href="#feast-vector-retrieval" class="md-skip">
           Skip to content
         </a>
       
@@ -1761,8 +1761,8 @@
   
 
 
-<h1 id="vector-retrieval-with-feast">Vector Retrieval with Feast</h1>
-<p>Feast can return the stored rows whose embeddings are nearest to a query embedding, which is how a retrieval step finds the documents that match a question. An embedding is a list of numbers that represents a text, and the nearest embeddings belong to the most similar texts. This guide runs a second Feast repository, <code>vector_repo</code>, whose online store is PostgreSQL with pgvector, the extension that stores vectors and finds the nearest ones. Feast's <code>retrieve_online_documents_v2</code> is the call that returns them. The end-to-end tests run the steps below on every release.</p>
+<h1 id="feast-vector-retrieval">Feast Vector Retrieval</h1>
+<p>Feast can return the stored rows whose embeddings are nearest to a query embedding, which is how a retrieval step finds the documents that match a question. An embedding is a list of numbers that represents a text, and the nearest embeddings belong to the most similar texts. This guide runs a second Feast repository, <code>vector_repo</code>, whose online store is PostgreSQL with pgvector, the extension that stores vectors and finds the nearest ones. Feast's <code>retrieve_online_documents_v2</code> is the call that returns them.</p>
 <p>This guide builds on <a href="../feast-iceberg/">Feast with Iceberg</a>, which defines feature views and a feature repository, and on <a href="../hybrid-search/">Hybrid Search</a>, which describes the <code>vector</code> database and its pgvector extension.</p>
 <table>
 <thead>
@@ -1803,6 +1803,7 @@
 <span class="normal"><a href="#__codelineno-0-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>postgres
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"feast[duckdb,postgres]==0.69.0"</span>
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="define-a-second-repository">Define a Second Repository</h2>
 <p>A feature repository has one online store. The default repository of the <code>feast</code> profile uses Feast's Redis online store for Valkey, and that store has no document retrieval method. Vectors therefore go in a second repository whose online store is PostgreSQL. The steps below run that repository from your environment; <a href="#serve-vectors-from-the-stack">Serve Vectors from the Stack</a> runs one in the <code>feast-vector</code> container.</p>
 <p>The <code>valkey</code> profile also has a 512 MB memory limit, set by <code>mem_limit</code> of <code>valkey</code> in <code>.odctl/compose-store.yml</code>, so the vectors of a large corpus belong in PostgreSQL too.</p>
@@ -1886,6 +1887,7 @@
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/feast-vector-retrieval/commands.sh:apply</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1"></a>feast<span class="w"> </span>-c<span class="w"> </span>vector_repo<span class="w"> </span>apply<span class="w"> </span>--skip-source-validation
 </span></code></pre></div></td></tr></table></div>
 <p><code>apply</code> prints <code>Applying changes for project vector_demo</code> and <code>Deploying infrastructure for docs</code>.</p>
+<hr />
 <h2 id="write-and-retrieve">Write and Retrieve</h2>
 <p>Save this code as <code>write.py</code> and run it with <code>python write.py</code> in the same folder. It writes three documents to the online store, each with its embedding. The <code>event_timestamp</code> column is required, and a second run replaces the three rows:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/feast-vector-retrieval/steps.py:write</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1"> 1</a></span>
@@ -1934,6 +1936,7 @@
 </span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10"></a><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">"title"</span><span class="p">])</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>['Feast', 'Iceberg']</code>. The query is <code>[1, 0, 0]</code>, the same vector as <code>Feast</code>. <code>Iceberg</code> at <code>[0.9, 0.1, 0]</code> is the next nearest. <code>Flink</code> at <code>[0, 1, 0]</code> is the farthest, and <code>top_k=2</code> leaves it out.</p>
+<hr />
 <h2 id="serve-vectors-from-the-stack">Serve Vectors from the Stack</h2>
 <p>The <code>feast</code> profile runs the feature servers. Start it:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>feast
@@ -1972,6 +1975,7 @@
 </span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4"></a><span class="s1">       "top_k": 2, "api_version": 2, "distance_metric": "L2"}'</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The answer lists <code>Feast</code> and <code>Iceberg</code> under <code>title</code>. The search uses the cached registry, which can lag up to a minute behind <code>apply</code>; until then the answer names the missing feature view.</p>
+<hr />
 <h2 id="connect-an-mcp-client">Connect an MCP Client</h2>
 <p><code>feast-vector</code> serves MCP at <a href="http://127.0.0.1:6568/mcp" rel="nofollow"><code>http://127.0.0.1:6568/mcp</code></a>, as <code>feast-serve</code> does at port 6566. Install the MCP client as <a href="../feast-iceberg/#connect-an-mcp-client">Connect an MCP Client</a> in Feast with Iceberg shows. Save this code as <code>mcp_client.py</code> and run it with <code>python mcp_client.py</code>. It lists the tools, then calls the tool for <code>/search</code> with the query above:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/feast-vector-retrieval/mcp_client.py</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-10-1"> 1</a></span>
@@ -2051,8 +2055,10 @@
 </span><span id="__span-10-38"><a id="__codelineno-10-38" name="__codelineno-10-38"></a>    <span class="k">raise</span> <span class="ne">SystemExit</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the name of each tool, among them <code>search_search_post</code>, and then <code>['Feast', 'Iceberg']</code>.</p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, a repository for the services sets <code>host: postgres</code> in <code>online_store</code> and uses <code>postgres:5432</code> in the registry path, with the same user and password. The vector feature server is <code>http://feast-vector:6566</code>.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace, in an environment with the client installed as above. It writes the repository files into <code>vector_repo</code> in that folder. A second run registers the same definitions again and replaces the three rows:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/feast-vector-retrieval/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-11-1"> 1</a></span>
@@ -2208,6 +2214,7 @@
 </span><span id="__span-11-76"><a id="__codelineno-11-76" name="__codelineno-11-76"></a><span class="s">PY</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the lines of <code>apply</code> and then <code>['Feast', 'Iceberg']</code>.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-12-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>feast<span class="w"> </span>postgres
 </span></code></pre></div></td></tr></table></div>
@@ -2234,6 +2241,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -2306,7 +2315,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

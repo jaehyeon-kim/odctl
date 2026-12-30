@@ -1,8 +1,8 @@
-# Agent Chat with ag-ui-kit
+# Agent Chat
 
-An agent is a program that lets a language model call tools, such as a database query. [ag-ui-kit](https://github.com/jaehyeon-kim/ag-ui-kit) gives an agent a web chat. The chat works with any agent that speaks [AG-UI](https://docs.ag-ui.com/), an open protocol between an agent and its user interface. Pydantic AI, LangGraph, CrewAI, Google ADK and other agent frameworks support it.
+The `ag-ui-kit` profile runs the web chat of [ag-ui-kit](https://github.com/jaehyeon-kim/ag-ui-kit) for any agent that speaks [AG-UI](https://docs.ag-ui.com/), an open protocol between an agent and its user interface. An agent is a program that lets a language model call tools, such as a database query. Pydantic AI, LangGraph, CrewAI, Google ADK and other agent frameworks support AG-UI.
 
-The `ag-ui-kit` profile runs two containers and starts one other profile, `deps`, which creates the `odctl` network:
+The profile runs two containers and starts one other profile, `deps`, which creates the `odctl` network:
 
 | Container        | What it does                                                               |
 | ---------------- | -------------------------------------------------------------------------- |
@@ -21,6 +21,8 @@ odctl up ag-ui-kit
 | Web chat inside the `odctl` network                       | `http://ag-ui-kit:8080`       |
 | Example agent inside the `odctl` network                  | `http://shop-assistant:8000/` |
 
+______________________________________________________________________
+
 ## Chat with the Example Agent
 
 The example agent needs a model that can call tools. Without one, it answers which setting is missing. `LLM_MODEL` in `.odctl/.env` names the model, and `LLM_BASE_URL` the server, which is Ollama on your machine unless you change it. This uses `qwen3:4b`, which `ollama pull qwen3:4b` downloads:
@@ -34,7 +36,9 @@ Open `http://127.0.0.1:8091`, log in as `user` with the password `password`, and
 
 A small model can answer wrongly or leave out a step. A larger one is more reliable.
 
-## Connect Your Own Agent
+______________________________________________________________________
+
+## Connect an Agent
 
 Save this agent as `agent.py`. It uses Pydantic AI, and its one tool lists the databases of odctl's PostgreSQL:
 
@@ -101,9 +105,11 @@ odctl recreate ag-ui-kit
 
 Ask "Which databases are there?". The agent calls its tool and names them, such as `odctl` and `airflow`.
 
-On Linux, set `ODCTL_HOST_GATEWAY` to `true` first, as [Host Model Access](https://jaehyeon.me/odctl/latest/guides/local-models/#set-it-up-for-your-platform) describes. The agent listens on `0.0.0.0`, so other computers on your network can reach it too. Keep your firewall closed to port 8000 if that matters.
+On Linux, set `ODCTL_HOST_GATEWAY` to `true` first, as [Host Model Access](https://jaehyeon.me/odctl/latest/guides/local-models/#settings-by-platform) describes. The agent listens on `0.0.0.0`, so other computers on your network can reach it too. Keep your firewall closed to port 8000 if that matters.
 
 Empty `AG_UI_KIT_AGENT` again to go back to the example agent.
+
+______________________________________________________________________
 
 ## Change the Look, the Login and the Headers
 
@@ -119,7 +125,7 @@ ag-ui-kit reads its settings from variables, and the profile sets the ones above
 | `AG_UI_KIT_USER`, `AG_UI_KIT_PASSWORD`      | the login, `user` and `password` in odctl                                                                                                                  |
 | `AG_UI_KIT_USERS`                           | the path in the container of a file with a line `name:password` for each user, in place of the one login; each user then sees only their own conversations |
 
-This example gives the chat a title and a colour, and sends a token to your agent. You can also make the change in an editor:
+This example gives the chat a title and a colour, and sends a token to the agent. You can also make the change in an editor:
 
 ```bash
 # Adds a title, a colour and a header for the agent to the chat's variables.
@@ -139,6 +145,8 @@ odctl recreate ag-ui-kit
 
 A file, such as a logo or the list of users, has to be mounted into the container: add a line such as `- ./users.txt:/run/users.txt:ro` under `volumes`, with the path beginning at `.odctl`.
 
+______________________________________________________________________
+
 ## Keep and Remove Conversations
 
 The list on the left of the chat holds your earlier conversations. They are in the volume `ag-ui-kit-data`, so they stay when the containers are replaced:
@@ -156,6 +164,8 @@ odctl up ag-ui-kit
 odctl down ag-ui-kit --volumes
 ```
 
+______________________________________________________________________
+
 ## Choose the Version
 
 `AG_UI_KIT_VERSION` works as `DESFLOW_VERSION` does for desflow. While it is empty, `odctl up`, `odctl pull` and `odctl recreate` use the newest release, whose number they read from PyPI. A version in `.odctl/.env` or in the shell fixes it. The first version with an image is 0.4.0. [Choose the Version](https://jaehyeon.me/odctl/latest/guides/desflow/#choose-the-version) in the desflow guide describes what happens when PyPI does not answer.
@@ -165,6 +175,8 @@ This shows the image that one version would run, without starting it:
 ```bash
 AG_UI_KIT_VERSION=0.4.0 odctl explain ag-ui-kit | grep jaehyeon-kim/ag-ui-kit
 ```
+
+______________________________________________________________________
 
 ## Runnable Example
 
@@ -196,6 +208,8 @@ It prints the agent's answer. Without a model, the answer of the example agent s
 ```text
 I have no language model yet. Set `LLM_MODEL` to the name of a model, such as `qwen3:4b`
 ```
+
+______________________________________________________________________
 
 ## Clean Up
 

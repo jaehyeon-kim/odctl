@@ -1,6 +1,8 @@
 # Profiles
 
-A profile is what `odctl up` starts. These pages are generated from `registry.yml` and the compose files when the site is built.
+A profile is what `odctl up` starts. Each page lists the profiles of one area with their services, images, host ports and memory limits.
+
+______________________________________________________________________
 
 ## [Messaging](https://jaehyeon.me/odctl/latest/profiles/messaging/index.md)
 
@@ -8,6 +10,8 @@ A profile is what `odctl up` starts. These pages are generated from `registry.ym
 | ------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------- |
 | [`kafka-lite`](https://jaehyeon.me/odctl/latest/profiles/messaging/#kafka-lite) | Kafka      | Distributed event streaming and schema registry. Lite uses 1 Broker; Full uses 3 Brokers. |
 | [`kafka-full`](https://jaehyeon.me/odctl/latest/profiles/messaging/#kafka-full) | Kafka      | Distributed event streaming and schema registry. Lite uses 1 Broker; Full uses 3 Brokers. |
+
+______________________________________________________________________
 
 ## [Stream and Batch Processing](https://jaehyeon.me/odctl/latest/profiles/stream-and-batch-processing/index.md)
 
@@ -18,6 +22,8 @@ A profile is what `odctl up` starts. These pages are generated from `registry.ym
 | [`spark-lite`](https://jaehyeon.me/odctl/latest/profiles/stream-and-batch-processing/#spark-lite) | Apache Spark | Distributed batch and micro-batch data processing. Lite uses 1 Worker; Full uses 3 Workers.      |
 | [`spark-full`](https://jaehyeon.me/odctl/latest/profiles/stream-and-batch-processing/#spark-full) | Apache Spark | Distributed batch and micro-batch data processing. Lite uses 1 Worker; Full uses 3 Workers.      |
 
+______________________________________________________________________
+
 ## [Analytics](https://jaehyeon.me/odctl/latest/profiles/analytics/index.md)
 
 | Profile                                                                     | Technology | Description                                                                                       |
@@ -26,6 +32,8 @@ A profile is what `odctl up` starts. These pages are generated from `registry.ym
 | [`ch-full`](https://jaehyeon.me/odctl/latest/profiles/analytics/#ch-full)   | ClickHouse | Real-time OLAP database (ClickHouse), Federated SQL engine (Trino), and BI dashboards (Metabase). |
 | [`trino`](https://jaehyeon.me/odctl/latest/profiles/analytics/#trino)       | Trino      | Real-time OLAP database (ClickHouse), Federated SQL engine (Trino), and BI dashboards (Metabase). |
 | [`metabase`](https://jaehyeon.me/odctl/latest/profiles/analytics/#metabase) | Metabase   | Real-time OLAP database (ClickHouse), Federated SQL engine (Trino), and BI dashboards (Metabase). |
+
+______________________________________________________________________
 
 ## [Workflows and Simulation](https://jaehyeon.me/odctl/latest/profiles/workflows-and-simulation/index.md)
 
@@ -36,6 +44,8 @@ A profile is what `odctl up` starts. These pages are generated from `registry.ym
 | [`desflow-lite`](https://jaehyeon.me/odctl/latest/profiles/workflows-and-simulation/#desflow-lite) | desflow        | Workflow orchestration and pipeline scheduling (Airflow), durable workflows written in code (Temporal), and simulations that produce data (desflow). |
 | [`desflow-full`](https://jaehyeon.me/odctl/latest/profiles/workflows-and-simulation/#desflow-full) | desflow        | Workflow orchestration and pipeline scheduling (Airflow), durable workflows written in code (Temporal), and simulations that produce data (desflow). |
 
+______________________________________________________________________
+
 ## [MLOps](https://jaehyeon.me/odctl/latest/profiles/mlops/index.md)
 
 | Profile                                                                         | Technology   | Description                                                                                                                                              |
@@ -45,6 +55,8 @@ A profile is what `odctl up` starts. These pages are generated from `registry.ym
 | [`evidently`](https://jaehyeon.me/odctl/latest/profiles/mlops/#evidently)       | Evidently    | Experiment tracking, model registry and model serving (MLflow), the feature store (Feast), ML monitoring (Evidently), and data labelling (Label Studio). |
 | [`label-studio`](https://jaehyeon.me/odctl/latest/profiles/mlops/#label-studio) | Label Studio | Experiment tracking, model registry and model serving (MLflow), the feature store (Feast), ML monitoring (Evidently), and data labelling (Label Studio). |
 
+______________________________________________________________________
+
 ## [Metadata and Lineage](https://jaehyeon.me/odctl/latest/profiles/metadata-and-lineage/index.md)
 
 | Profile                                                                                | Technology   | Description                                       |
@@ -52,11 +64,15 @@ A profile is what `odctl up` starts. These pages are generated from `registry.ym
 | [`metadata`](https://jaehyeon.me/odctl/latest/profiles/metadata-and-lineage/#metadata) | OpenMetadata | Data catalog, discovery, and governance platform. |
 | [`lineage`](https://jaehyeon.me/odctl/latest/profiles/metadata-and-lineage/#lineage)   | Marquez      | System telemetry, monitoring, and data lineage.   |
 
+______________________________________________________________________
+
 ## [Observability](https://jaehyeon.me/odctl/latest/profiles/observability/index.md)
 
 | Profile                                                                           | Technology                    | Description                                     |
 | --------------------------------------------------------------------------------- | ----------------------------- | ----------------------------------------------- |
 | [`telemetry`](https://jaehyeon.me/odctl/latest/profiles/observability/#telemetry) | Telemetry (grafana/otel-lgtm) | System telemetry, monitoring, and data lineage. |
+
+______________________________________________________________________
 
 ## [Storage and Catalog](https://jaehyeon.me/odctl/latest/profiles/storage-and-catalog/index.md)
 
@@ -68,6 +84,8 @@ A profile is what `odctl up` starts. These pages are generated from `registry.ym
 | [`valkey`](https://jaehyeon.me/odctl/latest/profiles/storage-and-catalog/#valkey)     | Valkey               | Stream storage (Fluss) and multi-model data store (Valkey Bundle). Valkey includes advanced JSON, Bloom, and Vector Search capabilities. |
 | [`fluss`](https://jaehyeon.me/odctl/latest/profiles/storage-and-catalog/#fluss)       | Apache Fluss         | Stream storage (Fluss) and multi-model data store (Valkey Bundle). Valkey includes advanced JSON, Bloom, and Vector Search capabilities. |
 | [`deps`](https://jaehyeon.me/odctl/latest/profiles/storage-and-catalog/#deps)         | Shared Dependencies  | Shared dependencies, JARs, connectors, and Docker network                                                                                |
+
+______________________________________________________________________
 
 ## [AI Engineering](https://jaehyeon.me/odctl/latest/profiles/ai-engineering/index.md)
 

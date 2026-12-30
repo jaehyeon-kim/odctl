@@ -1,6 +1,6 @@
 # Ingest into Iceberg
 
-This guide writes Iceberg tables from Kafka Connect and from Flink through the same REST catalog, `http://catalog:8181`, with the files on SeaweedFS under `s3://warehouse`. SeaweedFS is an object store with an S3 API, which odctl's `storage` profile runs. The end-to-end tests run the commands below on every release.
+This guide writes Iceberg tables from Kafka Connect and from Flink through the same REST catalog, `http://catalog:8181`, with the files on SeaweedFS under `s3://warehouse`. SeaweedFS is an object store with an S3 API, which odctl's `storage` profile runs.
 
 This guide builds on [Kafka Connect](https://jaehyeon.me/odctl/latest/guides/kafka-connect/index.md), which registers a connector, and [Flink SQL](https://jaehyeon.me/odctl/latest/guides/flink-sql/index.md), which runs statements in the SQL client.
 
@@ -18,9 +18,11 @@ odctl up kafka-lite catalog
 | SeaweedFS S3 API inside the `odctl` network | `http://seaweed:8333`   |
 | SeaweedFS file browser                      | `http://127.0.0.1:8889` |
 
+______________________________________________________________________
+
 ## Kafka Connect Sink
 
-The Iceberg sink in Kafka Connect reads a topic and commits its records to an Iceberg table through the catalog. Look at the sink in the middle: it writes data files to SeaweedFS and commits each batch through the catalog, which keeps its tables in PostgreSQL.
+The Iceberg sink in Kafka Connect reads a topic and commits its records to an Iceberg table through the catalog. The sink writes data files to SeaweedFS and commits each batch through the catalog, which keeps its tables in PostgreSQL.
 
 The sink writes to a table that exists. This creates the namespace `demo` and the table `kc` through the catalog's REST API:
 
@@ -97,6 +99,8 @@ The status shows `"state":"RUNNING"` for the connector and its task. Kafka UI li
 
 The table's data and metadata files are in SeaweedFS, whose browser at `http://127.0.0.1:8889` lists the buckets, including `warehouse`.
 
+______________________________________________________________________
+
 ## Flink SQL
 
 Start Flink and open its SQL client. `flink-lite` uses the catalog that is already running:
@@ -121,15 +125,21 @@ SELECT COUNT(*) FROM ice.demo_flink.t;
 
 The `SELECT` prints `3`. Type `QUIT;` to leave the client.
 
+______________________________________________________________________
+
 ## Spark SQL
 
 Spark's default catalog already points at the same REST catalog, as [Spark](https://jaehyeon.me/odctl/latest/guides/spark/#run-sql-against-iceberg) shows when it creates and queries a table.
 
 Every engine sees the same tables, so a table written by one can be read by the others, and by Trino through its `iceberg` catalog.
 
+______________________________________________________________________
+
 ## From Another Container
 
 Inside the [`odctl` network](https://jaehyeon.me/odctl/latest/how-it-works/#how-you-reach-a-service), an Iceberg client uses the catalog at `http://catalog:8181`, the warehouse `s3://warehouse`, and SeaweedFS at `http://seaweed:8333` with the key `user` and the secret `password`.
+
+______________________________________________________________________
 
 ## Runnable Example
 
@@ -210,6 +220,8 @@ SQL
 ```
 
 It prints `5 records written by the Kafka Connect sink` with the table's name, then a table with `flink_rows` equal to `3`. The SQL client also prints warnings about the JVM and the terminal on its error output, which do not affect the result.
+
+______________________________________________________________________
 
 ## Clean Up
 

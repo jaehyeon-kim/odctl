@@ -993,7 +993,7 @@
 
 
 <h1 id="getting-started">Getting Started</h1>
-<p>This page installs odctl, starts a first profile, looks at it and stops it. It needs no earlier page. The recording shows the main steps: install odctl, preview a profile, start it, list the containers and stop them.</p>
+<p>This page installs odctl, starts a first profile, shows its state and stops it. The recording shows the main steps: install odctl, preview a profile, start it, list the containers and stop them.</p>
 <p><img alt="Installing odctl, previewing what flink-lite starts, starting kafka-lite, listing the containers and stopping them" src="../assets/demo.gif" /></p>
 <h2 id="requirements">Requirements</h2>
 <ul>
@@ -1002,63 +1002,69 @@
 </ul>
 <h2 id="install">Install</h2>
 <p>odctl is a command-line tool, so install it into its own environment with uv or pipx:</p>
-<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:install</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span>
-<span class="normal"><a href="#__codelineno-0-2">2</a></span>
-<span class="normal"><a href="#__codelineno-0-3">3</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>uv<span class="w"> </span>tool<span class="w"> </span>install<span class="w"> </span>odctl
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2"></a><span class="c1"># or</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3"></a>pipx<span class="w"> </span>install<span class="w"> </span>odctl
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">uv</label><label for="__tabbed_1_2">pipx</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:install-uv</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>uv<span class="w"> </span>tool<span class="w"> </span>install<span class="w"> </span>odctl
 </span></code></pre></div></td></tr></table></div>
+</div>
+<div class="tabbed-block">
+<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:install-pipx</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1"></a>pipx<span class="w"> </span>install<span class="w"> </span>odctl
+</span></code></pre></div></td></tr></table></div>
+</div>
+</div>
+</div>
 <p><code>pip install odctl</code> also works. <code>odctl --help</code> then lists the commands.</p>
 <h2 id="create-a-workspace">Create a Workspace</h2>
 <p>Run this in the folder of your project:</p>
-<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:init</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1"></a>odctl<span class="w"> </span>init
+<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:init</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1"></a>odctl<span class="w"> </span>init
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>Workspace initialized!</code> with the path of the new folder. The command copies the compose files and their settings into <code>.odctl</code> in the current directory, and writes <code>.odctl/.env</code> with <code>TAG</code> set to the CLI version. odctl reads from <code>.odctl</code> whenever it exists, so you can edit any file there. <a href="../how-it-works/#workspace">Workspace</a> explains what changes with and without it, and how to customise it.</p>
 <h2 id="start-a-profile">Start a Profile</h2>
 <p>A <a href="../how-it-works/#profiles">profile</a> is a named group of services that start together. This lists every profile:</p>
-<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:list</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1"></a>odctl<span class="w"> </span>list
+<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:list</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1"></a>odctl<span class="w"> </span>list
 </span></code></pre></div></td></tr></table></div>
 <p><code>kafka-lite</code> is a small one: a Kafka broker, a schema registry, Kafka Connect and a web UI. Start it:</p>
-<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>kafka-lite
+<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>kafka-lite
 </span></code></pre></div></td></tr></table></div>
 <p>odctl starts what <code>kafka-lite</code> depends on first, then Kafka. The first start downloads the images. It waits until the services are running, and healthy where they define a health check, then prints <code>All requested profiles successfully started!</code>.</p>
 <p>Open Kafka UI at <a href="http://127.0.0.1:8086" rel="nofollow"><code>http://127.0.0.1:8086</code></a>. It shows the cluster with its one broker. This prints the address of each service of the profile:</p>
-<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:explain</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1"></a>odctl<span class="w"> </span>explain<span class="w"> </span>kafka-lite
+<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:explain</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1"></a>odctl<span class="w"> </span>explain<span class="w"> </span>kafka-lite
 </span></code></pre></div></td></tr></table></div>
 <h2 id="see-what-is-running">See What Is Running</h2>
 <p>This lists the containers of the profile, with their state, health and ports:</p>
-<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:ps</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1"></a>odctl<span class="w"> </span>ps<span class="w"> </span>kafka-lite
+<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:ps</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1"></a>odctl<span class="w"> </span>ps<span class="w"> </span>kafka-lite
 </span></code></pre></div></td></tr></table></div>
-<div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-1"> 1</a></span>
-<span class="normal"><a href="#__codelineno-6-2"> 2</a></span>
-<span class="normal"><a href="#__codelineno-6-3"> 3</a></span>
-<span class="normal"><a href="#__codelineno-6-4"> 4</a></span>
-<span class="normal"><a href="#__codelineno-6-5"> 5</a></span>
-<span class="normal"><a href="#__codelineno-6-6"> 6</a></span>
-<span class="normal"><a href="#__codelineno-6-7"> 7</a></span>
-<span class="normal"><a href="#__codelineno-6-8"> 8</a></span>
-<span class="normal"><a href="#__codelineno-6-9"> 9</a></span>
-<span class="normal"><a href="#__codelineno-6-10">10</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1"></a>🌟 Active Profiles: kafka-lite
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2"></a>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3"></a>┏━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━━━━━━━┓
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4"></a>┃ Container ┃ Service  ┃ State   ┃ Health  ┃ Ports           ┃
-</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5"></a>┡━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━━━━━━━┩
-</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6"></a>│ connect   │ connect  │ running │ -       │ 8083 → 8083/tcp │
-</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7"></a>│ kafka     │ kafka    │ running │ -       │ 9092 → 9092/tcp │
-</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8"></a>│ kafka-ui  │ kafka-ui │ running │ -       │ 8086 → 8080/tcp │
-</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9"></a>│ karapace  │ karapace │ running │ healthy │ 8081 → 8081/tcp │
-</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10"></a>└───────────┴──────────┴─────────┴─────────┴─────────────────┘
+<div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-7-1"> 1</a></span>
+<span class="normal"><a href="#__codelineno-7-2"> 2</a></span>
+<span class="normal"><a href="#__codelineno-7-3"> 3</a></span>
+<span class="normal"><a href="#__codelineno-7-4"> 4</a></span>
+<span class="normal"><a href="#__codelineno-7-5"> 5</a></span>
+<span class="normal"><a href="#__codelineno-7-6"> 6</a></span>
+<span class="normal"><a href="#__codelineno-7-7"> 7</a></span>
+<span class="normal"><a href="#__codelineno-7-8"> 8</a></span>
+<span class="normal"><a href="#__codelineno-7-9"> 9</a></span>
+<span class="normal"><a href="#__codelineno-7-10">10</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1"></a>🌟 Active Profiles: kafka-lite
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2"></a>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3"></a>┏━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━━━━━━━┓
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4"></a>┃ Container ┃ Service  ┃ State   ┃ Health  ┃ Ports           ┃
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5"></a>┡━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━━━━━━━┩
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6"></a>│ connect   │ connect  │ running │ -       │ 8083 → 8083/tcp │
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7"></a>│ kafka     │ kafka    │ running │ -       │ 9092 → 9092/tcp │
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8"></a>│ kafka-ui  │ kafka-ui │ running │ -       │ 8086 → 8080/tcp │
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9"></a>│ karapace  │ karapace │ running │ healthy │ 8081 → 8081/tcp │
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10"></a>└───────────┴──────────┴─────────┴─────────┴─────────────────┘
 </span></code></pre></div></td></tr></table></div>
 <p>A dash under Health means the service has no health check. The <a href="../guides/kafka/">Kafka guide</a> creates a topic on this broker and writes to it.</p>
 <h2 id="stop-a-profile">Stop a Profile</h2>
 <p>This stops the profile and removes its containers:</p>
-<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:down</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-7-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>kafka-lite
+<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:down</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-8-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>kafka-lite
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>Teardown complete.</code> The data inside the containers goes with them, as <a href="../how-it-works/#where-data-lives">Where Data Lives</a> explains. <a href="../everyday-commands/">Everyday Commands</a> shows the rest: previewing a start or a stop, logs, a restart, and JSON for scripts.</p>
 <h2 id="code-in-the-guides">Code in the Guides</h2>
-<p>Every command and file in these pages is kept in the repository under <a href="https://github.com/jaehyeon-kim/odctl/tree/v1.16.0/docs/snippets"><code>docs/snippets</code></a>, one folder per topic, and the end-to-end tests run it on every release. A code block whose title names a file is a copy of that file, or of the section after the colon. The links on the published site point at the release that the docs describe.</p>
+<p>Every command and file on these pages is in the repository under <a href="https://github.com/jaehyeon-kim/odctl/tree/v1.16.0/docs/snippets"><code>docs/snippets</code></a>, one folder per topic. A code block whose title names a file is a copy of that file, or of the section after the colon. The links on the published site point at the release that the docs describe.</p>
 <h2 id="use-it-with-an-ai-assistant">Use It with an AI Assistant</h2>
-<p>An AI coding assistant can start and use odctl for you. The <a href="../ai/">AI Assistants</a> section explains the odctl <a href="../ai/plugin/">plugin</a>, which installs the <a href="../ai/agent-skill/">agent skill</a> and the <a href="../guides/mcp-server/">MCP server</a> in Claude Code, Codex and Antigravity. The skill tells an assistant which profile to start and how to reach each service, and the server gives it odctl's commands as tools. The site also publishes <a href="https://jaehyeon.me/odctl/llms.txt"><code>llms.txt</code></a>, an index of these pages for assistants.</p>
+<p>An AI coding assistant can run odctl. The <a href="../ai/">AI Assistants</a> section explains the odctl <a href="../ai/plugin/">plugin</a>, which installs the <a href="../ai/agent-skill/">agent skill</a> and the <a href="../ai/mcp-server/">MCP server</a> in Claude Code, Codex and Antigravity. The skill tells an assistant which profile to start and how to reach each service, and the server gives it odctl's commands as tools. The site also publishes <a href="https://jaehyeon.me/odctl/llms.txt"><code>llms.txt</code></a>, an index of these pages for assistants.</p>
 
 
 
@@ -1081,6 +1087,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1153,7 +1161,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>

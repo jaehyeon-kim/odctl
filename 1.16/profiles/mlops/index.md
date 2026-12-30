@@ -1,5 +1,7 @@
 # MLOps
 
+______________________________________________________________________
+
 ## MLflow
 
 Profiles: `mlflow`. Stack `mlops`, defined in `compose-mlops.yml`.
@@ -30,6 +32,8 @@ Depends on: `postgres`, `storage`, `valkey`. `odctl up mlflow` also starts: `dep
 | -------------- | ------------------------------------------------- | -------------------- | ------------ |
 | `mlflow`       | `ghcr.io/jaehyeon-kim/odctl/mlflow:<CLI version>` | `5004:5000`          | `2500m`      |
 | `mlflow-serve` | `ghcr.io/jaehyeon-kim/odctl/mlflow:<CLI version>` | `5003:5003`          | `1500m`      |
+
+______________________________________________________________________
 
 ## Feast
 
@@ -78,6 +82,8 @@ Depends on: `catalog`, `valkey`. `odctl up feast` also starts: `catalog`, `deps`
 | `feast-vector`   | `ghcr.io/jaehyeon-kim/odctl/feast:<CLI version>` | `6568:6566`          | `1g`         |
 | `feast-registry` | `ghcr.io/jaehyeon-kim/odctl/feast:<CLI version>` | `6571:6570`          | `512m`       |
 
+______________________________________________________________________
+
 ## Evidently
 
 Profiles: `evidently`. Stack `mlops`, defined in `compose-mlops.yml`.
@@ -102,6 +108,8 @@ Depends on: `postgres`. `odctl up evidently` also starts: `deps`, `postgres`.
 | Service     | Image                                | Host:container ports | Memory limit |
 | ----------- | ------------------------------------ | -------------------- | ------------ |
 | `evidently` | `evidently/evidently-service:0.7.23` | `8089:8000`          | `1g`         |
+
+______________________________________________________________________
 
 ## Label Studio
 

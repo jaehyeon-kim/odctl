@@ -1740,7 +1740,7 @@
 
 
 <h1 id="evidently-reports">Evidently Reports</h1>
-<p>The <code>evidently</code> profile runs the Evidently UI and API. Evidently checks data drift and data quality. Data drift is a change in the distribution of a column between a reference dataset and current data. Your client computes each report and pushes the result to the server. The server keeps projects, reports, dashboards and datasets in the <code>evidently</code> database on PostgreSQL. The end-to-end tests run the code below on every release.</p>
+<p>The <code>evidently</code> profile runs the Evidently UI and API. Evidently checks data drift and data quality. Data drift is a change in the distribution of a column between a reference dataset and current data. Your client computes each report and pushes the result to the server. The server keeps projects, reports, dashboards and datasets in the <code>evidently</code> database on PostgreSQL.</p>
 <p>This guide builds on <a href="../../getting-started/">Getting Started</a>.</p>
 <table>
 <thead>
@@ -1766,6 +1766,7 @@
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="nv">evidently</span><span class="o">==</span><span class="m">0</span>.7.23<span class="w"> </span><span class="s2">"pandas&lt;3.1"</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The install command pins the client to the server's version. That version fails to import with pandas 3.1, so the command keeps pandas below 3.1. The UI has no login.</p>
+<hr />
 <h2 id="push-a-data-drift-report">Push a Data Drift Report</h2>
 <p>This creates the project <code>demo</code>, builds a reference dataset and a current one, computes a data drift report and pushes it to the server:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/evidently-reports/steps.py:report</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1"> 1</a></span>
@@ -1799,6 +1800,7 @@
 <p>The code prints nothing. Column <code>x</code> moves by three standard deviations and <code>y</code> does not, so the report in the UI shows one drifted column.</p>
 <p>Open the report under the project's Reports tab:</p>
 <p><img alt="Evidently drift report with one drifted column" class="screenshot" src="../../images/evidently.png" /></p>
+<hr />
 <h2 id="store-a-dataset">Store a Dataset</h2>
 <p>This stores a small table as a dataset in the same project and reads it back. It uses <code>ws</code>, <code>project</code> and <code>pd</code> from the code above, so add it to the end of the same file:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/evidently-reports/steps.py:dataset</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span>
@@ -1812,10 +1814,13 @@
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5"></a><span class="nb">print</span><span class="p">(</span><span class="n">ws</span><span class="o">.</span><span class="n">load_dataset</span><span class="p">(</span><span class="n">dataset_id</span><span class="p">)</span><span class="o">.</span><span class="n">as_dataframe</span><span class="p">())</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the dataset read back from the server, with the columns <code>id</code> and <code>score</code> and three rows. The dataset is stored in the <code>evidently</code> database, with the projects and reports.</p>
+<hr />
 <h2 id="performance-without-outcomes">Performance Without Outcomes</h2>
 <p>Evidently gives no estimate of a model's performance while the outcomes are unknown. NannyML gives one. NannyML 0.13.1 supports Python 3.9 to 3.12, and the Airflow image runs Python 3.13. Run NannyML in a Python 3.12 process on your machine instead.</p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, connect with <code>RemoteWorkspace("http://evidently:8000")</code>. Airflow tasks already have the client: odctl's Airflow image installs the same Evidently version as the server. The server's settings are in <code>evidently/config.yaml</code> in the workspace.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.py</code>. Start the profile and install the client as above, then run it with <code>python example.py</code>. It creates the project <code>demo-example</code>:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/evidently-reports/example.py</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1"> 1</a></span>
@@ -1873,6 +1878,7 @@
 </span><span id="__span-3-27"><a id="__codelineno-3-27" name="__codelineno-3-27"></a><span class="nb">print</span><span class="p">(</span><span class="n">ws</span><span class="o">.</span><span class="n">load_dataset</span><span class="p">(</span><span class="n">dataset_id</span><span class="p">)</span><span class="o">.</span><span class="n">as_dataframe</span><span class="p">())</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>report pushed to project</code> with the project's id, and then the dataset with its three rows.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>evidently
 </span></code></pre></div></td></tr></table></div>
@@ -1896,6 +1902,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1968,7 +1976,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

@@ -1167,10 +1167,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#your-stack" class="md-nav__link">
+  <a href="#stack-settings" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Your Stack
+        Stack Settings
       
     </span>
   </a>
@@ -1267,7 +1267,7 @@
 <p>Each guide starts the profiles one task needs, then shows how to use their services from the host and from a container. The guides are in groups by area, in the same order as the sidebar. A guide that needs the result of another one links to it in its first paragraphs.</p>
 <hr />
 <div class="same-columns">
-<h2 id="your-stack">Your Stack</h2>
+<h2 id="stack-settings">Stack Settings</h2>
 <table>
 <thead>
 <tr>
@@ -1277,11 +1277,12 @@
 </thead>
 <tbody>
 <tr>
-<td><a href="customise/">Change the Stack's Settings</a></td>
+<td><a href="customise/">Stack Settings</a></td>
 <td>memory limits, ports, extra Python packages, the time zone and buckets</td>
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="streaming">Streaming</h2>
 <table>
 <thead>
@@ -1321,6 +1322,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="lakehouse-and-batch">Lakehouse and Batch</h2>
 <table>
 <thead>
@@ -1340,6 +1342,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="analytics">Analytics</h2>
 <table>
 <thead>
@@ -1359,6 +1362,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="workflows-and-simulation">Workflows and Simulation</h2>
 <table>
 <thead>
@@ -1374,14 +1378,15 @@
 </tr>
 <tr>
 <td><a href="temporal-workers/">Temporal Workers</a></td>
-<td>a worker of your own that runs workflows and activities, and a workflow that waits for an approval</td>
+<td>a worker that runs workflows and activities, and a workflow that waits for an approval</td>
 </tr>
 <tr>
-<td><a href="desflow/">Simulations with desflow</a></td>
+<td><a href="desflow/">desflow Simulations</a></td>
 <td>a simulation uploaded to the desflow server, its run and statistics, and the rows it writes to PostgreSQL</td>
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="ml-and-ai">ML and AI</h2>
 <table>
 <thead>
@@ -1396,7 +1401,7 @@
 <td>a feature store with its offline store on Iceberg and its online store on Valkey</td>
 </tr>
 <tr>
-<td><a href="feast-refresh/">Keep Feast Features Fresh</a></td>
+<td><a href="feast-refresh/">Feast Refresh</a></td>
 <td>a DAG that materialises on a schedule, and pushes over HTTP and from Flink SQL</td>
 </tr>
 <tr>
@@ -1437,7 +1442,7 @@
 </tr>
 <tr>
 <td><a href="ag-ui-kit/">Agent Chat</a></td>
-<td>a web chat for an example agent and for an agent of your own</td>
+<td>a web chat for the example agent and for any agent that speaks AG-UI</td>
 </tr>
 <tr>
 <td><a href="local-models/">Host Model Access</a></td>
@@ -1445,6 +1450,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="metadata-and-operations">Metadata and Operations</h2>
 <table>
 <thead>
@@ -1464,7 +1470,7 @@
 </tr>
 <tr>
 <td><a href="openmetadata-connectors/">OpenMetadata Connectors</a></td>
-<td>a connector of your own, uploaded to S3 and run as an agent</td>
+<td>a custom connector, uploaded to S3 and run as an agent</td>
 </tr>
 <tr>
 <td><a href="telemetry/">Telemetry</a></td>
@@ -1472,7 +1478,7 @@
 </tr>
 <tr>
 <td><a href="alert-rules/">Alert Rules</a></td>
-<td>an alert when an Airflow DAG fails, and a rule of your own</td>
+<td>an alert when an Airflow DAG fails, and a rule for a token budget</td>
 </tr>
 </tbody>
 </table>
@@ -1497,6 +1503,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1569,7 +1577,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>

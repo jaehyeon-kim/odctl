@@ -1432,7 +1432,7 @@
 
 
 <h1 id="trino-and-metabase">Trino and Metabase</h1>
-<p>The <code>trino</code> profile runs Trino, which queries PostgreSQL, Iceberg, ClickHouse, Kafka and Valkey through one SQL interface. The <code>metabase</code> profile runs Metabase, which draws charts and dashboards over those databases. Metabase keeps its own settings and dashboards in PostgreSQL, so both profiles start <code>postgres</code>. The end-to-end tests run the commands below on every release.</p>
+<p>The <code>trino</code> profile runs Trino, which queries PostgreSQL, Iceberg, ClickHouse, Kafka and Valkey through one SQL interface. The <code>metabase</code> profile runs Metabase, which draws charts and dashboards over those databases. Metabase keeps its own settings and dashboards in PostgreSQL, so both profiles start <code>postgres</code>.</p>
 <p>This guide builds on <a href="../../getting-started/">Getting Started</a>. The catalogs read the services of earlier guides, such as <a href="../kafka/">Kafka</a>, <a href="../iceberg-ingestion/">Ingest into Iceberg</a> and <a href="../clickhouse/">ClickHouse</a>, when their profiles are running. Start both profiles:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/trino-metabase/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>trino<span class="w"> </span>metabase
 </span></code></pre></div></td></tr></table></div>
@@ -1458,6 +1458,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="trino-catalogs">Trino Catalogs</h2>
 <p>A Trino catalog is a configured connection to one data source. This lists them:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/trino-metabase/commands.sh:catalogs</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>trino<span class="w"> </span>trino<span class="w"> </span>--execute<span class="w"> </span><span class="s2">"SHOW CATALOGS"</span>
@@ -1511,6 +1512,7 @@
 <p>It prints <code>"1"</code>. Trino has no password authentication, so it accepts any user name. <code>docker exec trino trino --execute '&lt;query&gt;'</code> runs as <code>trino</code>. Pass <code>--user user</code> to use the name the rest of the stack uses. The shipped <code>.odctl/trino/rules.json</code> grants every identity full table privileges and denies <code>analyst</code> schema ownership. Add your own table rules there for row filtering and column masking, then run <code>odctl restart trino</code>.</p>
 <p>The Trino UI at <a href="http://127.0.0.1:8080" rel="nofollow"><code>http://127.0.0.1:8080</code></a> asks only for a user name. It shows the cluster and the queries that ran in the last few minutes.</p>
 <p><img alt="Trino cluster overview" class="screenshot" src="../../images/trino-ui.png" /></p>
+<hr />
 <h2 id="metabase">Metabase</h2>
 <p>Metabase takes a while to start. It is ready when this request answers <code>{"status":"ok"}</code>:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/trino-metabase/commands.sh:metabase-health</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1"></a>curl<span class="w"> </span>http://127.0.0.1:3000/api/health
@@ -1550,6 +1552,7 @@
 <p>Metabase lists a connection to a model server on your machine under its AI settings, which Metabot can use, as <a href="../local-models/#use-the-model-in-metabase">Use the Model in Metabase</a> shows.</p>
 <p>To draw a first chart, choose New, SQL query, pick the PostgreSQL connection and run <code>SELECT datname AS database, pg_database_size(datname) / 1048576 AS size_mb FROM pg_database WHERE NOT datistemplate ORDER BY 2 DESC</code>. Then choose Visualization and the bar chart:</p>
 <p><img alt="Metabase bar chart of database sizes from a SQL question on PostgreSQL" class="screenshot" src="../../images/metabase.png" /></p>
+<hr />
 <h2 id="metabase-from-code">Metabase from Code</h2>
 <p>A dashboard can also be built from files, with Metabase's command line client <code>mb</code>. It needs Node.js 20.6 or later:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/trino-metabase/commands.sh:mb-install</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1"></a>npm<span class="w"> </span>install<span class="w"> </span>-g<span class="w"> </span>@metabase/cli@0.10.3
@@ -1719,8 +1722,10 @@
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/trino-metabase/commands.sh:mcp-add</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-10-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1"></a>claude<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>--transport<span class="w"> </span>http<span class="w"> </span>metabase<span class="w"> </span>http://127.0.0.1:3000/api/metabase-mcp
 </span></code></pre></div></td></tr></table></div>
 <p>Then run <code>/mcp</code> in Claude Code, choose <code>metabase</code> and log in to Metabase in the browser. The login goes to the address in <code>MB_SITE_URL</code>, which odctl sets to <a href="http://127.0.0.1:3000" rel="nofollow"><code>http://127.0.0.1:3000</code></a> in <code>.odctl/compose-analytics.yml</code>. Change it there if you change the port.</p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, Trino is at <code>http://trino:8080</code> and Metabase at <code>http://metabase:3000</code>.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace. It waits for the catalogs and for Metabase before it runs the commands above:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/trino-metabase/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-11-1"> 1</a></span>
@@ -1752,6 +1757,7 @@
 </span><span id="__span-11-14"><a id="__codelineno-11-14" name="__codelineno-11-14"></a><span class="nb">echo</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the six catalogs, or seven when <code>LLM_MODEL</code> is set, then <code>"1"</code> and <code>{"status":"ok"}</code>.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-12-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>metabase<span class="w"> </span>trino<span class="w"> </span>ch-lite
 </span></code></pre></div></td></tr></table></div>
@@ -1775,6 +1781,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1847,7 +1855,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

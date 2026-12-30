@@ -94,7 +94,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#rolling-windows-in-flink-sql" class="md-skip">
+        <a href="#rolling-windows" class="md-skip">
           Skip to content
         </a>
       
@@ -1571,14 +1571,15 @@
   
 
 
-<h1 id="rolling-windows-in-flink-sql">Rolling Windows in Flink SQL</h1>
-<p>A feature such as the sum of a card's payments over the last 10 minutes and the last hour needs one rolling window for each size. A rolling window, or <code>OVER</code> window in SQL, aggregates the rows of a key that fall within a time range before each new row. Flink SQL refuses two different <code>OVER</code> windows in one streaming query, so this guide shows the two ways around it. The end-to-end tests run the SQL below on every release.</p>
+<h1 id="rolling-windows">Rolling Windows</h1>
+<p>A rolling window, an <code>OVER</code> window in SQL, aggregates the rows of a key that fall within a time range before each new row. Flink SQL refuses two different <code>OVER</code> windows in one streaming query. This guide computes a sum over 10 minutes and one over 1 hour in two ways: with one statement for each window size, and with nested windows in one statement.</p>
 <p>This guide builds on <a href="../flink-sql/">Flink SQL</a>, which opens the SQL client and writes to PostgreSQL over JDBC. It needs only <code>flink-lite</code>, which starts PostgreSQL through the catalog:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/rolling-windows/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>flink-lite
 </span></code></pre></div></td></tr></table></div>
 <p>The endpoints are those of <a href="../flink-sql/">Flink SQL</a>. Open the SQL client:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/rolling-windows/commands.sh:sql-client</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>flink-jobmanager<span class="w"> </span>/opt/flink/bin/sql-client.sh
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="one-query-cannot-hold-two-windows">One Query Cannot Hold Two Windows</h2>
 <p>Flink's documentation says that for streaming queries the <code>OVER</code> windows of all aggregates in one <code>SELECT</code> must be identical (<a href="https://github.com/apache/flink/blob/release-2.2/docs/content/docs/dev/table/sql/queries/over-agg.md">Over aggregation</a>, Flink 2.2). These statements declare 20 generated payments, one a minute for two cards, and ask for a 10-minute and a 1-hour sum in one query:</p>
 <div class="language-sql highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/rolling-windows/steps.sql:windows-refused</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span>
@@ -1596,6 +1597,7 @@
 <p>The client prints <code>[ERROR] Could not execute SQL statement.</code> with this reason:</p>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1"></a>org.apache.flink.table.api.TableException: Over Agg: Unsupported use of OVER windows. All aggregates must be computed on the same window. please re-check the over window statement.
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="one-statement-for-each-window-size">One Statement for Each Window Size</h2>
 <p>The first route is one statement for each window size, each writing its own table. Type <code>QUIT;</code> to leave the client, then create the two PostgreSQL tables:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/rolling-windows/commands.sh:create-window-tables</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1">1</a></span>
@@ -1634,6 +1636,7 @@
 </span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4"></a>(1 row)
 </span></code></pre></div></td></tr></table></div>
 <p>The cost is one job for each window size, each reading the source again, and one table for each size that a reader has to join on the key. With four sizes that is four jobs.</p>
+<hr />
 <h2 id="nested-windows-in-one-statement">Nested Windows in One Statement</h2>
 <p>The second route puts each window size in its own subquery. Each <code>SELECT</code> then holds one <code>OVER</code> window, which Flink allows, and the outer query adds the next size to the rows of the inner one. This creates the PostgreSQL table:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/rolling-windows/commands.sh:create-nested-table</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-8-1">1</a></span>
@@ -1678,8 +1681,10 @@
 </span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4"></a>(1 row)
 </span></code></pre></div></td></tr></table></div>
 <p>One job reads the source once and writes one row for each payment, with a column for each size, so a reader looks up one row instead of joining tables. Each further size adds one level of nesting.</p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, the addresses are those of <a href="../flink-sql/#from-another-container">Flink SQL</a>: Flink's REST API is <code>http://jobmanager:8081</code> and PostgreSQL is <code>jdbc:postgresql://postgres:5432/odctl</code>.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace. It runs the first route with tables of its own for each run, so it can run again:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/rolling-windows/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-12-1"> 1</a></span>
@@ -1733,6 +1738,7 @@
 </span><span id="__span-12-25"><a id="__codelineno-12-25" name="__codelineno-12-25"></a><span class="s2">  SELECT (SELECT count(*) FROM card_sum_10m_</span><span class="nv">$run</span><span class="s2">) AS rows_10m, (SELECT count(*) FROM card_sum_1h_</span><span class="nv">$run</span><span class="s2">) AS rows_1h"</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>rows_10m</code> and <code>rows_1h</code> as <code>20</code> and <code>20</code>.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-13-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>flink-lite
 </span></code></pre></div></td></tr></table></div>
@@ -1756,6 +1762,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1828,7 +1836,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

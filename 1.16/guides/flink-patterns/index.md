@@ -1,6 +1,6 @@
 # Patterns in Flink SQL
 
-Someone who tests a stolen card number often makes a few very small payments and then a large one. No single payment shows this, only their order does. `MATCH_RECOGNIZE` finds such a sequence of rows in a stream. This guide finds three or more payments under 5 followed by one over 500, by the same card within 10 minutes. The end-to-end tests run the SQL below on every release.
+`MATCH_RECOGNIZE` finds a sequence of rows in a stream. This guide finds three or more payments under 5 followed by one over 500, by the same card within 10 minutes. No single payment shows this pattern of a stolen card number, only their order does.
 
 This guide builds on [Flink SQL](https://jaehyeon.me/odctl/latest/guides/flink-sql/index.md), which explains the SQL client and lists the endpoints. It needs only `flink-lite`:
 
@@ -13,6 +13,8 @@ Open the SQL client:
 ```bash
 docker exec -it flink-jobmanager /opt/flink/bin/sql-client.sh
 ```
+
+______________________________________________________________________
 
 ## Create the Payments
 
@@ -30,6 +32,8 @@ CREATE TABLE payments (
 ```
 
 A pattern needs a time column to order the rows by. Here it is the event time `ts`, which `WATERMARK` declares.
+
+______________________________________________________________________
 
 ## Find the Pattern
 
@@ -70,6 +74,8 @@ The query prints one row, for `card-1`:
 
 To run the pattern on a Kafka topic, declare `payments` with the Kafka connector, as [Flink SQL](https://jaehyeon.me/odctl/latest/guides/flink-sql/#run-the-sql) does, with a `WATERMARK` on its time column.
 
+______________________________________________________________________
+
 ## Runnable Example
 
 Save this file as `example.sh` and run it with `bash example.sh` in the folder that holds your `.odctl` workspace:
@@ -109,6 +115,8 @@ SQL
 ```
 
 It prints the same table with the one match of `card-1`.
+
+______________________________________________________________________
 
 ## Clean Up
 

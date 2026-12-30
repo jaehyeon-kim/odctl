@@ -94,7 +94,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#simulations-with-desflow" class="md-skip">
+        <a href="#desflow-simulations" class="md-skip">
           Skip to content
         </a>
       
@@ -934,10 +934,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#run-it" class="md-nav__link">
+  <a href="#run-a-simulation" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Run It
+        Run a Simulation
       
     </span>
   </a>
@@ -1396,10 +1396,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#run-it" class="md-nav__link">
+  <a href="#run-a-simulation" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Run It
+        Run a Simulation
       
     </span>
   </a>
@@ -1481,9 +1481,9 @@
   
 
 
-<h1 id="simulations-with-desflow">Simulations with desflow</h1>
-<p><a href="https://jaehyeon.me/desflow/">desflow</a> runs discrete-event simulations, such as a shop, a factory or a queue of calls, and writes what happens in them to Kafka, PostgreSQL, Iceberg and other systems. That gives a pipeline realistic data before the real source exists. The desflow server keeps the simulations you upload, runs them, and shows each run in a web UI. The end-to-end tests run the commands below on every release.</p>
-<p>Two profiles run the server. Start one of them, not both:</p>
+<h1 id="desflow-simulations">desflow Simulations</h1>
+<p>The <code>desflow-lite</code> and <code>desflow-full</code> profiles run the server of <a href="https://jaehyeon.me/desflow/">desflow</a>, which keeps uploaded simulations, runs them and shows each run in a web UI. desflow runs discrete-event simulations, such as a shop, a factory or a queue of calls, and writes what happens in them to Kafka, PostgreSQL, Iceberg and other systems. That gives a pipeline realistic data before the real source exists.</p>
+<p>Start one of the two profiles, not both:</p>
 <table>
 <thead>
 <tr>
@@ -1528,6 +1528,7 @@
 </tbody>
 </table>
 <p><code>odctl up desflow-lite</code> starts PostgreSQL and SeaweedFS first. The server keeps its runs and schedules in the <code>desflow</code> database, and the simulations and each run's files in the bucket <code>s3://desflow</code>. The API takes the login as HTTP Basic, which is <code>-u user:password</code> in curl.</p>
+<hr />
 <h2 id="upload-a-simulation">Upload a Simulation</h2>
 <p>A simulation is a YAML blueprint or a Python file. Save this blueprint as <code>main.yaml</code>. It is a shop where orders arrive and packers pack them, and it writes each packed order to the table <code>dev.shop_orders</code> in the <code>odctl</code> database:</p>
 <div class="language-yaml highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/desflow/main.yaml</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1"> 1</a></span>
@@ -1624,7 +1625,8 @@
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2"></a>ok
 </span></code></pre></div></td></tr></table></div>
 <p>Uploading a changed file under the same name makes a new version. The web UI has the same upload.</p>
-<h2 id="run-it">Run It</h2>
+<hr />
+<h2 id="run-a-simulation">Run a Simulation</h2>
 <p>A run takes its length in simulated seconds as <code>until</code>. A <code>factor</code> of 0 runs it as fast as the machine can, and 1 runs it in real time. The same <code>seed</code> gives the same orders each time:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/desflow/commands.sh:run</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-4-2"> 2</a></span>
@@ -1680,6 +1682,7 @@
 </span></code></pre></div></td></tr></table></div>
 <p>Another version of desflow can give other numbers for the same seed. In the web UI, open Runs and then the run to see its model and charts:</p>
 <p><img alt="desflow showing the finished run of the shop, with 1,773 orders packed, the packers 74.1% busy and a mean wait of 1.788 seconds" class="screenshot" src="../../images/desflow.png" /></p>
+<hr />
 <h2 id="write-to-other-services">Write to Other Services</h2>
 <p>A run is a process in a container, so <code>127.0.0.1</code> in a blueprint is that container. odctl gives each simulation the addresses inside the <code>odctl</code> network as environment variables, which a blueprint reads as <code>${NAME}</code>. The variables are always set, and the service answers only while its profile runs:</p>
 <table>
@@ -1724,12 +1727,13 @@
 </tbody>
 </table>
 <p>Change or add variables under <code>x-desflow-common</code> in <code>.odctl/compose-orch.yml</code>, then run <code>odctl recreate desflow-lite</code>.</p>
-<p>A container of your own, such as an Airflow task that starts a run, reaches the server by name. This checks that it answers there:</p>
+<p>Another container, such as an Airflow task that starts a run, reaches the server by name. This checks that it answers there:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/desflow/commands.sh:container</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-9-1">1</a></span>
 <span class="normal"><a href="#__codelineno-9-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1"></a><span class="c1"># Inside the odctl network, the server is desflow:8090. The health check needs no login.</span>
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2"></a>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>--network<span class="w"> </span>odctl<span class="w"> </span>curlimages/curl:8.17.0<span class="w"> </span>-fsS<span class="w"> </span>http://desflow:8090/api/v1/health
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>{"status":"ok"}</code>.</p>
+<hr />
 <h2 id="run-on-workers">Run on Workers</h2>
 <p>With <code>desflow-full</code> the server runs no simulation. It puts each run in a queue in PostgreSQL, and the workers take them. PostgreSQL and SeaweedFS keep running when you change from one profile to the other, so the simulations and runs are still there:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/desflow/commands.sh:full</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-10-1">1</a></span>
@@ -1745,6 +1749,7 @@
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>2 8</code>. <code>DESFLOW_MAX_RUNS</code> in <code>.odctl/compose-orch.yml</code> sets how many runs one container takes, and <code>mem_limit</code> its memory. Raise both together, because each run is a process of its own.</p>
 <p>A stop gives the active runs up to 60 seconds to write their last records, so <code>odctl down</code> can take that long.</p>
+<hr />
 <h2 id="choose-the-version">Choose the Version</h2>
 <p>odctl does not ship with a fixed desflow version. <code>DESFLOW_VERSION</code> decides which image runs:</p>
 <ul>
@@ -1760,6 +1765,7 @@
 <span class="normal"><a href="#__codelineno-13-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>desflow-lite<span class="w"> </span>desflow-full
 </span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>postgres<span class="w"> </span>psql<span class="w"> </span>-U<span class="w"> </span>user<span class="w"> </span>-d<span class="w"> </span>postgres<span class="w"> </span>-c<span class="w"> </span><span class="s2">"DROP DATABASE desflow"</span>
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.py</code>. It uploads a shop, runs it with two and with three packers, and prints how long an order waited in each run. Start either profile first, then run it with <code>python3 example.py</code>:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/desflow/example.py</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-14-1"> 1</a></span>
@@ -1920,6 +1926,7 @@
 <span class="normal"><a href="#__codelineno-15-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1"></a>2 packers: an order waited 1.79 seconds on average
 </span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2"></a>3 packers: an order waited 0.26 seconds on average
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-16-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>desflow-lite
 </span></code></pre></div></td></tr></table></div>
@@ -1946,6 +1953,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -2018,7 +2027,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

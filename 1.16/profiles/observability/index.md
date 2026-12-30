@@ -1,5 +1,7 @@
 # Observability
 
+______________________________________________________________________
+
 ## Telemetry (grafana/otel-lgtm)
 
 Profiles: `telemetry`. Stack `obsv`, defined in `compose-obsv.yml`.

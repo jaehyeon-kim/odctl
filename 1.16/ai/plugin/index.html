@@ -721,17 +721,6 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#sources" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Sources
-      
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
@@ -776,7 +765,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guides/mcp-server/" class="md-nav__link">
+      <a href="../mcp-server/" class="md-nav__link">
         
   
   
@@ -1048,17 +1037,6 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#sources" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Sources
-      
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
@@ -1080,34 +1058,53 @@
 
 
 <h1 id="plugin">Plugin</h1>
-<p>The odctl plugin adds the <a href="../agent-skill/">agent skill</a> and the <a href="../../guides/mcp-server/">MCP server</a> to Claude Code, Codex or Antigravity with one install. The plugin starts the server as <code>odctl mcp</code>, without <code>--allow-changes</code>, so the assistant gets the five tools that only read and cannot start or stop profiles.</p>
-<p>The repository holds the plugin's files at its root: a manifest for each tool, a marketplace file for the tools that have one, and the MCP entry. Codex copies the plugin into its cache, <code>~/.codex/plugins/cache/odctl/odctl/&lt;version&gt;/</code>, and Antigravity copies it to <code>~/.gemini/config/plugins/odctl/</code>, where it failed on a symlink that points outside the folder, such as one in a local clone's <code>.venv</code>. Claude Code copies a GitHub marketplace into <code>~/.claude/plugins/</code> and reads a local-path marketplace in place.</p>
+<p>The odctl plugin adds the <a href="../agent-skill/">agent skill</a> and the <a href="../mcp-server/">MCP server</a> to Claude Code, Codex or Antigravity with one install. The plugin starts the server as <code>odctl mcp</code>, without <code>--allow-changes</code>, so the assistant gets the five tools that only read and cannot start or stop profiles.</p>
+<p>The repository holds the plugin's files at its root: a manifest for each tool, a marketplace file for the tools that have one, and the MCP entry. Codex copies the plugin into its cache, <code>~/.codex/plugins/cache/odctl/odctl/&lt;version&gt;/</code>, and Antigravity copies it to <code>~/.gemini/config/plugins/odctl/</code>. Antigravity does not install from a folder that holds a symlink to a place outside it, such as one in a local clone's <code>.venv</code>. Claude Code copies a GitHub marketplace into <code>~/.claude/plugins/</code> and reads a local-path marketplace in place.</p>
+<hr />
 <h2 id="before-you-install">Before You Install</h2>
 <p>The plugin does not install odctl. The MCP server it starts runs the <code>odctl</code> command, which needs the <code>mcp</code> extra, so install odctl first:</p>
-<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ai/commands.sh:install</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span>
-<span class="normal"><a href="#__codelineno-0-2">2</a></span>
-<span class="normal"><a href="#__codelineno-0-3">3</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>uv<span class="w"> </span>tool<span class="w"> </span>install<span class="w"> </span><span class="s2">"odctl[mcp]"</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2"></a><span class="c1"># or, if you installed odctl with pipx</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3"></a>pipx<span class="w"> </span>install<span class="w"> </span>--force<span class="w"> </span><span class="s2">"odctl[mcp]"</span>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">uv</label><label for="__tabbed_1_2">pipx</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ai/commands.sh:install-uv</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>uv<span class="w"> </span>tool<span class="w"> </span>install<span class="w"> </span><span class="s2">"odctl[mcp]"</span>
 </span></code></pre></div></td></tr></table></div>
-<p>Without the extra, <code>odctl mcp</code> exits with an error that names this command.</p>
+</div>
+<div class="tabbed-block">
+<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ai/commands.sh:install-pipx</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1"></a>pipx<span class="w"> </span>install<span class="w"> </span>--force<span class="w"> </span><span class="s2">"odctl[mcp]"</span>
+</span></code></pre></div></td></tr></table></div>
+<p><code>--force</code> replaces an odctl that pipx installed without the extra.</p>
+</div>
+</div>
+</div>
+<p>Without the extra, <code>odctl mcp</code> exits with an error that names the uv command.</p>
+<hr />
 <h2 id="install">Install</h2>
 <p>Run the lines of your tool. Each installs the plugin from the repository's <code>main</code> branch.</p>
-<p>Claude Code:</p>
-<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ai/commands.sh:claude-code</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span>
-<span class="normal"><a href="#__codelineno-1-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1"></a>claude<span class="w"> </span>plugin<span class="w"> </span>marketplace<span class="w"> </span>add<span class="w"> </span>jaehyeon-kim/odctl
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2"></a>claude<span class="w"> </span>plugin<span class="w"> </span>install<span class="w"> </span>odctl@odctl
+<div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Claude Code</label><label for="__tabbed_2_2">Codex</label><label for="__tabbed_2_3">Antigravity</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ai/commands.sh:claude-code</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span>
+<span class="normal"><a href="#__codelineno-2-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1"></a>claude<span class="w"> </span>plugin<span class="w"> </span>marketplace<span class="w"> </span>add<span class="w"> </span>jaehyeon-kim/odctl
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2"></a>claude<span class="w"> </span>plugin<span class="w"> </span>install<span class="w"> </span>odctl@odctl
 </span></code></pre></div></td></tr></table></div>
-<p>Codex:</p>
-<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ai/commands.sh:codex</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span>
-<span class="normal"><a href="#__codelineno-2-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1"></a>codex<span class="w"> </span>plugin<span class="w"> </span>marketplace<span class="w"> </span>add<span class="w"> </span>jaehyeon-kim/odctl
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2"></a>codex<span class="w"> </span>plugin<span class="w"> </span>add<span class="w"> </span>odctl@odctl
+<p><a href="https://code.claude.com/docs/en/plugin-marketplaces">Create a marketplace</a> is Claude Code's own page on marketplaces.</p>
+</div>
+<div class="tabbed-block">
+<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ai/commands.sh:codex</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span>
+<span class="normal"><a href="#__codelineno-3-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1"></a>codex<span class="w"> </span>plugin<span class="w"> </span>marketplace<span class="w"> </span>add<span class="w"> </span>jaehyeon-kim/odctl
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2"></a>codex<span class="w"> </span>plugin<span class="w"> </span>add<span class="w"> </span>odctl@odctl
 </span></code></pre></div></td></tr></table></div>
+</div>
+<div class="tabbed-block">
+<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ai/commands.sh:antigravity</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1"></a>agy<span class="w"> </span>plugin<span class="w"> </span>install<span class="w"> </span>https://github.com/jaehyeon-kim/odctl
+</span></code></pre></div></td></tr></table></div>
+<p><a href="https://antigravity.google/docs/plugins?tab=cli">Plugins</a> is Antigravity's own page on them.</p>
+</div>
+</div>
+</div>
 <p>For Claude Code and Codex, <code>odctl@odctl</code> is the plugin's name, an <code>@</code>, and the marketplace's name, which are both <code>odctl</code>.</p>
-<p>Antigravity:</p>
-<div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ai/commands.sh:antigravity</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1"></a>agy<span class="w"> </span>plugin<span class="w"> </span>install<span class="w"> </span>https://github.com/jaehyeon-kim/odctl
-</span></code></pre></div></td></tr></table></div>
 <p>Start a new session after the install, so the tool loads the skill and the server.</p>
+<hr />
 <h2 id="check-the-install">Check the Install</h2>
 <p>The skill is named <code>odctl:odctl</code> in Claude Code and Codex, which join the plugin's name and the skill's name with a colon. Antigravity uses the skill's own name, <code>odctl</code>.</p>
 <ul>
@@ -1121,7 +1118,8 @@
 <li><strong>Claude Code:</strong> name each tool in <code>--allowedTools</code>, such as <code>--allowedTools mcp__plugin_odctl_odctl__list</code>.</li>
 <li><strong>Antigravity:</strong> pass <code>--settings '{"permissions":{"allow":["mcp(odctl_odctl/list)"]}}'</code>, which holds for that run only.</li>
 </ul>
-<p><code>codex exec</code> called the tool without this.</p>
+<p><code>codex exec</code> needs no such option.</p>
+<hr />
 <h2 id="update">Update</h2>
 <p>A new odctl release changes the plugin's version. Update with the same tool:</p>
 <ul>
@@ -1129,10 +1127,9 @@
 <li><strong>Codex:</strong> <code>codex plugin marketplace upgrade odctl</code>, which reinstalls the plugin.</li>
 <li><strong>Antigravity:</strong> run <code>agy plugin install https://github.com/jaehyeon-kim/odctl</code> again.</li>
 </ul>
+<hr />
 <h2 id="allow-up-and-down">Allow Up and Down</h2>
-<p>The plugin's server is read-only. To let an assistant start and stop profiles, add <code>odctl mcp --allow-changes</code> to your tool's MCP settings by hand, as <a href="../../guides/mcp-server/#allow-up-and-down">Allow Up and Down</a> explains, and read what the tools can remove first.</p>
-<h2 id="sources">Sources</h2>
-<p>The install commands are those of each tool's own help (<code>claude plugin install --help</code>, <code>codex plugin add --help</code> and <code>agy plugin help</code>), <a href="https://code.claude.com/docs/en/plugin-marketplaces">Create a marketplace</a> for Claude Code, and <a href="https://antigravity.google/docs/plugins?tab=cli">Plugins</a> for Antigravity.</p>
+<p>The plugin's server is read-only. To let an assistant start and stop profiles, add <code>odctl mcp --allow-changes</code> to your tool's MCP settings by hand, as <a href="../mcp-server/#allow-up-and-down">Allow Up and Down</a> explains, and read what the tools can remove first.</p>
 
 
 
@@ -1155,6 +1152,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1227,7 +1226,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

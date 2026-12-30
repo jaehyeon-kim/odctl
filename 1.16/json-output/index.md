@@ -1,6 +1,16 @@
 # JSON Output
 
-`odctl list`, `odctl explain`, `odctl ps`, `odctl info` and `odctl check llm` print one JSON document with `--json`, for scripts and AI assistants. The `list`, `explain`, `ps` and `info` tools of the [MCP server](https://jaehyeon.me/odctl/latest/guides/mcp-server/index.md) return the same documents. This page holds the JSON Schema of each document, captured when the site was built. A JSON Schema lists the keys of a document, the type of each value and which keys are always present. Standard output holds only the JSON document. Warnings and errors go to standard error. A usage error, such as an unknown option, exits with code 2. Any other failure exits with code 1 and prints nothing on standard output, except a failed `odctl check llm`: when its container ran but did not reach the model server, it prints its document, with `ok` set to `false`, and exits with code 1. [What Stays Stable in 1.x](https://jaehyeon.me/odctl/latest/how-it-works/#what-stays-stable-in-1x) says which changes to these keys wait for 2.0.
+`odctl list`, `odctl explain`, `odctl ps`, `odctl info` and `odctl check llm` print one JSON document with `--json`, for scripts and AI assistants. The `list`, `explain`, `ps` and `info` tools of the [MCP server](https://jaehyeon.me/odctl/latest/ai/mcp-server/index.md) return the same documents. This page holds the JSON Schema of each document. A JSON Schema lists the keys of a document, the type of each value and which keys are always present. Standard output holds only the JSON document. Warnings and errors go to standard error. [What Stays Stable in 1.x](https://jaehyeon.me/odctl/latest/how-it-works/#what-stays-stable-in-1x) says which changes to these keys wait for 2.0.
+
+| Exit code | Meaning                                          |
+| --------- | ------------------------------------------------ |
+| 0         | the command succeeded                            |
+| 1         | the command failed, and standard output is empty |
+| 2         | a usage error, such as an unknown option         |
+
+`odctl check llm` differs in one case. When its container ran but did not reach the model server, it prints its document, with `ok` set to `false`, and exits with code 1.
+
+______________________________________________________________________
 
 ## odctl list
 
@@ -139,6 +149,8 @@
   "type": "array"
 }
 ```
+
+______________________________________________________________________
 
 ## odctl explain
 
@@ -309,6 +321,8 @@
 }
 ```
 
+______________________________________________________________________
+
 ## odctl ps
 
 `odctl ps --json` prints one object with the active profiles and the matching containers. Its schema:
@@ -428,6 +442,8 @@
 }
 ```
 
+______________________________________________________________________
+
 ## odctl info
 
 `odctl info --json` prints one object with the CLI version, the image tag, the workspace, Docker and odctl's own images. Its schema:
@@ -543,6 +559,8 @@
   "type": "object"
 }
 ```
+
+______________________________________________________________________
 
 ## odctl check llm
 

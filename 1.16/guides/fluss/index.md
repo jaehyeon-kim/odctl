@@ -1,6 +1,6 @@
 # Fluss
 
-Apache Fluss is a streaming storage for real-time analytics: it keeps tables that Flink writes and reads with low latency, either as logs or as tables with a primary key. The `fluss` profile runs a coordinator server, one tablet server and the ZooKeeper they register in. Flink reads and writes Fluss tables through the Fluss catalog, whose client jar comes from the shared volume that the `deps` profile fills. The end-to-end tests run the commands below on every release.
+Apache Fluss is a streaming storage for real-time analytics: it keeps tables that Flink writes and reads with low latency, either as logs or as tables with a primary key. The `fluss` profile runs a coordinator server, one tablet server and the ZooKeeper they register in. Flink reads and writes Fluss tables through the Fluss catalog, whose client jar comes from the shared volume that the `deps` profile fills.
 
 This guide builds on [Flink SQL](https://jaehyeon.me/odctl/latest/guides/flink-sql/index.md), which opens the SQL client. Start both profiles:
 
@@ -15,6 +15,8 @@ odctl up fluss flink-lite
 
 The coordinator is also published on `127.0.0.1:9123` and the tablet server on `127.0.0.1:9124`. Both advertise their container names, which resolve only inside the `odctl` network, so run Fluss clients in a container, such as Flink.
 
+______________________________________________________________________
+
 ## Check the Cluster Formed
 
 The servers register in ZooKeeper once they are up. This lists the tablet servers and reads the active coordinator:
@@ -25,6 +27,8 @@ docker exec fluss-zookeeper zkCli.sh -server localhost:2181 get /fluss/coordinat
 ```
 
 Among the ZooKeeper client's log lines, the first command prints `[0]`, the id of the one tablet server. The second prints a JSON object whose `listeners` include `CLIENT://fluss-coordinator:9123`.
+
+______________________________________________________________________
 
 ## Write and Read a Table with Flink SQL
 
@@ -62,9 +66,13 @@ Fluss keeps its data inside its containers, so [`odctl down` removes it](https:/
 
 The Flink UI lists the two jobs:
 
+______________________________________________________________________
+
 ## From Another Container
 
 Inside the [`odctl` network](https://jaehyeon.me/odctl/latest/how-it-works/#how-you-reach-a-service), set a Fluss client's bootstrap servers to `fluss-coordinator:9123`.
+
+______________________________________________________________________
 
 ## Runnable Example
 
@@ -97,6 +105,8 @@ SQL
 ```
 
 It prints the same three rows as the `SELECT` above.
+
+______________________________________________________________________
 
 ## Clean Up
 

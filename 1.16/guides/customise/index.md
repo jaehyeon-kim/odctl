@@ -1,10 +1,12 @@
-# Change the Stack's Settings
+# Stack Settings
 
-Every service comes with settings that fit a laptop. This guide changes them: a memory limit, a port, extra Python packages, the time zone and a bucket.
+The files in `.odctl` hold the settings of every service. This guide changes a memory limit, a port, the extra Python packages, the time zone and the buckets.
 
 It needs a workspace, which [`odctl init`](https://jaehyeon.me/odctl/latest/getting-started/#create-a-workspace) makes, and [Apply a Change](https://jaehyeon.me/odctl/latest/how-it-works/#apply-a-change) explains why an edit needs `odctl recreate`. A recreate loses the data of most services, as [Where Data Lives](https://jaehyeon.me/odctl/latest/how-it-works/#where-data-lives) lists, so change the settings before you load any.
 
 Each example edits the workspace, then applies the change. `sed -i.bak` works with both GNU and macOS `sed`, and keeps the original as a `.bak` file.
+
+______________________________________________________________________
 
 ## Give a Service More Memory
 
@@ -37,6 +39,8 @@ The last command prints `3221225472`, which is 3 GB in bytes. `docker update` wo
 - It changes only resource limits, such as memory, swap and CPU, and the restart policy. It does not change environment variables or ports, so it does not fit SeaweedFS, whose `GOMEMLIMIT` must change with `mem_limit`.
 - The compose file sets no swap limit, so Docker gives the container a limit on memory and swap together of twice `mem_limit`. Docker refuses a memory limit above that, so `--memory-swap` raises it at the same time.
 
+______________________________________________________________________
+
 ## Change a Port
 
 Publish Trino on port 8180 instead of 8080, when another program already uses 8080:
@@ -49,15 +53,19 @@ docker port trino
 
 The last command prints `8080/tcp -> 127.0.0.1:8180`.
 
+______________________________________________________________________
+
 ## Install Extra Python Packages
 
 Three keys in `.odctl/.env` name Python packages to install when a container is created. The guide of each service has the command:
 
 - `_AIRFLOW_PIP_DEPS`: the Airflow containers ([Airflow DAGs from S3](https://jaehyeon.me/odctl/latest/guides/airflow-dags/#plugins-and-packages)).
 - `_MLOPS_PIP_DEPS`: the `mlflow` and `mlflow-serve` containers, for example a library a served model needs to load ([MLflow](https://jaehyeon.me/odctl/latest/guides/mlflow/#install-a-package-the-model-imports)).
-- `_METADATA_PIP_DEPS`: the `openmetadata-ingestion` container, for example a library a custom connector imports ([Add a Connector to OpenMetadata](https://jaehyeon.me/odctl/latest/guides/openmetadata-connectors/#install-a-package-it-imports)).
+- `_METADATA_PIP_DEPS`: the `openmetadata-ingestion` container, for example a library a custom connector imports ([OpenMetadata Connectors](https://jaehyeon.me/odctl/latest/guides/openmetadata-connectors/#install-extra-python-packages)).
 
 All three install their packages from PyPI again in every new container: at the first `odctl up`, after `odctl recreate`, and after `odctl down` and `odctl up`. `odctl restart` keeps the container, so the packages stay. Each new container needs PyPI, and pinned versions (`transformers==5.20.2`) keep the installed packages the same.
+
+______________________________________________________________________
 
 ## Set the Time Zone
 
@@ -71,9 +79,11 @@ docker exec mlflow date +%Z
 
 The last command prints `AEDT` from October to April and `AEST` for the rest of the year. PostgreSQL reads `TZ` only when it creates its data folder, and a recreate keeps that folder, so its time zone changes after `odctl down postgres` and `odctl up postgres`.
 
+______________________________________________________________________
+
 ## Create a Bucket
 
-Create a bucket of your own, for example for a project's files. `seaweed-init` creates a fixed list of buckets, and `.odctl/seaweed/s3.json` gives the login `user` the `Admin` action, which creating a bucket needs. This runs boto3 in a container on the `odctl` network, where `seaweed:8333` resolves, and prints the buckets, which now include `my-project`:
+Create a bucket, for example for a project's files. `seaweed-init` creates a fixed list of buckets, and `.odctl/seaweed/s3.json` gives the login `user` the `Admin` action, which creating a bucket needs. This runs boto3 in a container on the `odctl` network, where `seaweed:8333` resolves, and prints the buckets, which now include `my-project`:
 
 ```bash
 docker run --rm -i --network odctl python:3.12-slim \

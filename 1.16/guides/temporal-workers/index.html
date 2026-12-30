@@ -1460,8 +1460,8 @@
 
 
 <h1 id="temporal-workers">Temporal Workers</h1>
-<p>Temporal runs long-running code that survives failures: a workflow is a function whose progress the server records, and an activity is a step of it that can fail and be retried. The <code>temporal</code> profile runs the Temporal development server: the server, the Web UI and a SQLite database in one container. odctl runs only the server. Your own process runs the worker that executes workflows and activities. The end-to-end tests run the code below on every release.</p>
-<p>This guide builds on <a href="../../getting-started/">Getting Started</a>. Start the profile and install the Python SDK at the version the tests use:</p>
+<p>Temporal runs long-running code that survives failures: a workflow is a function whose progress the server records, and an activity is a step of it that can fail and be retried. The <code>temporal</code> profile runs the Temporal development server: the server, the Web UI and a SQLite database in one container. odctl runs only the server. A separate process, started by you, runs the worker that executes workflows and activities.</p>
+<p>This guide builds on <a href="../../getting-started/">Getting Started</a>. Start the profile and install the Python SDK:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/temporal-workers/commands.sh:install</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span>
 <span class="normal"><a href="#__codelineno-0-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>temporal
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="nv">temporalio</span><span class="o">==</span><span class="m">1</span>.34.0
@@ -1488,6 +1488,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="a-worker-and-a-workflow">A Worker and a Workflow</h2>
 <p>Save this code as <code>greet.py</code> and run it with <code>python greet.py</code>. It starts a worker, runs the workflow <code>Greet</code> on it and prints the result. The activity fails on its first attempt, so the result shows that the retry policy ran it again:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/temporal-workers/steps.py:worker</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1"> 1</a></span>
@@ -1561,6 +1562,7 @@
 </span><span id="__span-1-35"><a id="__codelineno-1-35" name="__codelineno-1-35"></a>    <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The worker logs the <code>RuntimeError</code> of the first attempt with its traceback, and then the script prints <code>hello odctl</code>.</p>
+<hr />
 <h2 id="wait-for-an-approval">Wait for an Approval</h2>
 <p>A workflow can wait for a signal, for example a person approving an agent's action. The workflow below waits until its <code>approve</code> signal arrives, and then returns who approved it:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/temporal-workers/steps.py:approval-workflow</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1"> 1</a></span>
@@ -1607,10 +1609,13 @@
 <p>The script prints <code>hello odctl</code> and then <code>approved by alice</code>. The complete file is the <a href="#runnable-example">runnable example</a> below. Until the signal arrives, the Web UI lists the workflow as running.</p>
 <p>The Web UI at <a href="http://127.0.0.1:8233" rel="nofollow"><code>http://127.0.0.1:8233</code></a> lists each workflow. The picture also shows <code>approval-2</code>, a workflow that was started the same way and got no signal, so it is still running:</p>
 <p><img alt="Temporal Web UI with two completed workflows and one waiting for its signal" class="screenshot" src="../../images/temporal.png" /></p>
+<hr />
 <h2 id="history">History</h2>
-<p>Workflow history is in the database file inside the container. It survives <code>odctl restart temporal</code>, and the tests check that a workflow left waiting for its signal resumes and completes afterwards. <a href="../../how-it-works/#where-data-lives"><code>odctl down</code></a> removes the history.</p>
+<p>Workflow history is in the database file inside the container. It survives <code>odctl restart temporal</code>, so a workflow that waits for its signal resumes and completes afterwards. <a href="../../how-it-works/#where-data-lives"><code>odctl down</code></a> removes the history.</p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, a worker connects to <code>temporal:7233</code> with the namespace <code>default</code>. odctl does not run the worker, so it sets no <code>LLM_BASE_URL</code> for it: a worker on your machine calls a model server there at <code>127.0.0.1</code>, and a worker in a container reaches it at <code>host.docker.internal</code>, as <a href="../local-models/">Host Model Access</a> explains for each platform.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.py</code> and run it with <code>python example.py</code> while the <code>temporal</code> profile is up, in an environment with the SDK from the install step. It is <code>greet.py</code> with both steps above:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/temporal-workers/example.py</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1"> 1</a></span>
@@ -1726,6 +1731,7 @@
 </span><span id="__span-4-56"><a id="__codelineno-4-56" name="__codelineno-4-56"></a>    <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>hello odctl</code> and then <code>approved by alice</code>. It can run again, because Temporal accepts a new run of a workflow id whose last run has completed.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>temporal
 </span></code></pre></div></td></tr></table></div>
@@ -1749,6 +1755,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1821,7 +1829,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

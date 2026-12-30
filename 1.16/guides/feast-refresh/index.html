@@ -94,7 +94,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#keep-feast-features-fresh" class="md-skip">
+        <a href="#feast-refresh" class="md-skip">
           Skip to content
         </a>
       
@@ -1729,9 +1729,10 @@
   
 
 
-<h1 id="keep-feast-features-fresh">Keep Feast Features Fresh</h1>
-<p>A model reads old values when nothing refreshes the online store. This guide refreshes it in two ways: an Airflow DAG that materialises on a schedule, and a push that writes a value the moment it is known, over HTTP or from Flink SQL.</p>
+<h1 id="feast-refresh">Feast Refresh</h1>
+<p>Two ways refresh the values in Feast's online store: an Airflow DAG that materialises on a schedule, and a push that writes one value at once, over HTTP or from Flink SQL.</p>
 <p>It builds on <a href="../feast-iceberg/">Feast with Iceberg</a> and uses its table, its feature view and its feature server, so run that guide up to <a href="../feast-iceberg/#serve-from-the-stack">Serve from the Stack</a> first. Its <a href="../feast-iceberg/#runnable-example">Runnable Example</a> also runs the pushes below. The DAG needs <a href="../airflow-dags/">Airflow DAGs from S3</a>, which uploads and runs one, and the push from Flink needs <a href="../flink-sql/">Flink SQL</a>, whose SQL client it uses.</p>
+<hr />
 <h2 id="materialise-on-a-schedule">Materialise on a Schedule</h2>
 <p>Materialising by hand copies only the values that exist at that moment. An Airflow DAG can run <code>materialize_incremental</code> on a schedule. That method is the one behind <code>feast materialize-incremental</code>. It copies the rows whose <code>event_timestamp</code> falls between the end of the previous materialisation and <code>end_date</code>. A row written later with an older timestamp is therefore not copied.</p>
 <p>The <code>airflow</code> image already has the Feast client, so the DAG installs nothing. It builds the feature store in code from three settings:</p>
@@ -1865,6 +1866,7 @@
 </span></code></pre></div></td></tr></table></div>
 <p>Run the last command again until each run shows <code>success</code>. Run the read from <a href="../feast-iceberg/#read-the-features">Read the Features</a> again. After the DAG run it prints <code>{'driver_id': [1001, 1002], 'conv_rate': [0.6000000238418579, 0.75]}</code>, because the DAG copied 0.6, which is a 32-bit float, into Valkey.</p>
 <p><img alt="Airflow showing the feast_materialize DAG and its two successful runs" class="screenshot" src="../../images/feast-materialise.png" /></p>
+<hr />
 <h2 id="push-features">Push Features</h2>
 <p>A push source lets a client write a feature value straight to the online store through the feature server's <code>/push</code> endpoint, instead of materialising it. A client can be <code>curl</code>, a Flink SQL job, or a small Python process that reads Kafka and calls <code>FeatureStore.push</code> with <code>PushMode.ONLINE</code>. That mode writes to the online store only, as <code>"to": "online"</code> does over HTTP. <a href="../kafka/#keep-messages-longer">Keep Messages Longer</a> says how long Kafka keeps a stream for such a process to replay.</p>
 <p>The slower route writes the stream to Iceberg with Flink and runs <code>feast materialize-incremental</code> on a schedule, as <a href="#materialise-on-a-schedule">Materialise on a Schedule</a> shows. A value then reaches the online store only after the next run.</p>
@@ -1968,7 +1970,7 @@
 </span><span id="__span-11-13"><a id="__codelineno-11-13" name="__codelineno-11-13"></a><span class="p">);</span>
 </span><span id="__span-11-14"><a id="__codelineno-11-14" name="__codelineno-11-14"></a><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">feast_push</span><span class="w"> </span><span class="k">SELECT</span><span class="w"> </span><span class="s1">'driver_push'</span><span class="p">,</span><span class="w"> </span><span class="k">ROW</span><span class="p">(</span><span class="nb">ARRAY</span><span class="p">[</span><span class="k">CAST</span><span class="p">(</span><span class="mi">1001</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="nb">BIGINT</span><span class="p">)],</span><span class="w"> </span><span class="nb">ARRAY</span><span class="p">[</span><span class="k">CAST</span><span class="p">(</span><span class="mi">0</span><span class="p">.</span><span class="mi">9</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">DOUBLE</span><span class="p">)],</span><span class="w"> </span><span class="nb">ARRAY</span><span class="p">[</span><span class="k">CURRENT_TIMESTAMP</span><span class="p">]),</span><span class="w"> </span><span class="k">FALSE</span><span class="p">;</span>
 </span></code></pre></div></td></tr></table></div>
-<p>The connector is <code>http-async-sink</code>. Each setting of the table has a reason:</p>
+<p>The connector is <code>http-async-sink</code>. The table uses these settings:</p>
 <ul>
 <li><code>http.sink.writer.request.mode</code> is <code>single</code>, one request for each row, because Feast's <code>/push</code> takes one JSON object and the connector's default sends a batch as one array.</li>
 <li><code>http.sink.header.Content-Type</code> sets the header, because the sink sends none and Feast answers 422 without it.</li>
@@ -1977,6 +1979,7 @@
 <li>The statement uses <code>CURRENT_TIMESTAMP</code> so that the timestamp is newer than the one the HTTP push stored.</li>
 </ul>
 <p>The Flink job finishes and prints <code>Complete execution of the SQL update statement.</code> whether or not Feast accepts the request. A rejected request shows only in the TaskManager log, as <code>Http Sink failed to write</code>. Run the read from Over HTTP again to check the push. The answer now holds <code>0.8999999761581421</code> for <code>conv_rate</code>, which is 0.9 as a 32-bit float.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-12-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>feast<span class="w"> </span>airflow<span class="w"> </span>flink-lite
 </span></code></pre></div></td></tr></table></div>
@@ -2000,6 +2003,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -2072,7 +2077,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

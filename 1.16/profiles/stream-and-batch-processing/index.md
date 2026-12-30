@@ -1,5 +1,7 @@
 # Stream and Batch Processing
 
+______________________________________________________________________
+
 ## Apache Flink
 
 Profiles: `flink-lite`, `flink-full`. Stack `flink`, defined in `compose-flink.yml`.
@@ -43,6 +45,8 @@ Depends on: `catalog`. `odctl up flink-full` also starts: `catalog`, `deps`, `po
 | `taskmanager-b` | `ghcr.io/jaehyeon-kim/odctl/flink:<CLI version>` | none                 | `3500m`      |
 | `taskmanager-c` | `ghcr.io/jaehyeon-kim/odctl/flink:<CLI version>` | none                 | `3500m`      |
 | `sql-gateway`   | `ghcr.io/jaehyeon-kim/odctl/flink:<CLI version>` | `8084:8083`          | `1g`         |
+
+______________________________________________________________________
 
 ## Apache Spark
 

@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://jaehyeon.me/odctl/latest/ai/service-access/">
       
       
-        <link rel="prev" href="../../guides/mcp-server/">
+        <link rel="prev" href="../mcp-server/">
       
       
         <link rel="next" href="../../cli/">
@@ -94,7 +94,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#apis-clis-and-mcp-servers" class="md-skip">
+        <a href="#apis-clis-and-mcp" class="md-skip">
           Skip to content
         </a>
       
@@ -663,7 +663,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guides/mcp-server/" class="md-nav__link">
+      <a href="../mcp-server/" class="md-nav__link">
         
   
   
@@ -902,8 +902,8 @@
   
 
 
-<h1 id="apis-clis-and-mcp-servers">APIs, CLIs and MCP Servers</h1>
-<p>This page lists the ways to use each service from code, a terminal or an AI assistant, and none of them has to be switched on. A service's guide has the steps, and its <a href="../../profiles/">Profiles</a> page has every port, login and address inside the <code>odctl</code> network. odctl's own MCP server, which starts and inspects profiles, is a separate one: <a href="../../guides/mcp-server/">MCP Server</a>.</p>
+<h1 id="apis-clis-and-mcp">APIs, CLIs and MCP</h1>
+<p>This page lists the ways to use each service from code, a terminal or an AI assistant, and none of them has to be switched on. A service's guide has the steps, and its <a href="../../profiles/">Profiles</a> page has every port, login and address inside the <code>odctl</code> network. odctl's own MCP server, which starts and inspects profiles, is a separate one: <a href="../mcp-server/">MCP Server</a>.</p>
 <p>An MCP server offers a service to an AI assistant as tools. Some services have one built in. For others the maintainers publish one that runs on your machine and connects to the service. The table lists only these two kinds, so "none" means that the project publishes none, or none that is ready to use.</p>
 <table>
 <thead>
@@ -967,7 +967,7 @@
 <td>desflow</td>
 <td><a href="http://127.0.0.1:8090/api/v1" rel="nofollow"><code>http://127.0.0.1:8090/api/v1</code></a></td>
 <td>none for a running server</td>
-<td>none for the server in desflow 1.6</td>
+<td>built in from desflow 1.8, at <a href="http://127.0.0.1:8090/mcp" rel="nofollow"><code>http://127.0.0.1:8090/mcp</code></a> with the server's login</td>
 </tr>
 <tr>
 <td>MLflow</td>
@@ -1055,7 +1055,7 @@
 </tr>
 </tbody>
 </table>
-<p>An assistant that is connected to a service can change it as you can. Kafka UI's tools delete topics and Langfuse's delete datasets, so let your assistant ask before it calls a tool that changes something. ClickHouse's server only reads unless you allow more.</p>
+<p>An assistant that is connected to a service can change it as you can. Kafka UI's tools delete topics and Langfuse's delete datasets, so set the assistant to ask before it calls a tool that changes something. ClickHouse's server only reads unless you allow more.</p>
 <p>A service with no MCP server is still open to an assistant that can run commands: it uses the API or the command line in the table, and the <a href="../agent-skill/">agent skill</a> tells it the addresses.</p>
 
 
@@ -1079,6 +1079,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1091,7 +1093,7 @@
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../../guides/mcp-server/" class="md-footer__link md-footer__link--prev" aria-label="Previous: MCP Server">
+          <a href="../mcp-server/" class="md-footer__link md-footer__link--prev" aria-label="Previous: MCP Server">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1151,7 +1153,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

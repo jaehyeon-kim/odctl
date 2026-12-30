@@ -1,5 +1,7 @@
 # Messaging
 
+______________________________________________________________________
+
 ## Kafka
 
 Profiles: `kafka-lite`, `kafka-full`. Stack `kafka`, defined in `compose-kafka.yml`.

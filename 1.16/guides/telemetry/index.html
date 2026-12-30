@@ -1111,10 +1111,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#send-your-own-metrics" class="md-nav__link">
+  <a href="#send-metrics-with-opentelemetry" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Send Your Own Metrics
+        Send Metrics with OpenTelemetry
       
     </span>
   </a>
@@ -1474,10 +1474,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#send-your-own-metrics" class="md-nav__link">
+  <a href="#send-metrics-with-opentelemetry" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Send Your Own Metrics
+        Send Metrics with OpenTelemetry
       
     </span>
   </a>
@@ -1564,8 +1564,8 @@
 <p>This guide builds on <a href="../../getting-started/">Getting Started</a>. Start the profile next to the profiles you want to watch:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/telemetry/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>telemetry<span class="w"> </span>kafka-lite<span class="w"> </span>flink-lite
 </span></code></pre></div></td></tr></table></div>
-<p>Prometheus reads metrics from the services, the collector receives OTLP and passes each kind of data to its store, and Grafana reads the stores and evaluates its alert rule against Prometheus, as <a href="../alert-rules/">Alert Rules in Grafana</a> shows:</p>
-<p><img alt="Prometheus scrapes the services; Airflow and your app send OTLP to the collector, which reads PostgreSQL and Valkey and passes metrics to Prometheus and traces and logs to Tempo and Loki; Grafana reads all three, and queries Prometheus for its alert rule airflow" src="../../assets/diagrams/path-telemetry.png" /></p>
+<p>Prometheus reads metrics from the services, the collector receives OTLP and passes each kind of data to its store, and Grafana reads the stores and evaluates its alert rule against Prometheus, as <a href="../alert-rules/">Alert Rules</a> shows:</p>
+<p><img alt="Prometheus scrapes the services; Airflow and an application send OTLP to the collector, which reads PostgreSQL and Valkey and passes metrics to Prometheus and traces and logs to Tempo and Loki; Grafana reads all three, and queries Prometheus for its alert rule airflow" src="../../assets/diagrams/path-telemetry.png" /></p>
 <table>
 <thead>
 <tr>
@@ -1592,14 +1592,17 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="where-the-metrics-come-from">Where the Metrics Come From</h2>
 <p>Prometheus scrapes the services that publish a metrics endpoint, by container name on the <code>odctl</code> network. Airflow pushes its metrics over OTLP to the collector, and the collector reads PostgreSQL and Valkey directly. A service that is not running is a target that is down.</p>
+<hr />
 <h2 id="dashboards">Dashboards</h2>
 <p>Grafana has a dashboard per service in a folder named <code>odctl</code>. A dashboard fills in once its service's profile is up. The dashboards are JSON files in <code>.odctl/grafana/dashboards/</code>. Edit a file and run <code>odctl restart telemetry</code> to load it. Changes made in the Grafana UI are not kept.</p>
 <p>For example, the PostgreSQL dashboard:</p>
 <p><img alt="Grafana PostgreSQL dashboard from the odctl folder" class="screenshot" src="../../images/grafana.png" /></p>
-<h2 id="send-your-own-metrics">Send Your Own Metrics</h2>
-<p>Point an OpenTelemetry SDK at <a href="http://127.0.0.1:4318" rel="nofollow"><code>http://127.0.0.1:4318</code></a>, its default HTTP port. The end-to-end tests post one metric with curl, which shows the path:</p>
+<hr />
+<h2 id="send-metrics-with-opentelemetry">Send Metrics with OpenTelemetry</h2>
+<p>Point an OpenTelemetry SDK at <a href="http://127.0.0.1:4318" rel="nofollow"><code>http://127.0.0.1:4318</code></a>, its default HTTP port. This posts one metric with curl:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/telemetry/commands.sh:send-metric</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-1-2"> 2</a></span>
 <span class="normal"><a href="#__codelineno-1-3"> 3</a></span>
@@ -1621,6 +1624,7 @@
 </span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10"></a>curl<span class="w"> </span><span class="s2">"http://127.0.0.1:19090/api/v1/query?query=demo_total"</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The collector answers <code>{"partialSuccess":{}}</code>. The collector passes metrics on in batches, so the query can come back empty for a few seconds. Then its result holds <code>demo_total</code> with the value <code>"42"</code>. Prometheus also accepts OTLP metrics directly at <a href="http://127.0.0.1:19090/api/v1/otlp/v1/metrics" rel="nofollow"><code>http://127.0.0.1:19090/api/v1/otlp/v1/metrics</code></a>.</p>
+<hr />
 <h2 id="query-from-the-terminal">Query from the Terminal</h2>
 <p><code>gcx</code> is Grafana's command line client. Install it with <code>brew install gcx</code>, or as its <a href="https://github.com/grafana/gcx#installation">README</a> shows for other systems. It reads the address and the login from the environment:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/telemetry/commands.sh:gcx</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span>
@@ -1638,6 +1642,7 @@
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7"></a>gcx<span class="w"> </span>resources<span class="w"> </span>get<span class="w"> </span>dashboards
 </span></code></pre></div></td></tr></table></div>
 <p>The first command lists the four data sources, <code>loki</code>, <code>prometheus</code>, <code>pyroscope</code> and <code>tempo</code>. The second runs a PromQL query and prints the number of scrape targets, and the third lists the dashboards. <code>gcx traces query</code> and <code>gcx logs query</code> read Tempo and Loki in the same way. <code>GCX_TELEMETRY=disabled</code> stops <code>gcx</code> from sending usage data to Grafana Labs.</p>
+<hr />
 <h2 id="connect-an-ai-assistant">Connect an AI Assistant</h2>
 <p>Tempo serves an MCP endpoint, with tools that search traces with TraceQL and read one trace. It is reached through Grafana, with Grafana's login. This adds it to Claude Code:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/telemetry/commands.sh:mcp-add</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span>
@@ -1646,7 +1651,8 @@
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2"></a><span class="w">  </span>http://127.0.0.1:3004/api/datasources/proxy/uid/tempo/api/mcp<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3"></a><span class="w">  </span>--header<span class="w"> </span><span class="s2">"Authorization: Basic </span><span class="k">$(</span><span class="nb">printf</span><span class="w"> </span><span class="s1">'user:password'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="k">)</span><span class="s2">"</span>
 </span></code></pre></div></td></tr></table></div>
-<p>Another assistant needs the same address and header with the Streamable HTTP transport. The tools read traces only: for metrics, logs and dashboards, let the assistant run <code>gcx</code>. <a href="../../ai/service-access/">APIs, CLIs and MCP Servers</a> lists every service's.</p>
+<p>Another assistant needs the same address and header with the Streamable HTTP transport. The tools read traces only: for metrics, logs and dashboards, let the assistant run <code>gcx</code>. <a href="../../ai/service-access/">APIs, CLIs and MCP</a> lists every service's.</p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, send OTLP to the collector at <code>otel-lgtm:4317</code> (gRPC) or <code>http://otel-lgtm:4318</code> (HTTP), as Airflow does. Prometheus is <code>http://otel-lgtm:9090</code> and Grafana is <code>http://otel-lgtm:3000</code>.</p>
 <p>This command sends an empty batch to the collector from a container on the network:</p>
@@ -1658,6 +1664,7 @@
 </span></code></pre></div></td></tr></table></div>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1"></a>200
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace. It waits until Prometheus returns the metric:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/telemetry/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-1"> 1</a></span>
@@ -1705,6 +1712,7 @@
 </span><span id="__span-6-22"><a id="__codelineno-6-22" name="__codelineno-6-22"></a><span class="nb">echo</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the collector's answer and then the query result, with <code>demo_total</code> and the value <code>"42"</code>.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-7-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>telemetry<span class="w"> </span>kafka-lite<span class="w"> </span>flink-lite
 </span></code></pre></div></td></tr></table></div>
@@ -1728,6 +1736,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1800,7 +1810,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

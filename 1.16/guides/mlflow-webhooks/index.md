@@ -1,12 +1,16 @@
-# Receive MLflow Webhooks
+# MLflow Webhooks
 
-A webhook lets another program act when a model changes, such as a deploy that starts when a new version is registered. This guide runs a receiver, sends it each event of the registry and checks the signatures.
+MLflow's model registry sends a webhook, a signed HTTP request, when a model or a model version changes, so another program can act on it, such as a deploy that starts when a new version is registered. This guide runs a receiver, sends it each event of the registry and checks the signatures.
 
-It builds on [MLflow Tracking and Model Serving](https://jaehyeon.me/odctl/latest/guides/mlflow/index.md): start the `mlflow` profile and install the client as that guide shows.
+It builds on [MLflow](https://jaehyeon.me/odctl/latest/guides/mlflow/index.md): start the `mlflow` profile and install the client as that guide shows.
+
+______________________________________________________________________
 
 ## What the Registry Sends
 
-The model registry can send a webhook on six events: a registered model or a model version created, a model version tag set or deleted, and a model version alias created or deleted. The `mlflow` service sets `MLFLOW_WEBHOOK_ALLOWED_SCHEMES=http,https` and `MLFLOW_WEBHOOK_ALLOW_PRIVATE_IPS=true`, so a webhook can reach a receiver on the `odctl` network, where every address is private. It also sets `MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY`, the key that encrypts each webhook's secret in the `mlflow` database. Both of the server's workers read the same key, so either worker can sign a delivery. The key is fixed in `compose-mlops.yml`, like odctl's other local passwords, so the stored secrets stay readable across restarts. To use your own, set `MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY` in the shell or in `.odctl/.env` before `odctl up mlflow`. It must be a Fernet key, 32 bytes in URL-safe base64, and a secret stored with one key cannot be read with another.
+The model registry can send a webhook on six events: a registered model or a model version created, a model version tag set or deleted, and a model version alias created or deleted. The `mlflow` service sets `MLFLOW_WEBHOOK_ALLOWED_SCHEMES=http,https` and `MLFLOW_WEBHOOK_ALLOW_PRIVATE_IPS=true`, so a webhook can reach a receiver on the `odctl` network, where every address is private. It also sets `MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY`, the key that encrypts each webhook's secret in the `mlflow` database. Both of the server's workers read the same key, so either worker can sign a delivery. The key is fixed in `compose-mlops.yml`, like odctl's other local passwords, so the stored secrets stay readable across restarts. To use another key, set `MLFLOW_WEBHOOK_SECRET_ENCRYPTION_KEY` in the shell or in `.odctl/.env` before `odctl up mlflow`. It must be a Fernet key, 32 bytes in URL-safe base64, and a secret stored with one key cannot be read with another.
+
+______________________________________________________________________
 
 ## Run a Receiver
 
@@ -66,6 +70,8 @@ docker run -d --name webhook-receiver --network odctl \
   python:3.12-slim python -u /receiver.py
 ```
 
+______________________________________________________________________
+
 ## Register the Webhook
 
 Register a webhook for all six events and cause each of them once:
@@ -110,6 +116,8 @@ docker logs webhook-receiver
 
 MLflow sends each delivery from a background thread, so a line can appear a second after the call that caused it. Each server worker also keeps the list of webhooks for an event for 60 seconds (`MLFLOW_WEBHOOK_CACHE_TTL`), so a webhook created within a minute of an earlier event of the same kind can miss events until that list expires.
 
+______________________________________________________________________
+
 ## Remove the Example
 
 Delete the webhook, so that later registry events are not sent to a receiver that is gone, and the model `webhook-demo`, so that a second run causes `registered_model.created` again. A worker can keep the deleted webhook in its list for up to 60 seconds, so an event in that time can still be sent to the receiver. Then remove the receiver:
@@ -137,6 +145,8 @@ docker rm -f webhook-receiver
 ```
 
 A webhook created before 1.12.0 has a secret encrypted with a key that no longer exists: delete it and create it again.
+
+______________________________________________________________________
 
 ## Clean Up
 

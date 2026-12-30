@@ -94,7 +94,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#change-the-stacks-settings" class="md-skip">
+        <a href="#stack-settings" class="md-skip">
           Skip to content
         </a>
       
@@ -1377,10 +1377,11 @@
   
 
 
-<h1 id="change-the-stacks-settings">Change the Stack's Settings</h1>
-<p>Every service comes with settings that fit a laptop. This guide changes them: a memory limit, a port, extra Python packages, the time zone and a bucket.</p>
+<h1 id="stack-settings">Stack Settings</h1>
+<p>The files in <code>.odctl</code> hold the settings of every service. This guide changes a memory limit, a port, the extra Python packages, the time zone and the buckets.</p>
 <p>It needs a workspace, which <a href="../../getting-started/#create-a-workspace"><code>odctl init</code></a> makes, and <a href="../../how-it-works/#apply-a-change">Apply a Change</a> explains why an edit needs <code>odctl recreate</code>. A recreate loses the data of most services, as <a href="../../how-it-works/#where-data-lives">Where Data Lives</a> lists, so change the settings before you load any.</p>
 <p>Each example edits the workspace, then applies the change. <code>sed -i.bak</code> works with both GNU and macOS <code>sed</code>, and keeps the original as a <code>.bak</code> file.</p>
+<hr />
 <h2 id="give-a-service-more-memory">Give a Service More Memory</h2>
 <p>Give SeaweedFS 2 GB instead of 1 GB, for example when several projects share it. SeaweedFS is a Go program, and <code>GOMEMLIMIT</code> is a soft memory limit: as the memory the Go runtime manages nears it, the garbage collector runs more often and returns memory to the system sooner. It is three quarters of <code>mem_limit</code>, so change both:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/how-it-works/commands.sh:seaweed-memory</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span>
@@ -1407,6 +1408,7 @@
 <li>It changes only resource limits, such as memory, swap and CPU, and the restart policy. It does not change environment variables or ports, so it does not fit SeaweedFS, whose <code>GOMEMLIMIT</code> must change with <code>mem_limit</code>.</li>
 <li>The compose file sets no swap limit, so Docker gives the container a limit on memory and swap together of twice <code>mem_limit</code>. Docker refuses a memory limit above that, so <code>--memory-swap</code> raises it at the same time.</li>
 </ul>
+<hr />
 <h2 id="change-a-port">Change a Port</h2>
 <p>Publish Trino on port 8180 instead of 8080, when another program already uses 8080:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/how-it-works/commands.sh:trino-port</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span>
@@ -1416,14 +1418,16 @@
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3"></a>docker<span class="w"> </span>port<span class="w"> </span>trino
 </span></code></pre></div></td></tr></table></div>
 <p>The last command prints <code>8080/tcp -&gt; 127.0.0.1:8180</code>.</p>
+<hr />
 <h2 id="install-extra-python-packages">Install Extra Python Packages</h2>
 <p>Three keys in <code>.odctl/.env</code> name Python packages to install when a container is created. The guide of each service has the command:</p>
 <ul>
 <li><code>_AIRFLOW_PIP_DEPS</code>: the Airflow containers (<a href="../airflow-dags/#plugins-and-packages">Airflow DAGs from S3</a>).</li>
 <li><code>_MLOPS_PIP_DEPS</code>: the <code>mlflow</code> and <code>mlflow-serve</code> containers, for example a library a served model needs to load (<a href="../mlflow/#install-a-package-the-model-imports">MLflow</a>).</li>
-<li><code>_METADATA_PIP_DEPS</code>: the <code>openmetadata-ingestion</code> container, for example a library a custom connector imports (<a href="../openmetadata-connectors/#install-a-package-it-imports">Add a Connector to OpenMetadata</a>).</li>
+<li><code>_METADATA_PIP_DEPS</code>: the <code>openmetadata-ingestion</code> container, for example a library a custom connector imports (<a href="../openmetadata-connectors/#install-extra-python-packages">OpenMetadata Connectors</a>).</li>
 </ul>
 <p>All three install their packages from PyPI again in every new container: at the first <code>odctl up</code>, after <code>odctl recreate</code>, and after <code>odctl down</code> and <code>odctl up</code>. <code>odctl restart</code> keeps the container, so the packages stay. Each new container needs PyPI, and pinned versions (<code>transformers==5.20.2</code>) keep the installed packages the same.</p>
+<hr />
 <h2 id="set-the-time-zone">Set the Time Zone</h2>
 <p>Set the time zone of the services that read <code>TZ</code>, here the MLflow containers:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/how-it-works/commands.sh:timezone</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span>
@@ -1433,8 +1437,9 @@
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>mlflow<span class="w"> </span>date<span class="w"> </span>+%Z
 </span></code></pre></div></td></tr></table></div>
 <p>The last command prints <code>AEDT</code> from October to April and <code>AEST</code> for the rest of the year. PostgreSQL reads <code>TZ</code> only when it creates its data folder, and a recreate keeps that folder, so its time zone changes after <code>odctl down postgres</code> and <code>odctl up postgres</code>.</p>
+<hr />
 <h2 id="create-a-bucket">Create a Bucket</h2>
-<p>Create a bucket of your own, for example for a project's files. <code>seaweed-init</code> creates a fixed list of buckets, and <code>.odctl/seaweed/s3.json</code> gives the login <code>user</code> the <code>Admin</code> action, which creating a bucket needs. This runs boto3 in a container on the <code>odctl</code> network, where <code>seaweed:8333</code> resolves, and prints the buckets, which now include <code>my-project</code>:</p>
+<p>Create a bucket, for example for a project's files. <code>seaweed-init</code> creates a fixed list of buckets, and <code>.odctl/seaweed/s3.json</code> gives the login <code>user</code> the <code>Admin</code> action, which creating a bucket needs. This runs boto3 in a container on the <code>odctl</code> network, where <code>seaweed:8333</code> resolves, and prints the buckets, which now include <code>my-project</code>:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/how-it-works/commands.sh:create-bucket</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1">1</a></span>
 <span class="normal"><a href="#__codelineno-4-2">2</a></span>
 <span class="normal"><a href="#__codelineno-4-3">3</a></span>
@@ -1471,6 +1476,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1543,7 +1550,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

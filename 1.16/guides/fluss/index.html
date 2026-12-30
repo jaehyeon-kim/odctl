@@ -1550,7 +1550,7 @@
 
 
 <h1 id="fluss">Fluss</h1>
-<p>Apache Fluss is a streaming storage for real-time analytics: it keeps tables that Flink writes and reads with low latency, either as logs or as tables with a primary key. The <code>fluss</code> profile runs a coordinator server, one tablet server and the ZooKeeper they register in. Flink reads and writes Fluss tables through the Fluss catalog, whose client jar comes from the shared volume that the <code>deps</code> profile fills. The end-to-end tests run the commands below on every release.</p>
+<p>Apache Fluss is a streaming storage for real-time analytics: it keeps tables that Flink writes and reads with low latency, either as logs or as tables with a primary key. The <code>fluss</code> profile runs a coordinator server, one tablet server and the ZooKeeper they register in. Flink reads and writes Fluss tables through the Fluss catalog, whose client jar comes from the shared volume that the <code>deps</code> profile fills.</p>
 <p>This guide builds on <a href="../flink-sql/">Flink SQL</a>, which opens the SQL client. Start both profiles:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/fluss/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>fluss<span class="w"> </span>flink-lite
 </span></code></pre></div></td></tr></table></div>
@@ -1573,6 +1573,7 @@
 </tbody>
 </table>
 <p>The coordinator is also published on <code>127.0.0.1:9123</code> and the tablet server on <code>127.0.0.1:9124</code>. Both advertise their container names, which resolve only inside the <code>odctl</code> network, so run Fluss clients in a container, such as Flink.</p>
+<hr />
 <h2 id="check-the-cluster-formed">Check the Cluster Formed</h2>
 <p>The servers register in ZooKeeper once they are up. This lists the tablet servers and reads the active coordinator:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/fluss/commands.sh:registrations</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span>
@@ -1580,6 +1581,7 @@
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>fluss-zookeeper<span class="w"> </span>zkCli.sh<span class="w"> </span>-server<span class="w"> </span>localhost:2181<span class="w"> </span>get<span class="w"> </span>/fluss/coordinators/active
 </span></code></pre></div></td></tr></table></div>
 <p>Among the ZooKeeper client's log lines, the first command prints <code>[0]</code>, the id of the one tablet server. The second prints a JSON object whose <code>listeners</code> include <code>CLIENT://fluss-coordinator:9123</code>.</p>
+<hr />
 <h2 id="write-and-read-a-table-with-flink-sql">Write and Read a Table with Flink SQL</h2>
 <p>Open the SQL client in the JobManager container:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/fluss/commands.sh:sql-client</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>flink-jobmanager<span class="w"> </span>/opt/flink/bin/sql-client.sh
@@ -1617,8 +1619,10 @@
 <p>Fluss keeps its data inside its containers, so <a href="../../how-it-works/#where-data-lives"><code>odctl down</code> removes it</a>.</p>
 <p>The Flink UI lists the two jobs:</p>
 <p><img alt="Flink UI with the Fluss insert and select jobs" class="screenshot" src="../../images/fluss-flink.png" /></p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, set a Fluss client's bootstrap servers to <code>fluss-coordinator:9123</code>.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace. It waits until the tablet server has registered, then runs the SQL above with a table of its own for each run:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/fluss/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-1"> 1</a></span>
@@ -1668,6 +1672,7 @@
 </span><span id="__span-5-23"><a id="__codelineno-5-23" name="__codelineno-5-23"></a><span class="s">SQL</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the same three rows as the <code>SELECT</code> above.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>flink-lite<span class="w"> </span>fluss
 </span></code></pre></div></td></tr></table></div>
@@ -1691,6 +1696,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1763,7 +1770,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

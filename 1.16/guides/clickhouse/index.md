@@ -1,6 +1,6 @@
 # ClickHouse
 
-ClickHouse is a column-oriented database for analytical queries. A shard holds part of a table's rows, and each replica of a shard holds a copy of that part. ClickHouse Keeper is the coordination service that keeps the replicas of a shard in step. The `ch-lite` profile runs one shard with two replicas, `ch-11` and `ch-12`, coordinated by ClickHouse Keeper in `ch-keeper`. `ch-full` adds a second shard, `ch-21` and `ch-22`. The end-to-end tests run the commands below on every release.
+ClickHouse is a column-oriented database for analytical queries. A shard holds part of a table's rows, and each replica of a shard holds a copy of that part. ClickHouse Keeper is the coordination service that keeps the replicas of a shard in step. The `ch-lite` profile runs one shard with two replicas, `ch-11` and `ch-12`, coordinated by ClickHouse Keeper in `ch-keeper`. `ch-full` adds a second shard, `ch-21` and `ch-22`.
 
 This guide builds on [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/index.md). Start the profile:
 
@@ -15,6 +15,8 @@ odctl up ch-lite
 | Users                         | `default` and `user`, both with the password `password`                                                                       |
 
 Every server creates the `feature_store` and `odctl` databases when it starts with no data.
+
+______________________________________________________________________
 
 ## Create a Table and Query It
 
@@ -34,6 +36,8 @@ docker exec ch-11 clickhouse-client --password password -q \
 The first command lists `default`, `feature_store`, `odctl` and the system databases. The last prints `10`.
 
 ClickHouse also serves a query page at `http://127.0.0.1:8123/play`. Enter `default` and `password` in the top right, write a query and press Run.
+
+______________________________________________________________________
 
 ## Replicate Across the Cluster
 
@@ -60,6 +64,8 @@ The `CREATE` prints one line for each of the four servers, with status `0` for s
 
 In `ch-lite`, `{cluster}` names `odctl_single_shard`, which holds `ch-11` and `ch-12` only, so `ON CLUSTER` statements finish without waiting for the missing shard.
 
+______________________________________________________________________
+
 ## Connect an AI Assistant
 
 ClickHouse publishes an MCP server, [mcp-clickhouse](https://github.com/ClickHouse/mcp-clickhouse), that runs on your machine. Its tools list the databases and tables and run a query. This adds it to Claude Code, which starts it with [uv](https://docs.astral.sh/uv/) when it needs it:
@@ -71,11 +77,15 @@ claude mcp add clickhouse \
   -- uvx mcp-clickhouse@0.10.0
 ```
 
-The server refuses a statement that writes, unless you add `-e CLICKHOUSE_ALLOW_WRITE_ACCESS=true`. [APIs, CLIs and MCP Servers](https://jaehyeon.me/odctl/latest/ai/service-access/index.md) lists every service's.
+The server refuses a statement that writes, unless you add `-e CLICKHOUSE_ALLOW_WRITE_ACCESS=true`. [APIs, CLIs and MCP](https://jaehyeon.me/odctl/latest/ai/service-access/index.md) lists every service's.
+
+______________________________________________________________________
 
 ## From Another Container
 
 Inside the [`odctl` network](https://jaehyeon.me/odctl/latest/how-it-works/#how-you-reach-a-service), connect to `ch-11:8123` over HTTP or `ch-11:9000` with the native protocol, with the same users. Trino's `clickhouse` catalog reads the `feature_store` database on `ch-11`, as [Trino and Metabase](https://jaehyeon.me/odctl/latest/guides/trino-metabase/index.md) shows.
+
+______________________________________________________________________
 
 ## Runnable Example
 
@@ -105,6 +115,8 @@ echo "ch-12 holds 50 rows of repl_$run"
 ```
 
 It prints `10`, then `ch-12 holds 50 rows of` with the replicated table's name.
+
+______________________________________________________________________
 
 ## Clean Up
 

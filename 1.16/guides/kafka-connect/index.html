@@ -750,10 +750,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#read-its-records" class="md-nav__link">
+  <a href="#read-the-records-of-the-connector" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Read Its Records
+        Read the Records of the Connector
       
     </span>
   </a>
@@ -761,10 +761,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#check-and-remove-it" class="md-nav__link">
+  <a href="#check-and-remove-the-connector" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Check and Remove It
+        Check and Remove the Connector
       
     </span>
   </a>
@@ -1530,10 +1530,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#read-its-records" class="md-nav__link">
+  <a href="#read-the-records-of-the-connector" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Read Its Records
+        Read the Records of the Connector
       
     </span>
   </a>
@@ -1541,10 +1541,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#check-and-remove-it" class="md-nav__link">
+  <a href="#check-and-remove-the-connector" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Check and Remove It
+        Check and Remove the Connector
       
     </span>
   </a>
@@ -1616,7 +1616,7 @@
 
 
 <h1 id="kafka-connect">Kafka Connect</h1>
-<p>Both Kafka profiles run one Kafka Connect worker, <code>connect</code>, beside the brokers. Kafka Connect runs connectors: a source connector writes records from another system into Kafka, and a sink connector writes records from Kafka into another system. The worker loads its connectors from the shared volume that the <code>deps</code> profile fills, and you manage them through its REST API. The end-to-end tests run the commands below on every release.</p>
+<p>Both Kafka profiles run one Kafka Connect worker, <code>connect</code>, beside the brokers. Kafka Connect runs connectors: a source connector writes records from another system into Kafka, and a sink connector writes records from Kafka into another system. The worker loads its connectors from the shared volume that the <code>deps</code> profile fills, and you manage them through its REST API.</p>
 <p>This guide builds on <a href="../kafka/">Kafka</a>, which starts <code>kafka-lite</code> and reads a topic with the console consumer.</p>
 <p>Start the profile:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/kafka-connect/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>kafka-lite
@@ -1652,11 +1652,13 @@
 </tbody>
 </table>
 <p>The converters and the flush interval are set today in the <code>connect</code> service of <code>.odctl/compose-kafka.yml</code> (<code>offset.flush.interval.ms=10000</code>), where an edit can change them.</p>
+<hr />
 <h2 id="plugins">Plugins</h2>
 <p>The <code>deps</code> image puts these connectors in the plugin folder: the Apache Iceberg sink, the Debezium PostgreSQL source, the ClickHouse sink, the Aiven JDBC connector, the Aiven S3 sink, the Redis connector and the MSK data generator. This lists the classes Connect has loaded:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/kafka-connect/commands.sh:plugins</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>http://127.0.0.1:8083/connector-plugins
 </span></code></pre></div></td></tr></table></div>
-<p>The reply is a JSON list with one entry per class. The tests check that it includes <code>org.apache.iceberg.connect.IcebergSinkConnector</code>, <code>io.debezium.connector.postgresql.PostgresConnector</code> and <code>com.clickhouse.kafka.connect.ClickHouseSinkConnector</code>. A plugin missing from the volume does not stop Connect from starting. It only leaves the class out of this list.</p>
+<p>The reply is a JSON list with one entry per class. It includes <code>org.apache.iceberg.connect.IcebergSinkConnector</code>, <code>io.debezium.connector.postgresql.PostgresConnector</code> and <code>com.clickhouse.kafka.connect.ClickHouseSinkConnector</code>. A plugin missing from the volume does not stop Connect from starting. It only leaves the class out of this list.</p>
+<hr />
 <h2 id="register-a-connector">Register a Connector</h2>
 <p>A connector is a name and a <code>config</code> object, posted to <code>/connectors</code>. The MSK data generator is a source connector that needs nothing but Kafka: it writes made-up records to a topic. Save this configuration as <code>demo-datagen.json</code>. It writes a record to the topic <code>customers</code> every half second, with an ISBN-10 number as its key, a first name and a number of visits from 1 to 10:</p>
 <div class="language-json highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/kafka-connect/demo-datagen.json</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1"> 1</a></span>
@@ -1693,7 +1695,8 @@
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2"></a><span class="w">  </span>http://127.0.0.1:8083/connectors<span class="w"> </span>-d<span class="w"> </span>@demo-datagen.json
 </span></code></pre></div></td></tr></table></div>
 <p>The reply repeats the configuration, with <code>"tasks":[]</code> and <code>"type":"source"</code>. The worker starts the task right after it answers.</p>
-<h2 id="read-its-records">Read Its Records</h2>
+<hr />
+<h2 id="read-the-records-of-the-connector">Read the Records of the Connector</h2>
 <p>The broker creates <code>customers</code> when the connector first writes to it, because automatic topic creation is on by default. This reads the first three records with their keys:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/kafka-connect/commands.sh:read</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1">1</a></span>
 <span class="normal"><a href="#__codelineno-4-2">2</a></span>
@@ -1702,7 +1705,8 @@
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3"></a><span class="w">  </span>--formatter-property<span class="w"> </span>print.key<span class="o">=</span><span class="nb">true</span>
 </span></code></pre></div></td></tr></table></div>
 <p>Each line is a key, a tab and a value such as <code>{"name":"Patrina","visits":"3"}</code>. The names and numbers are random. The consumer ends with <code>Processed a total of 3 messages</code>.</p>
-<h2 id="check-and-remove-it">Check and Remove It</h2>
+<hr />
+<h2 id="check-and-remove-the-connector">Check and Remove the Connector</h2>
 <p>This reads the connector's status, then deletes it:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/kafka-connect/commands.sh:status-remove</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-1">1</a></span>
 <span class="normal"><a href="#__codelineno-5-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>http://127.0.0.1:8083/connectors/demo-datagen/status
@@ -1712,6 +1716,7 @@
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/kafka-connect/commands.sh:logs</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1"></a>docker<span class="w"> </span>logs<span class="w"> </span>--tail<span class="w"> </span><span class="m">40</span><span class="w"> </span>connect
 </span></code></pre></div></td></tr></table></div>
 <p>After the delete, the last lines of the log say that the worker stopped the task of <code>demo-datagen</code>. Kafka UI at <a href="http://127.0.0.1:8086" rel="nofollow"><code>http://127.0.0.1:8086</code></a> lists the registered connectors under Kafka Connect, Connectors. <a href="../iceberg-ingestion/#kafka-connect-sink">Ingest into Iceberg</a> registers a sink connector, the Iceberg sink.</p>
+<hr />
 <h2 id="read-database-changes-with-debezium">Read Database Changes with Debezium</h2>
 <p>Debezium reads each change to a PostgreSQL table and writes it to a topic. The <code>postgres</code> profile is ready for it: PostgreSQL runs with <code>wal_level=logical</code>, and its init script creates the <code>cdc</code> schema and the publication <code>cdc_pub</code>, which covers every table in that schema. Start both profiles:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/kafka-connect/commands.sh:up-postgres</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-7-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>postgres<span class="w"> </span>kafka-lite
@@ -1815,8 +1820,10 @@
 </span><span id="__span-13-11"><a id="__codelineno-13-11" name="__codelineno-13-11"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>kafka<span class="w"> </span>/opt/kafka/bin/kafka-topics.sh<span class="w"> </span>--bootstrap-server<span class="w"> </span>broker-1:19092<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-13-12"><a id="__codelineno-13-12" name="__codelineno-13-12"></a><span class="w">  </span>--delete<span class="w"> </span>--topic<span class="w"> </span>shop.cdc.stock
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, the REST API is <code>http://connect:8083</code>, and connectors reach the brokers at <code>broker-1:19092</code>, the catalog at <code>http://catalog:8181</code> and SeaweedFS at <code>http://seaweed:8333</code>.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace. It holds the configuration above, so it needs no other file:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/kafka-connect/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-14-1"> 1</a></span>
@@ -1890,6 +1897,7 @@
 </span><span id="__span-14-35"><a id="__codelineno-14-35" name="__codelineno-14-35"></a>curl<span class="w"> </span>-s<span class="w"> </span>-X<span class="w"> </span>DELETE<span class="w"> </span>http://127.0.0.1:8083/connectors/demo-datagen
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the reply to the registration, three records, <code>Processed a total of 3 messages</code> and the status with <code>"state":"RUNNING"</code>.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-15-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>kafka-lite<span class="w"> </span>postgres
 </span></code></pre></div></td></tr></table></div>
@@ -1913,6 +1921,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1985,7 +1995,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

@@ -94,7 +94,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#flink-sql-kafka-to-postgresql" class="md-skip">
+        <a href="#flink-sql" class="md-skip">
           Skip to content
         </a>
       
@@ -1571,10 +1571,10 @@
   
 
 
-<h1 id="flink-sql-kafka-to-postgresql">Flink SQL: Kafka to PostgreSQL</h1>
-<p>The <code>flink-lite</code> profile runs a Flink JobManager, one TaskManager and the SQL Gateway. <code>flink-full</code> runs three TaskManagers. Flink's connector jars for Kafka, Avro with the schema registry, JDBC, Iceberg and HTTP come from the shared volume that the <code>deps</code> profile fills. The end-to-end tests run the commands below on every release.</p>
-<p>This guide reads Avro records from Kafka through the Karapace schema registry and writes an aggregate to PostgreSQL over JDBC. It builds on <a href="../kafka/">Kafka</a>, which starts <code>kafka-lite</code> and creates a topic. <a href="../iceberg-ingestion/">Ingest into Iceberg</a> shows Flink writing an Iceberg table, <a href="../rolling-windows/">Rolling Windows</a> computes features over several window sizes, <a href="../flink-patterns/">Patterns</a> finds a sequence of rows, <a href="../flink-python/">Python in Flink SQL</a> adds a function of your own, and <a href="../feast-refresh/#push-features">Feast with Iceberg</a> sends rows to Feast over HTTP.</p>
-<p>Follow the arrows from the TaskManager: it writes Avro records to the <code>orders</code> topic, reads them back and writes the totals to PostgreSQL.</p>
+<h1 id="flink-sql">Flink SQL</h1>
+<p>The <code>flink-lite</code> profile runs a Flink JobManager, one TaskManager and the SQL Gateway. <code>flink-full</code> runs three TaskManagers. Flink's connector jars for Kafka, Avro with the schema registry, JDBC, Iceberg and HTTP come from the shared volume that the <code>deps</code> profile fills.</p>
+<p>This guide reads Avro records from Kafka through the Karapace schema registry and writes an aggregate to PostgreSQL over JDBC. It builds on <a href="../kafka/">Kafka</a>, which starts <code>kafka-lite</code> and creates a topic. <a href="../iceberg-ingestion/">Ingest into Iceberg</a> shows Flink writing an Iceberg table, <a href="../rolling-windows/">Rolling Windows</a> computes features over several window sizes, <a href="../flink-patterns/">Patterns</a> finds a sequence of rows, <a href="../flink-python/">Python in Flink SQL</a> adds a function written in Python, and <a href="../feast-refresh/#push-features">Feast Refresh</a> sends rows to Feast over HTTP.</p>
+<p>The TaskManager writes Avro records to the <code>orders</code> topic, reads them back and writes the totals to PostgreSQL.</p>
 <p><img alt="The SQL client sends statements to the JobManager; the TaskManager writes Avro records to the orders topic, reads them back and writes the totals to PostgreSQL over JDBC; schemas go to Karapace" src="../../assets/diagrams/path-flink-sql.png" /></p>
 <p>Start both profiles:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/flink-sql/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>flink-lite<span class="w"> </span>kafka-lite
@@ -1606,6 +1606,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="create-the-topic-and-the-target-table">Create the Topic and the Target Table</h2>
 <p>This creates the Kafka topic <code>orders</code> and the PostgreSQL table <code>supplier_stats</code> that the job writes to:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/flink-sql/commands.sh:create-topic-table</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span>
@@ -1619,6 +1620,7 @@
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5"></a><span class="s2">  CREATE TABLE supplier_stats (supplier TEXT PRIMARY KEY, orders BIGINT, total DOUBLE PRECISION);"</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The commands print <code>Created topic orders.</code> and <code>CREATE TABLE</code>.</p>
+<hr />
 <h2 id="run-the-sql">Run the SQL</h2>
 <p>Open the SQL client in the JobManager container:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/flink-sql/commands.sh:sql-client</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>flink-jobmanager<span class="w"> </span>/opt/flink/bin/sql-client.sh
@@ -1638,6 +1640,7 @@
 </span></code></pre></div></td></tr></table></div>
 <p>Each statement prints <code>[INFO] Execute statement succeeded.</code> or, for an <code>INSERT</code>, <code>[INFO] Complete execution of the SQL update statement.</code> The first <code>INSERT</code> writes three Avro records to Kafka and registers their schema in Karapace. The second reads them back, groups them by supplier and writes the result to PostgreSQL. <code>scan.bounded.mode</code> set to <code>latest-offset</code> makes the Kafka source stop at the end of the topic, so the batch job finishes. Leave it out and set <code>execution.runtime-mode</code> to <code>streaming</code> for a job that keeps running.</p>
 <p>Right after Kafka starts, Karapace can answer its health check and still time out on a schema write for a short while. If the first <code>INSERT</code> fails on the schema registry, run it again.</p>
+<hr />
 <h2 id="check-the-result">Check the Result</h2>
 <p>Type <code>QUIT;</code> to leave the client, then read the table the job wrote:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/flink-sql/commands.sh:check</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>postgres<span class="w"> </span>psql<span class="w"> </span>-U<span class="w"> </span>user<span class="w"> </span>-d<span class="w"> </span>odctl<span class="w"> </span>-c<span class="w"> </span><span class="s2">"SELECT * FROM supplier_stats ORDER BY supplier"</span>
@@ -1656,8 +1659,10 @@
 <p>The Flink UI at <a href="http://127.0.0.1:8082" rel="nofollow"><code>http://127.0.0.1:8082</code></a> shows the jobs the SQL client submitted.</p>
 <p>The two <code>INSERT</code> statements run as two batch jobs, listed under Completed Jobs.</p>
 <p><img alt="Flink UI with the two finished jobs" class="screenshot" src="../../images/flink-ui.png" /></p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, Flink's REST API is <code>http://jobmanager:8081</code> and the SQL Gateway is <code>http://flink-sql-gateway:8083</code>. In Flink SQL, Kafka is <code>broker-1:19092</code>, Karapace is <code>http://karapace:8081</code> and PostgreSQL is <code>jdbc:postgresql://postgres:5432/odctl</code>. A user-defined function that calls a model server on your machine reads its address from <code>LLM_BASE_URL</code> and the model from <code>LLM_MODEL</code>, which every Flink container has, as <a href="../local-models/">Host Model Access</a> explains.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace. It runs the steps above with a topic and a table of its own for each run, so it can run again:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/flink-sql/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-1"> 1</a></span>
@@ -1723,6 +1728,7 @@
 </span><span id="__span-6-31"><a id="__codelineno-6-31" name="__codelineno-6-31"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>postgres<span class="w"> </span>psql<span class="w"> </span>-U<span class="w"> </span>user<span class="w"> </span>-d<span class="w"> </span>odctl<span class="w"> </span>-c<span class="w"> </span><span class="s2">"SELECT * FROM supplier_stats_</span><span class="nv">$run</span><span class="s2"> ORDER BY supplier"</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the same two rows as Check the Result: <code>a</code> with 2 orders totalling 15, and <code>b</code> with 1 order totalling 7.5.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-7-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>flink-lite<span class="w"> </span>kafka-lite
 </span></code></pre></div></td></tr></table></div>
@@ -1746,6 +1752,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1818,7 +1826,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

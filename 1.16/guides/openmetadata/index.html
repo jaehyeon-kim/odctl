@@ -94,7 +94,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#catalogue-a-database-with-openmetadata" class="md-skip">
+        <a href="#openmetadata" class="md-skip">
           Skip to content
         </a>
       
@@ -1603,8 +1603,8 @@
   
 
 
-<h1 id="catalogue-a-database-with-openmetadata">Catalogue a Database with OpenMetadata</h1>
-<p>A data catalogue lists the databases, tables and columns of an organisation, so people can search them and see who owns each one. The <code>metadata</code> profile runs OpenMetadata, a data catalogue: the server with its UI and REST API, Elasticsearch for search, and an ingestion container. The ingestion container is an Airflow that runs the ingestion pipelines the server deploys, which the OpenMetadata UI calls agents (API path <code>ingestionPipelines</code>). Its own tables are in the <code>omt</code> database on PostgreSQL. The end-to-end tests run the commands below on every release.</p>
+<h1 id="openmetadata">OpenMetadata</h1>
+<p>A data catalogue lists the databases, tables and columns of an organisation, so people can search them and see who owns each one. The <code>metadata</code> profile runs OpenMetadata, a data catalogue: the server with its UI and REST API, Elasticsearch for search, and an ingestion container. The ingestion container is an Airflow that runs the ingestion pipelines the server deploys, which the OpenMetadata UI calls agents (API path <code>ingestionPipelines</code>). Its own tables are in the <code>omt</code> database on PostgreSQL.</p>
 <p>This guide builds on <a href="../../getting-started/">Getting Started</a>. It uses the PostgreSQL that the profile starts as the database to catalogue. The profile also starts <code>storage</code>, SeaweedFS, whose <code>openmetadata</code> bucket holds <a href="../openmetadata-connectors/">custom connectors</a>.</p>
 <p>Start the profile:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/openmetadata/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>metadata
@@ -1659,7 +1659,8 @@
 </tr>
 </tbody>
 </table>
-<p>All four use the password <code>Passw0rd!</code>. The ingestion Airflow takes <code>user</code> and <code>password</code>.</p>
+<p>The ingestion Airflow takes <code>user</code> and <code>password</code>.</p>
+<hr />
 <h2 id="get-a-token">Get a Token</h2>
 <p>The login API takes the password base64-encoded and returns a JWT, a signed token that later requests send in the <code>Authorization</code> header. The password is encoded outside the double quotes, because <code>!</code> inside double quotes starts a history expansion in an interactive shell. This sets <code>TOKEN</code> and <code>AUTH</code> for the next steps, and prints nothing:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/openmetadata/commands.sh:login</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span>
@@ -1674,6 +1675,7 @@
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5"></a><span class="w">  </span><span class="p">|</span><span class="w"> </span>python3<span class="w"> </span>-c<span class="w"> </span><span class="s1">'import json,sys; print(json.load(sys.stdin)["accessToken"])'</span><span class="k">)</span>
 </span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6"></a><span class="nv">AUTH</span><span class="o">=</span><span class="s2">"Authorization: Bearer </span><span class="nv">$TOKEN</span><span class="s2">"</span>
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="register-postgresql-as-a-database-service">Register PostgreSQL as a Database Service</h2>
 <p>PostgreSQL is already running, so it serves as the source. The server reaches it by its container name. This sets <code>SVC</code> to the id of the new service:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/openmetadata/commands.sh:service</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1">1</a></span>
@@ -1700,6 +1702,7 @@
 </span></code></pre></div></td></tr></table></div>
 <p>The last command prints <code>AutoPilot active: true</code>.</p>
 <p><code>openmetadata-init</code> also gives <code>steward@odctl.io</code> and <code>viewer@odctl.io</code> their roles, as <a href="#sign-in-as-the-viewer">Sign In as the Viewer</a> shows. It tries the admin login of a new database first, then the admin logins of earlier releases. When all of them fail, <code>docker logs openmetadata-init</code> shows <code>AutoPilot could not be set</code> and <code>The users' roles could not be set</code>. Its log also shows, for each admin, whether it <code>changed</code> the password, left it <code>unchanged</code>, or found no login that works (<code>not found</code>).</p>
+<hr />
 <h2 id="run-a-metadata-ingestion">Run a Metadata Ingestion</h2>
 <p>Create an agent, deploy it as a DAG into the ingestion Airflow, and trigger it:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/openmetadata/commands.sh:pipeline</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-1">1</a></span>
@@ -1723,6 +1726,7 @@
 </span></code></pre></div></td></tr></table></div>
 <p>The reply is the agent as JSON. The <code>pipelineState</code> of the first entry of <code>pipelineStatuses</code> reaches <code>success</code> when the tables are catalogued. They then appear in the UI under the <code>demo_pg</code> service.</p>
 <p><img alt="OpenMetadata showing the demo_pg service and its omt database" class="screenshot" src="../../images/openmetadata.png" /></p>
+<hr />
 <h2 id="search-the-catalogue">Search the Catalogue</h2>
 <p>Rebuild the search index, then query it:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/openmetadata/commands.sh:search</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-7-1">1</a></span>
@@ -1730,6 +1734,7 @@
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2"></a>curl<span class="w"> </span>-s<span class="w"> </span>-H<span class="w"> </span><span class="s2">"</span><span class="nv">$AUTH</span><span class="s2">"</span><span class="w"> </span><span class="s2">"http://127.0.0.1:8585/api/v1/search/query?q=*&amp;index=table_search_index&amp;size=1"</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The search reply is JSON, and <code>hits.total.value</code> counts the searchable tables. The index fills over a few minutes after the rebuild, and then holds more than 100 tables: OpenMetadata's own tables in the <code>omt</code> database.</p>
+<hr />
 <h2 id="sign-in-as-the-viewer">Sign In as the Viewer</h2>
 <p><code>viewer@odctl.io</code> can read every table but change none. This signs in as the viewer, reads one table of the <code>omt</code> database, and tries to change its description:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/openmetadata/commands.sh:viewer</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-8-1"> 1</a></span>
@@ -1758,6 +1763,7 @@
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>403</code>: the server refuses the change. The same change with a token of <code>steward@odctl.io</code> is accepted. <code>openmetadata-init</code> sets the two users' roles again at every start, so a role given to them in the UI is replaced at the next start. OpenMetadata lets the reviewer of an entity, such as a glossary term, change it before any role is checked, so <code>viewer@odctl.io</code> stays read only as long as nobody names it as a reviewer.</p>
 <p>The server creates both users at start-up, and <code>openmetadata-init</code> gives them their roles once the server answers. On a database where <code>openmetadata-init</code> has not yet set the roles, <code>viewer@odctl.io</code> has the rights every user has, which include editing descriptions and tags. This lasts until <code>openmetadata-init</code> finishes on the first start. When <code>openmetadata-init</code> cannot log in as an admin, it lasts until a start where it can, and <code>docker logs openmetadata-init</code> shows <code>The users' roles could not be set</code>.</p>
+<hr />
 <h2 id="lineage-from-airflow">Lineage from Airflow</h2>
 <p>OpenMetadata receives OpenLineage events at <code>/api/v1/openlineage/lineage</code>, so the <code>airflow</code> profile can report the tables each task reads and writes, as <a href="../lineage/#lineage-from-airflow">Lineage from Airflow</a> does for Marquez. The event names a table as <code>database.schema.table</code>, and OpenMetadata finds the catalogued table whose name ends that way. It adds no table from an event, so an event that names a table the catalogue lacks makes no lineage. Create the DAG's two tables first, empty, in the <code>odctl</code> database:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/openmetadata/commands.sh:lineage-tables</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-9-1">1</a></span>
@@ -1826,6 +1832,7 @@
 </span><span id="__span-13-8"><a id="__codelineno-13-8" name="__codelineno-13-8"></a><span class="s1">print([names.get(e["fromEntity"]) for e in lineage.get("upstreamEdges", [])])'</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>['odctl_pg.odctl.dev.raw_orders']</code>. To remove the example, delete the service <code>odctl_pg</code> as <a href="#remove-the-example">Remove the Example</a> deletes <code>demo_pg</code>, put <code>.odctl/.env.bak</code> back as <code>.odctl/.env</code>, and run <code>odctl recreate airflow</code> so that Airflow stops sending to OpenMetadata. The Airflow steps also leave the DAG file, the connection <code>odctl_postgres</code> and the tables <code>dev.raw_orders</code> and <code>dev.daily_orders</code>. Delete the DAG with <code>docker exec airflow python -c 'import boto3; boto3.client("s3", endpoint_url="http://seaweed:8333").delete_object(Bucket="airflow", Key="dags/lineage_orders.py")'</code>, then run <code>docker exec airflow airflow connections delete odctl_postgres</code> and <code>docker exec postgres psql -U user -d odctl -c 'DROP TABLE dev.raw_orders, dev.daily_orders'</code>.</p>
+<hr />
 <h2 id="features-that-need-no-setting">Features That Need No Setting</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, the API is <code>http://openmetadata-server:8585</code>. These features of OpenMetadata 2.1 work on this profile with no change to its compose file.</p>
 <p>The MCP server is on by default, at <a href="http://127.0.0.1:8585/mcp" rel="nofollow"><code>http://127.0.0.1:8585/mcp</code></a>, and takes the same token as the API (<a href="https://docs.open-metadata.org/v2.1.x/how-to-guides/mcp.md">MCP Server</a>). This lists its tools:</p>
@@ -1861,8 +1868,9 @@
 <li>Server metrics in Prometheus format at <a href="http://127.0.0.1:8586/prometheus" rel="nofollow"><code>http://127.0.0.1:8586/prometheus</code></a>, on the admin port (<a href="https://docs.open-metadata.org/v2.1.x/deployment/metrics.md">Prometheus Metrics</a>).</li>
 <li>OpenLineage events from other tools, such as Flink, at <code>/api/v1/openlineage/lineage</code>, as in <a href="#lineage-from-airflow">Lineage from Airflow</a>.</li>
 </ul>
+<hr />
 <h2 id="remove-the-example">Remove the Example</h2>
-<p>This deletes the services with their agents and the tables they catalogued, and the connector of <a href="../openmetadata-connectors/">Add a Connector to OpenMetadata</a>. The container removes the file from <code>/opt/airflow/connectors</code> within about 15 seconds:</p>
+<p>This deletes the services with their agents and the tables they catalogued, and the connector of <a href="../openmetadata-connectors/">OpenMetadata Connectors</a>. The container removes the file from <code>/opt/airflow/connectors</code> within about 15 seconds:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/openmetadata/commands.sh:remove</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-15-1">1</a></span>
 <span class="normal"><a href="#__codelineno-15-2">2</a></span>
 <span class="normal"><a href="#__codelineno-15-3">3</a></span>
@@ -1881,8 +1889,9 @@
 </span><span id="__span-15-8"><a id="__codelineno-15-8" name="__codelineno-15-8"></a><span class="s1">    Bucket="openmetadata", Key="connectors/demo_connector.py")</span>
 </span><span id="__span-15-9"><a id="__codelineno-15-9" name="__codelineno-15-9"></a><span class="s1">'</span>
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
-<p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace and <code>demo_connector.py</code>, the file of <a href="../openmetadata-connectors/#write-the-connector">Add a Connector to OpenMetadata</a>. It runs the steps above and of that guide except signing in as the viewer, turning on AutoPilot, changing the connector, the lineage from Airflow and the list of MCP tools. It waits where a step needs time, and removes both services and the uploaded connector at the end. It prints <code>autopilot active: False</code>, the state of each ingestion, <code>custom table: orders</code>, the number of searchable tables, and <code>removed demo_pg and demo_connector</code>:</p>
+<p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace and <code>demo_connector.py</code>, the file of <a href="../openmetadata-connectors/#write-the-connector">OpenMetadata Connectors</a>. It runs the steps above and of that guide except signing in as the viewer, turning on AutoPilot, changing the connector, the lineage from Airflow and the list of MCP tools. It waits where a step needs time, and removes both services and the uploaded connector at the end. It prints <code>autopilot active: False</code>, the state of each ingestion, <code>custom table: orders</code>, the number of searchable tables, and <code>removed demo_pg and demo_connector</code>:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/openmetadata/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-16-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-16-2"> 2</a></span>
 <span class="normal"><a href="#__codelineno-16-3"> 3</a></span>
@@ -1965,8 +1974,8 @@
 </span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3"></a><span class="c1"># service and runs a metadata ingestion of the omt database. Then it uploads a</span>
 </span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4"></a><span class="c1"># custom connector, runs its agent, reads its table, counts the searchable</span>
 </span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5"></a><span class="c1"># tables and removes both services and the connector again. Run it in the folder</span>
-</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6"></a><span class="c1"># that holds .odctl and demo_connector.py, the file of the guide Add a</span>
-</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7"></a><span class="c1"># Connector to OpenMetadata.</span>
+</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6"></a><span class="c1"># that holds .odctl and demo_connector.py, the file of the guide</span>
+</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7"></a><span class="c1"># OpenMetadata Connectors.</span>
 </span><span id="__span-16-8"><a id="__codelineno-16-8" name="__codelineno-16-8"></a><span class="nb">set</span><span class="w"> </span>-euo<span class="w"> </span>pipefail
 </span><span id="__span-16-9"><a id="__codelineno-16-9" name="__codelineno-16-9"></a>
 </span><span id="__span-16-10"><a id="__codelineno-16-10" name="__codelineno-16-10"></a>odctl<span class="w"> </span>up<span class="w"> </span>metadata
@@ -2040,6 +2049,7 @@
 </span><span id="__span-16-78"><a id="__codelineno-16-78" name="__codelineno-16-78"></a><span class="nb">echo</span><span class="w"> </span><span class="s2">"removed demo_pg and demo_connector"</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The searchable tables number more than 100, and the whole run takes several minutes.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-17-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>metadata<span class="w"> </span>airflow
 </span></code></pre></div></td></tr></table></div>
@@ -2063,6 +2073,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -2135,7 +2147,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

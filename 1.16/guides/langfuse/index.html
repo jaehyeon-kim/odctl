@@ -94,7 +94,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#tracing-llm-apps-with-langfuse" class="md-skip">
+        <a href="#langfuse" class="md-skip">
           Skip to content
         </a>
       
@@ -1246,10 +1246,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#read-it-back" class="md-nav__link">
+  <a href="#read-the-trace" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Read It Back
+        Read the Trace
       
     </span>
   </a>
@@ -1698,10 +1698,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#read-it-back" class="md-nav__link">
+  <a href="#read-the-trace" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Read It Back
+        Read the Trace
       
     </span>
   </a>
@@ -1783,7 +1783,7 @@
   
 
 
-<h1 id="tracing-llm-apps-with-langfuse">Tracing LLM Apps with Langfuse</h1>
+<h1 id="langfuse">Langfuse</h1>
 <p>The <code>langfuse</code> profile runs Langfuse, which traces and evaluates applications built on LLMs (large language models) and agents. An application sends Langfuse one trace for each request: the record of what it did to answer, such as a call to a model. OpenTelemetry is an open standard for traces, metrics and logs; it calls each step of a trace a span. Langfuse stores each span it receives as an observation.</p>
 <p>The profile runs Langfuse 4. It has <code>langfuse-web</code>, which serves the UI and receives traces, and <code>langfuse-worker</code>, which processes them. Both use odctl's PostgreSQL, SeaweedFS, Valkey and <code>ch-lite</code> (ClickHouse), which <code>odctl up</code> starts first. An application sends traces over OTLP, the protocol that the <a href="../telemetry/">Telemetry guide</a> describes.</p>
 <p>This guide builds on <a href="../../getting-started/">Getting Started</a>. The Send to Telemetry Too section also builds on the <a href="../telemetry/">Telemetry guide</a>. Run the commands in the folder that holds your <code>.odctl</code> workspace. Start the profile:</p>
@@ -1819,21 +1819,23 @@
 </tr>
 </tbody>
 </table>
-<p>Three facts about the profile:</p>
+<p>Limits of the profile:</p>
 <ul>
 <li>It starts <code>ch-lite</code>, whose two ClickHouse servers have a limit of 4 GB each, set by <code>mem_limit</code> in <code>.odctl/compose-analytics.yml</code>.</li>
 <li>Langfuse needs its databases in UTC, so keep <code>TZ</code> in <code>.odctl/.env</code> at its default, <code>UTC</code>.</li>
 <li><code>ch-lite</code> and <code>ch-full</code> use the same container names, so stop <code>ch-full</code> with <code>odctl down ch-full</code> before <code>odctl up langfuse</code>.</li>
 </ul>
-<p>PostgreSQL reads <code>TZ</code> only when it creates its data folder, as <a href="../customise/">Change the Stack's Settings</a> explains.</p>
+<p>PostgreSQL reads <code>TZ</code> only when it creates its data folder, as <a href="../customise/">Stack Settings</a> explains.</p>
 <p>A trace takes this path. <code>langfuse-web</code> writes each event it receives to SeaweedFS and puts a reference on a Valkey queue. <code>langfuse-worker</code> takes the reference, reads the event and writes it to ClickHouse:</p>
 <p><img alt="An application sends OTLP to langfuse-web, which writes the event to seaweed and queues it in valkey; langfuse-worker takes it from the queue, reads the event and writes to ch-11; langfuse-web keeps users, projects and keys in postgres" src="../../assets/diagrams/path-langfuse.png" /></p>
 <p><code>langfuse-web</code> keeps users, projects and keys in the <code>langfuse</code> database on PostgreSQL. ClickHouse holds the traces in its own <code>langfuse</code> database. The worker has no host port, because only <code>langfuse-web</code> receives requests.</p>
 <p>The Playground and LLM-as-a-judge evaluations call a model through an LLM connection. The profile lists <code>host.docker.internal</code> in <code>LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST</code>, so a connection may point at a model server on your machine, as <a href="../local-models/#use-the-model-in-langfuse">Use the Model in Langfuse</a> shows.</p>
+<hr />
 <h2 id="log-in">Log In</h2>
 <p>Open <a href="http://127.0.0.1:3005" rel="nofollow"><code>http://127.0.0.1:3005</code></a> and sign in as <code>user@odctl.io</code> with the password <code>password</code>. <code>langfuse-web</code> creates this user, the project <code>odctl</code> and its two keys when it first starts. Once you have sent the trace in the next section, the Tracing page lists it, and the trace opens like this:</p>
 <p><img alt="Langfuse trace view with the observations answer-question and model-call" class="screenshot" src="../../images/langfuse.png" /></p>
 <p>The tree on the left lists the two observations of the trace. The panel on the right shows the input and output of the one you select.</p>
+<hr />
 <h2 id="send-a-trace">Send a Trace</h2>
 <p>This script sends one trace with the OpenTelemetry SDK for Python, the library that creates spans and exports them over OTLP. A question and its answer make one trace of two observations: the root <code>answer-question</code>, and its child <code>model-call</code>. odctl runs no model, so a fixed answer stands in for the model call. Save the script as <code>send.py</code>:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/langfuse/steps.py:send</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1"> 1</a></span>
@@ -1925,7 +1927,8 @@
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1"></a>532ec9ccb17361a9cdd312a414119ade
 </span></code></pre></div></td></tr></table></div>
 <p>The exporter sends each span to the OTLP endpoint with Basic auth: an <code>Authorization</code> header that holds <code>Basic</code> and the base64 text of the public key, a colon and the secret key. The header <code>x-langfuse-ingestion-version</code> with the value <code>4</code> makes Langfuse 4 show the data at once. Without it, Langfuse 4 can show the data up to 10 minutes late. The attributes <code>langfuse.observation.input</code> and <code>langfuse.observation.output</code> become the input and output of an observation. A span with the attribute <code>gen_ai.request.model</code> becomes a generation, which is the kind of observation Langfuse uses for a call to a model.</p>
-<h2 id="read-it-back">Read It Back</h2>
+<hr />
+<h2 id="read-the-trace">Read the Trace</h2>
 <p>Langfuse 4 answers <code>GET /api/public/traces</code> with 404, so this reads the trace with the observations API, version 2. Set <code>TRACE_ID</code> to the ID the script printed, such as <code>TRACE_ID=532ec9ccb17361a9cdd312a414119ade</code>, then run the command from the same terminal:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/langfuse/commands.sh:read</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1">1</a></span>
 <span class="normal"><a href="#__codelineno-4-2">2</a></span>
@@ -1940,6 +1943,7 @@
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2"></a>model-call GENERATION
 </span></code></pre></div></td></tr></table></div>
 <p>The trace has two observations. The root <code>answer-question</code> is a span, and <code>model-call</code> is a generation. <code>langfuse-worker</code> writes a trace to ClickHouse a moment after <code>langfuse-web</code> receives it, so an empty answer means the trace has not arrived yet. Run the command again after a few seconds.</p>
+<hr />
 <h2 id="send-to-telemetry-too">Send to Telemetry Too</h2>
 <p>With <code>odctl up telemetry</code> running, the same application can send each trace to Langfuse and to the telemetry collector. Add these lines to the end of <code>send.py</code>. They add a second span processor with an exporter that sends to the collector, and then send another trace:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/langfuse/steps.py:telemetry</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-1">1</a></span>
@@ -1962,13 +1966,15 @@
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-8-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1"></a>200
 </span></code></pre></div></td></tr></table></div>
 <p>The read command above returns the same two observations for this ID, so the trace is in both places. Tempo can answer 404 for a few seconds after the script ends.</p>
+<hr />
 <h2 id="connect-an-ai-assistant">Connect an AI Assistant</h2>
 <p>Langfuse serves an MCP endpoint, with tools for observations, scores, prompts, datasets and evaluators. It takes the project's keys, as the API does. This adds it to Claude Code:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/langfuse/commands.sh:mcp-add</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-9-1">1</a></span>
 <span class="normal"><a href="#__codelineno-9-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1"></a>claude<span class="w"> </span>mcp<span class="w"> </span>add<span class="w"> </span>--transport<span class="w"> </span>http<span class="w"> </span>langfuse<span class="w"> </span>http://127.0.0.1:3005/api/public/mcp<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2"></a><span class="w">  </span>--header<span class="w"> </span><span class="s2">"Authorization: Basic </span><span class="k">$(</span><span class="nb">printf</span><span class="w"> </span><span class="s1">'pk-lf-odctl:sk-lf-odctl'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>base64<span class="k">)</span><span class="s2">"</span>
 </span></code></pre></div></td></tr></table></div>
-<p>Another assistant needs the same address and header with the Streamable HTTP transport. Some tools create, change or delete records of the project, so let your assistant ask before it calls one of them. <a href="../../ai/service-access/">APIs, CLIs and MCP Servers</a> lists every service's.</p>
+<p>Another assistant needs the same address and header with the Streamable HTTP transport. Some tools create, change or delete records of the project, so set the assistant to ask before it calls one of them. <a href="../../ai/service-access/">APIs, CLIs and MCP</a> lists every service's.</p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, send OTLP to <code>http://langfuse-web:3000/api/public/otel</code>, with the same keys and header. The container sends to port 3000, which <code>langfuse-web</code> listens on, and not to the host port 3005.</p>
 <p>This command sends an empty batch from a container on the network:</p>
@@ -1986,6 +1992,7 @@
 </span></code></pre></div></td></tr></table></div>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-11-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1"></a>200
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.py</code>. It sends one trace and asks the observations API until both observations are there. Start the profile first, then run it with the same <code>uv run</code> command as above, ending in <code>python example.py</code>:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/langfuse/example.py</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-12-1"> 1</a></span>
@@ -2093,6 +2100,7 @@
 <p>It prints the trace ID and the number of observations Langfuse returned for it:</p>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-13-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1"></a>trace 731b2cf2f10d39660f7e4bb75ff472eb has 2 observations
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-14-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>langfuse<span class="w"> </span>telemetry
 </span></code></pre></div></td></tr></table></div>
@@ -2116,6 +2124,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -2188,7 +2198,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

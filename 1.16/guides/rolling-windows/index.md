@@ -1,6 +1,6 @@
-# Rolling Windows in Flink SQL
+# Rolling Windows
 
-A feature such as the sum of a card's payments over the last 10 minutes and the last hour needs one rolling window for each size. A rolling window, or `OVER` window in SQL, aggregates the rows of a key that fall within a time range before each new row. Flink SQL refuses two different `OVER` windows in one streaming query, so this guide shows the two ways around it. The end-to-end tests run the SQL below on every release.
+A rolling window, an `OVER` window in SQL, aggregates the rows of a key that fall within a time range before each new row. Flink SQL refuses two different `OVER` windows in one streaming query. This guide computes a sum over 10 minutes and one over 1 hour in two ways: with one statement for each window size, and with nested windows in one statement.
 
 This guide builds on [Flink SQL](https://jaehyeon.me/odctl/latest/guides/flink-sql/index.md), which opens the SQL client and writes to PostgreSQL over JDBC. It needs only `flink-lite`, which starts PostgreSQL through the catalog:
 
@@ -13,6 +13,8 @@ The endpoints are those of [Flink SQL](https://jaehyeon.me/odctl/latest/guides/f
 ```bash
 docker exec -it flink-jobmanager /opt/flink/bin/sql-client.sh
 ```
+
+______________________________________________________________________
 
 ## One Query Cannot Hold Two Windows
 
@@ -32,6 +34,8 @@ The client prints `[ERROR] Could not execute SQL statement.` with this reason:
 ```text
 org.apache.flink.table.api.TableException: Over Agg: Unsupported use of OVER windows. All aggregates must be computed on the same window. please re-check the over window statement.
 ```
+
+______________________________________________________________________
 
 ## One Statement for Each Window Size
 
@@ -72,6 +76,8 @@ Each table holds 20 rows, one for each payment:
 ```
 
 The cost is one job for each window size, each reading the source again, and one table for each size that a reader has to join on the key. With four sizes that is four jobs.
+
+______________________________________________________________________
 
 ## Nested Windows in One Statement
 
@@ -116,9 +122,13 @@ Each of the 20 rows holds both sums:
 
 One job reads the source once and writes one row for each payment, with a column for each size, so a reader looks up one row instead of joining tables. Each further size adds one level of nesting.
 
+______________________________________________________________________
+
 ## From Another Container
 
 Inside the [`odctl` network](https://jaehyeon.me/odctl/latest/how-it-works/#how-you-reach-a-service), the addresses are those of [Flink SQL](https://jaehyeon.me/odctl/latest/guides/flink-sql/#from-another-container): Flink's REST API is `http://jobmanager:8081` and PostgreSQL is `jdbc:postgresql://postgres:5432/odctl`.
+
+______________________________________________________________________
 
 ## Runnable Example
 
@@ -153,6 +163,8 @@ docker exec postgres psql -U user -d odctl -c "
 ```
 
 It prints `rows_10m` and `rows_1h` as `20` and `20`.
+
+______________________________________________________________________
 
 ## Clean Up
 

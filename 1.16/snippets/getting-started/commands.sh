@@ -4,11 +4,13 @@
 # kafka-lite case. The e2e workflow itself starts each profile with up and stops
 # it with down and down-all.
 
-# --8<-- [start:install]
+# --8<-- [start:install-uv]
 uv tool install odctl
-# or
+# --8<-- [end:install-uv]
+
+# --8<-- [start:install-pipx]
 pipx install odctl
-# --8<-- [end:install]
+# --8<-- [end:install-pipx]
 
 # --8<-- [start:init]
 odctl init

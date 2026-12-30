@@ -399,10 +399,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#look-before-you-start" class="md-nav__link">
+  <a href="#preview-a-profile" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Look Before You Start
+        Preview a Profile
       
     </span>
   </a>
@@ -874,10 +874,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#look-before-you-start" class="md-nav__link">
+  <a href="#preview-a-profile" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Look Before You Start
+        Preview a Profile
       
     </span>
   </a>
@@ -971,8 +971,9 @@
 
 
 <h1 id="everyday-commands">Everyday Commands</h1>
-<p>This page shows the commands you use once a stack runs: look at a profile before you start it, read its state and its logs, restart it and stop it. It continues with <code>kafka-lite</code> from <a href="../getting-started/">Getting Started</a>. The <a href="../cli/">CLI Reference</a> lists every option.</p>
-<h2 id="look-before-you-start">Look Before You Start</h2>
+<p>This page runs the commands that preview, inspect, restart and stop a profile, on <code>kafka-lite</code> from <a href="../getting-started/">Getting Started</a>. The <a href="../cli/">CLI Reference</a> lists every option.</p>
+<hr />
+<h2 id="preview-a-profile">Preview a Profile</h2>
 <p>This lists each profile with its services and host ports:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:list-details</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>list<span class="w"> </span>-d
 </span></code></pre></div></td></tr></table></div>
@@ -984,6 +985,7 @@
 </span></code></pre></div></td></tr></table></div>
 <p>The dry run prints which compose files and profiles it would start:</p>
 <p><img alt="odctl up kafka-lite --dry-run output" class="screenshot" src="../images/odctl-dry-run.png" /></p>
+<hr />
 <h2 id="see-the-state">See the State</h2>
 <p>This prints the installed CLI version and whether Docker is reachable:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:info</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1"></a>odctl<span class="w"> </span>info
@@ -992,6 +994,7 @@
 <p>This lists every container odctl manages, from every profile, including one-shot containers that have finished, such as <code>odctl-init-deps</code>:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:ps-all</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-4-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1"></a>odctl<span class="w"> </span>ps<span class="w"> </span>--all
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="read-the-logs">Read the Logs</h2>
 <p>This prints the last three log lines of one service, <code>connect</code>:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:logs</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1"></a>odctl<span class="w"> </span>logs<span class="w"> </span>kafka-lite<span class="w"> </span>-s<span class="w"> </span>connect<span class="w"> </span>-n<span class="w"> </span><span class="m">3</span>
@@ -1000,11 +1003,13 @@
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:logs-time</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1"></a>odctl<span class="w"> </span>logs<span class="w"> </span>kafka-lite<span class="w"> </span>-s<span class="w"> </span>connect<span class="w"> </span>--since<span class="w"> </span>10m<span class="w"> </span>--until<span class="w"> </span>1s<span class="w"> </span>-t<span class="w"> </span>-n<span class="w"> </span><span class="m">2</span>
 </span></code></pre></div></td></tr></table></div>
 <p><code>--since</code> and <code>--until</code> each take a time such as <code>2026-10-24T05:00:00</code> or a duration before now such as <code>10m</code>.</p>
+<hr />
 <h2 id="restart-a-profile">Restart a Profile</h2>
 <p>This restarts the profile's containers and keeps them, with their data:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:restart</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-7-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1"></a>odctl<span class="w"> </span>restart<span class="w"> </span>kafka-lite
 </span></code></pre></div></td></tr></table></div>
-<p>It prints <code>Restarting containers...</code> and <code>Restart complete.</code> A restart does not apply an edit to a compose file or <code>.env</code>. <code>odctl recreate</code> replaces the containers to apply one, as <a href="../guides/customise/">Change the Stack's Settings</a> shows. <code>odctl pull</code> downloads a profile's images before you start it, as <a href="../how-it-works/#which-images-run">Which Images Run</a> shows.</p>
+<p>It prints <code>Restarting containers...</code> and <code>Restart complete.</code> A restart does not apply an edit to a compose file or <code>.env</code>. <code>odctl recreate</code> replaces the containers to apply one, as <a href="../guides/customise/">Stack Settings</a> shows. <code>odctl pull</code> downloads a profile's images before you start it, as <a href="../how-it-works/#which-images-run">Which Images Run</a> shows.</p>
+<hr />
 <h2 id="preview-a-stop">Preview a Stop</h2>
 <p>This prints what <code>odctl down</code> would stop, without stopping anything:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:down-dry-run</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-8-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>kafka-lite<span class="w"> </span>--dry-run
@@ -1033,6 +1038,7 @@
 </span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10"></a>  └─ 🗑  Remove Volume: odctl-shared-deps
 </span></code></pre></div></td></tr></table></div>
 <p><code>kafka-lite</code> has no named volume of its own, and no other profile has a container, so the only named volume listed is the shared jar volume <code>odctl-shared-deps</code>. The dry run reads each container's volumes from Docker, so <code>connect</code> and <code>kafka</code> show their three unnamed volumes each, and a container with none, such as <code>karapace</code>, gets no line. Without Docker the dry run cannot count them, and says so. <code>odctl down --volumes</code> removes the shared jar volume with the last profile, and the unnamed volumes with their containers, as <a href="../how-it-works/#where-data-lives">Where Data Lives</a> explains.</p>
+<hr />
 <h2 id="stop-everything">Stop Everything</h2>
 <p><code>odctl down</code> with a name leaves the profiles it depends on in place, as <a href="../how-it-works/#which-containers-a-command-touches">Which Containers a Command Touches</a> explains. This stops every profile and also removes the named volumes, such as the shared jar volume <code>odctl-shared-deps</code>. It asks <code>Are you sure?</code> first, and stops only after you answer <code>y</code>:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:down-all</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-11-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>--all<span class="w"> </span>--volumes
@@ -1040,8 +1046,9 @@
 <p>In a script, <code>--yes</code> answers the prompt:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:down-all-yes</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-12-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>--all<span class="w"> </span>--volumes<span class="w"> </span>--yes
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="json-for-scripts">JSON for Scripts</h2>
-<p><code>list</code>, <code>explain</code>, <code>ps</code> and <code>info</code> print JSON with <code>--json</code>, which a script or an AI assistant reads more easily than a table. odctl prints the JSON on standard output and every warning on standard error, so a pipe receives only the JSON. <a href="../json-output/">JSON Output</a> lists the keys of each command. The outputs below are cut where they show <code>...</code>.</p>
+<p><code>list</code>, <code>explain</code>, <code>ps</code> and <code>info</code> print JSON with <code>--json</code>. odctl prints the JSON on standard output and every warning on standard error, so a pipe receives only the JSON. <a href="../json-output/">JSON Output</a> lists the keys of each command. The outputs below are cut where they show <code>...</code>.</p>
 <p><code>list</code> gives one object for each profile, and <code>starts</code> lists the profiles that <code>odctl up</code> starts:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/getting-started/commands.sh:list-json</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-13-1">1</a></span>
 <span class="normal"><a href="#__codelineno-13-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1"></a><span class="c1"># Print only kafka-lite; the full output lists every profile.</span>
@@ -1141,6 +1148,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1213,7 +1222,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>

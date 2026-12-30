@@ -1031,7 +1031,7 @@
   <a href="#use-your-own-repository" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Use Your Own Repository
+        Replace the Bundled Repository
       
     </span>
   </a>
@@ -1819,7 +1819,7 @@
   <a href="#use-your-own-repository" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Use Your Own Repository
+        Replace the Bundled Repository
       
     </span>
   </a>
@@ -1896,8 +1896,8 @@
 
 
 <h1 id="feast-with-iceberg">Feast with Iceberg</h1>
-<p>Feast is a feature store: it keeps the definitions of a model's input features and serves their values. The offline store holds the history of each feature, for training. The online store holds each entity's latest value, for serving a prediction quickly. Materialising copies values from the offline store to the online store. The <code>feast</code> profile runs the Feast UI, the online feature server, a registry server and a second feature server for vector search, which <a href="../feast-vector-retrieval/#serve-vectors-from-the-stack">Vector Retrieval with Feast</a> covers. Feast stores no feature values of its own. Feature definitions live in a SQL registry in PostgreSQL, offline values come from Iceberg tables through the REST catalog, and online values are served from Valkey. You run <code>feast apply</code> and the other client commands from your own environment. The end-to-end tests run the steps below on every release.</p>
-<p>This guide builds on <a href="../iceberg-ingestion/">Ingest into Iceberg</a>, which writes Iceberg tables through the catalog. <a href="../feast-refresh/">Keep Feast Features Fresh</a> follows it with the schedule and the push. Follow the arrows from the <code>feast</code> CLI on the left: definitions go to the registry, and values go from Iceberg to Valkey. An Airflow DAG at the bottom centre also materialises into Valkey, on a schedule. A client at the bottom right can also push a value through the feature server into Valkey.</p>
+<p>Feast is a feature store: it keeps the definitions of a model's input features and serves their values. The offline store holds the history of each feature, for training. The online store holds each entity's latest value, for serving a prediction quickly. Materialising copies values from the offline store to the online store. The <code>feast</code> profile runs the Feast UI, the online feature server, a registry server and a second feature server for vector search, which <a href="../feast-vector-retrieval/#serve-vectors-from-the-stack">Feast Vector Retrieval</a> covers. Feast stores no feature values of its own. Feature definitions live in a SQL registry in PostgreSQL, offline values come from Iceberg tables through the REST catalog, and online values are served from Valkey. You run <code>feast apply</code> and the other client commands from your own environment.</p>
+<p>This guide builds on <a href="../iceberg-ingestion/">Ingest into Iceberg</a>, which writes Iceberg tables through the catalog. <a href="../feast-refresh/">Feast Refresh</a> follows it with the schedule and the push. The <code>feast</code> CLI writes definitions to the registry and copies values from Iceberg to Valkey. An Airflow DAG also materialises into Valkey on a schedule, and a client can push a value through the feature server into Valkey.</p>
 <p><img alt="The feast CLI writes definitions to the registry in PostgreSQL, reads offline values from Iceberg and materialises them into Valkey; an Airflow DAG also materialises into Valkey; the Feast UI and feature server load the repository from SeaweedFS and the feature server reads and writes Valkey; a client pushes values to the feature server's /push route" src="../../assets/diagrams/path-feast.png" /></p>
 <p>The Feast client needs Python 3.11 or newer. Start the profile and install the client, with the extras that read Iceberg, PostgreSQL and Valkey:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/feast-iceberg/commands.sh:install</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span>
@@ -1942,6 +1942,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="point-the-clients-at-the-stack">Point the Clients at the Stack</h2>
 <p>PyIceberg, which Feast uses to read Iceberg, takes its catalog settings from the environment. Run these in the shell where you run the next steps:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/feast-iceberg/commands.sh:catalog-env</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span>
@@ -1960,6 +1961,7 @@
 </span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7"></a><span class="nb">export</span><span class="w"> </span><span class="nv">PYICEBERG_CATALOG__ODCTL__S3__PATH_STYLE_ACCESS</span><span class="o">=</span><span class="nb">true</span>
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8"></a><span class="nb">export</span><span class="w"> </span><span class="nv">PYICEBERG_CATALOG__ODCTL__S3__REGION</span><span class="o">=</span>us-east-1
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="create-an-iceberg-table">Create an Iceberg Table</h2>
 <p>Save this code as <code>create_table.py</code> and run it with <code>python create_table.py</code>. It creates <code>demo.driver_stats</code> if it does not exist and writes one hour-old row for each of two drivers:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/feast-iceberg/steps.py:create-table</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1"> 1</a></span>
@@ -1996,6 +1998,7 @@
 </span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16"></a>    <span class="s2">"conv_rate"</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.75</span><span class="p">],</span>
 </span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17"></a><span class="p">},</span> <span class="n">schema</span><span class="o">=</span><span class="n">schema</span><span class="p">))</span>
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="define-the-feature-repository">Define the Feature Repository</h2>
 <p>A feature repository is a folder of configuration and definitions. Save this file as <code>feature_repo/feature_store.yaml</code>. It names the registry, the offline store and the online store:</p>
 <div class="language-yaml highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/feast-iceberg/feature_repo/feature_store.yaml</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1"> 1</a></span>
@@ -2054,6 +2057,7 @@
 </span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16"></a><span class="p">)</span>
 </span></code></pre></div></td></tr></table></div>
 <p>Pass <code>catalog_name="odctl"</code>, so that PyIceberg reads the <code>PYICEBERG_CATALOG__ODCTL__*</code> variables. Pass <code>warehouse=""</code>, so that PyIceberg takes the warehouse from <code>PYICEBERG_CATALOG__ODCTL__WAREHOUSE</code>. The source has no <code>endpoint</code>, so the registry stores no catalog address, and PyIceberg takes it from <code>PYICEBERG_CATALOG__ODCTL__URI</code>. Each program that reads the registry therefore uses its own address: <a href="http://127.0.0.1:8181" rel="nofollow"><code>http://127.0.0.1:8181</code></a> in your shell and <code>http://catalog:8181</code> in the Airflow container, set today in <code>x-airflow-common</code> of <code>.odctl/compose-orch.yml</code>, where an edit can change it. The entity names its <code>value_type</code>, so that <code>apply</code> need not read the table to find the type of <code>driver_id</code>.</p>
+<hr />
 <h2 id="register-and-materialise">Register and Materialise</h2>
 <p>Run these from the folder that holds <code>feature_repo</code>. <code>apply</code> writes the definitions to the registry, and <code>materialize-incremental</code> copies the latest values into Valkey. <code>--skip-source-validation</code> stops <code>apply</code> from checking the Iceberg source with Feast's own catalog client, which would need the catalog address that the source leaves out:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/feast-iceberg/commands.sh:apply-materialize</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-1">1</a></span>
@@ -2061,6 +2065,7 @@
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2"></a>feast<span class="w"> </span>-c<span class="w"> </span>feature_repo<span class="w"> </span>materialize-incremental<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>date<span class="w"> </span>-u<span class="w"> </span>+%Y-%m-%dT%H:%M:%S<span class="k">)</span><span class="s2">"</span>
 </span></code></pre></div></td></tr></table></div>
 <p><code>apply</code> prints <code>Applying changes for project demo</code> and <code>Deploying infrastructure for driver_stats</code>, and <code>materialize-incremental</code> names the feature view and the time range it copied.</p>
+<hr />
 <h2 id="read-the-features">Read the Features</h2>
 <p><code>FeatureStore(repo_path="feature_repo").get_historical_features(...)</code> takes a point-in-time join from Iceberg through DuckDB, for training. This reads the materialised values from Valkey instead, as a model server would:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/feast-iceberg/steps.py:read</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-1">1</a></span>
@@ -2079,8 +2084,8 @@
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}</code>. Driver 1001 reads <code>0.6000000238418579</code> instead if you ran <code>append.py</code> and the DAG in <a href="../feast-refresh/#materialise-on-a-schedule">Materialise on a Schedule</a>.</p>
 <h3 id="through-trino-for-large-tables">Through Trino for Large Tables</h3>
-<p>The DuckDB offline store copies the whole Iceberg table into the memory of the process that calls <code>get_historical_features</code>, with no column selection and no filter (<code>ibis.memtable(table.scan().to_arrow())</code> in Feast's <code>duckdb.py</code>). The Airflow container has 3 GiB of memory, and Docker lets it use the same amount again as swap, when the host has swap. In it, one read of a table with an id, a time and ten double columns finished at 32 million rows (2.8 GB of Parquet), and was killed for memory at 40 million rows.</p>
-<p>Feast's Trino offline store runs the point-in-time join as SQL in Trino, over the same Iceberg tables. The calling process receives only the joined rows. DuckDB stays the default. Switch a repository to Trino when its tables approach that size. Start the <code>trino</code> profile and add the <code>trino</code> extra to the client:</p>
+<p>The DuckDB offline store copies the whole Iceberg table into the memory of the process that calls <code>get_historical_features</code>, with no column selection and no filter. The Airflow container has 3 GiB of memory, and Docker lets it use the same amount again as swap, when the host has swap. A read of a table of tens of millions of rows can therefore be stopped for memory.</p>
+<p>Feast's Trino offline store runs the point-in-time join as SQL in Trino, over the same Iceberg tables. The calling process receives only the joined rows. DuckDB stays the default. Switch a repository to Trino when its tables approach tens of millions of rows. Start the <code>trino</code> profile and add the <code>trino</code> extra to the client:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/feast-iceberg/commands.sh:trino-install</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-7-1">1</a></span>
 <span class="normal"><a href="#__codelineno-7-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>trino
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"feast[trino]==0.69.0"</span>
@@ -2186,9 +2191,10 @@
 </span><span id="__span-11-14"><a id="__codelineno-11-14" name="__codelineno-11-14"></a><span class="nb">print</span><span class="p">(</span><span class="n">hist</span><span class="p">[[</span><span class="s2">"driver_id"</span><span class="p">,</span> <span class="s2">"conv_rate"</span><span class="p">]]</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(</span><span class="s2">"list"</span><span class="p">))</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}</code>, or <code>0.6000000238418579</code> for driver 1001 after <code>append.py</code>. Without <code>TZ=UTC</code>, on a machine whose zone is ahead of UTC, it prints <code>nan</code> for both: Trino reads each entity time as local time, so the entity rows fall before the feature rows. Set <code>TZ</code> the same way in an Airflow task that reads through Trino.</p>
-<p>Feast sends the entity rows to Trino as one <code>INSERT ... VALUES</code> statement. Trino refuses a statement longer than its <code>query.max-length</code>, 1,000,000 characters by default, so odctl's <code>trino/config.properties</code> raises it to Trino's maximum. Reads of 1 to 115,000 entity rows returned the same values as the DuckDB read. The Airflow image has the <code>trino</code> extra, so a task builds the same store with <code>host: trino</code>.</p>
+<p>Feast sends the entity rows to Trino as one <code>INSERT ... VALUES</code> statement. Trino refuses a statement longer than its <code>query.max-length</code>, 1,000,000 characters by default, so odctl's <code>trino/config.properties</code> raises it to Trino's maximum. The Airflow image has the <code>trino</code> extra, so a task builds the same store with <code>host: trino</code>.</p>
+<hr />
 <h2 id="serve-from-the-stack">Serve from the Stack</h2>
-<p>The UI at <a href="http://127.0.0.1:8890" rel="nofollow"><code>http://127.0.0.1:8890</code></a>, the online feature server at <a href="http://127.0.0.1:6566" rel="nofollow"><code>http://127.0.0.1:6566</code></a> and the registry server load a repository of their own. It is bundled with odctl, its project is <code>odctl</code> and not the <code>demo</code> of the steps above, and it has no feature views yet. This section adds yours to it. <a href="#use-your-own-repository">Use Your Own Repository</a> replaces it instead.</p>
+<p>The UI at <a href="http://127.0.0.1:8890" rel="nofollow"><code>http://127.0.0.1:8890</code></a>, the online feature server at <a href="http://127.0.0.1:6566" rel="nofollow"><code>http://127.0.0.1:6566</code></a> and the registry server load a repository of their own. It is bundled with odctl, its project is <code>odctl</code> and not the <code>demo</code> of the steps above, and it has no feature views yet. The next steps add a feature view to it. <a href="#use-your-own-repository">Replace the Bundled Repository</a> replaces it instead.</p>
 <p>odctl's Feast image has the Iceberg and MLflow extras, so <code>feast-serve</code> can read the Iceberg table itself and materialise it, with no client on the host. Copy the definitions from <a href="#define-the-feature-repository">Define the Feature Repository</a> into the container and apply them there:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/feast-iceberg/commands.sh:serve-apply</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-12-1">1</a></span>
 <span class="normal"><a href="#__codelineno-12-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1"></a>docker<span class="w"> </span>cp<span class="w"> </span>feature_repo/definitions.py<span class="w"> </span>feast-serve:/tmp/feature_repo/definitions.py
@@ -2215,7 +2221,7 @@
 </span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"features": ["driver_stats:conv_rate"], "entities": {"driver_id": [1001, 1002]}}'</span>
 </span></code></pre></div></td></tr></table></div>
 <p>The answer holds <code>0.5</code> and <code>0.75</code> for <code>conv_rate</code>. Driver 1001 reads <code>0.6000000238418579</code> instead if you ran <code>append.py</code> in <a href="../feast-refresh/#materialise-on-a-schedule">Materialise on a Schedule</a>.</p>
-<p>The bundled <code>feature_store.yaml</code> turns on Feast's MLflow integration, with <code>tracking_uri: http://mlflow:5000</code> and <code>ui_url: http://127.0.0.1:5004</code>. With <code>odctl up mlflow</code> running, the UI's MLflow page lists the MLflow runs that read features of project <code>odctl</code>, and links each one to the MLflow UI. A feature read inside an active MLflow run is logged to that run; outside one, Feast logs nothing. The page lists only the runs in the MLflow experiment named after the project, so set it with <code>mlflow.set_experiment("odctl")</code> before the run (<code>get_mlflow_runs</code> in <code>feast/ui_server.py</code> at Feast 0.69.0). Each feature view's own page also names the runs that read it. This one is the <code>driver_pushed</code> view of <a href="../feast-refresh/#push-features">Push Features</a>:</p>
+<p>The bundled <code>feature_store.yaml</code> turns on Feast's MLflow integration, with <code>tracking_uri: http://mlflow:5000</code> and <code>ui_url: http://127.0.0.1:5004</code>. With <code>odctl up mlflow</code> running, the UI's MLflow page lists the MLflow runs that read features of project <code>odctl</code>, and links each one to the MLflow UI. A feature read inside an active MLflow run is logged to that run; outside one, Feast logs nothing. The page lists only the runs in the MLflow experiment named after the project, so set it with <code>mlflow.set_experiment("odctl")</code> before the run. Each feature view's own page also names the runs that read it. This one is the <code>driver_pushed</code> view of <a href="../feast-refresh/#push-features">Push Features</a>:</p>
 <p><img alt="Feast UI showing the MLflow training runs that read the driver_pushed feature view" class="screenshot" src="../../images/feast-ui-mlflow.png" /></p>
 <p><code>feast-registry</code> serves the registry over gRPC at <code>127.0.0.1:6571</code>, so a client can read the definitions with no login to the PostgreSQL database. The client needs Feast's <code>remote</code> extra:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/feast-iceberg/commands.sh:registry-install</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-15-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"feast[remote]==0.69.0"</span>
@@ -2248,8 +2254,8 @@
 </span><span id="__span-16-13"><a id="__codelineno-16-13" name="__codelineno-16-13"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">view</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>driver_stats</code>, and also <code>driver_pushed</code> once you have run <a href="../feast-refresh/#push-features">Push Features</a>. The registry server caches the registry for up to a minute, so a view applied just before can take that long to appear.</p>
-<h3 id="use-your-own-repository">Use Your Own Repository</h3>
-<p>A repository in <code>s3://feast/repo</code> replaces the bundled one. It needs container addresses in its <code>feature_store.yaml</code>, so start from the bundled file, name your project in it and upload it with your definitions:</p>
+<h3 id="use-your-own-repository">Replace the Bundled Repository</h3>
+<p>A repository in <code>s3://feast/repo</code> replaces the bundled one. It needs container addresses in its <code>feature_store.yaml</code>, so start from the bundled file, set the project name in it and upload it with the definitions:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/feast-iceberg/commands.sh:repo-upload</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-17-1">1</a></span>
 <span class="normal"><a href="#__codelineno-17-2">2</a></span>
 <span class="normal"><a href="#__codelineno-17-3">3</a></span>
@@ -2282,6 +2288,7 @@
 </span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6"></a><span class="s1">for key in sorted(keys, key=lambda key: key.endswith("feature_store.yaml")):</span>
 </span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7"></a><span class="s1">    s3.delete_object(Bucket="feast", Key=key)'</span>
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="connect-an-mcp-client">Connect an MCP Client</h2>
 <p>MCP, the Model Context Protocol, lets an AI agent discover and call the tools of a server. <code>feast-serve</code> serves an MCP endpoint at <a href="http://127.0.0.1:6566/mcp" rel="nofollow"><code>http://127.0.0.1:6566/mcp</code></a>, and each route of the feature server is a tool. The bundled repository sets <code>mcp_transport: http</code>, which is Streamable HTTP: the client sends each request as an HTTP POST to the one <code>/mcp</code> address. The MCP specification of 2025-03-26 put it in place of HTTP with server-sent events. odctl does not install an MCP client, so install the Python one in your environment:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/feast-iceberg/commands.sh:mcp-install</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-19-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"mcp&gt;=1.24,&lt;2"</span>
@@ -2352,8 +2359,10 @@
 </span><span id="__span-20-32"><a id="__codelineno-20-32" name="__codelineno-20-32"></a>    <span class="k">raise</span> <span class="ne">SystemExit</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the name of each tool, such as <code>push_push_post</code>, which is the route function, its path and its HTTP method, and then the value as <code>[0.8999999761581421]</code>. It prints <code>[0.699999988079071]</code> if you pushed over HTTP only.</p>
+<hr />
 <h2 id="from-another-container">From Another Container</h2>
 <p>Inside the <a href="../../how-it-works/#how-you-reach-a-service"><code>odctl</code> network</a>, the feature server is <code>http://feast-serve:6566</code> and the registry server is <code>feast-registry:6570</code>. A repository for the services uses <code>postgres:5432</code> for the registry and <code>valkey:6379</code> for the online store, and its Iceberg source names no address. A Trino offline store uses <code>host: trino</code>.</p>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>Save this file as <code>example.sh</code> and run it with <code>bash example.sh</code> in the folder that holds your <code>.odctl</code> workspace, in an environment with the Feast and MCP clients installed as above. It writes the repository files into <code>feature_repo</code> in that folder, and appends two rows to <code>demo.driver_stats</code> on each run:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/feast-iceberg/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-21-1">  1</a></span>
@@ -2703,6 +2712,7 @@
 </span><span id="__span-21-173"><a id="__codelineno-21-173" name="__codelineno-21-173"></a><span class="s">PY</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints <code>{'driver_id': [1001, 1002], 'conv_rate': [0.5, 0.75]}</code>, the status <code>200</code> of the HTTP push and the feature server's answer with <code>0.8999999761581421</code>. Then it prints the name of each MCP tool and the value <code>[0.8999999761581421]</code>.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-22-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>feast<span class="w"> </span>trino<span class="w"> </span>flink-lite
 </span></code></pre></div></td></tr></table></div>
@@ -2726,6 +2736,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -2798,7 +2810,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

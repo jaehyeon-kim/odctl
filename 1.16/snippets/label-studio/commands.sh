@@ -1,4 +1,6 @@
 # Commands of the Label Studio guide. Each section is copied into the guide page.
+# The project section keeps $text in single quotes, because Label Studio fills it in.
+# shellcheck disable=SC2016
 
 # --8<-- [start:up]
 odctl up label-studio
@@ -7,10 +9,8 @@ odctl up label-studio
 # --8<-- [start:project]
 # A project that labels each request 1 or 0, the two scores the driver model
 # gives. It prints the project ID. $text names each task's text field, which
-# Label Studio fills in, so it stays in single quotes. The shellcheck line tells
-# the repository's shell linter that this is intended.
+# Label Studio fills in, so it stays in single quotes.
 TOKEN=odctl-label-studio-token
-# shellcheck disable=SC2016
 PROJECT_ID=$(curl -s -X POST http://127.0.0.1:8088/api/projects \
   -H "Authorization: Token $TOKEN" -H "Content-Type: application/json" \
   -d '{"title": "Driver requests", "label_config": "<View><Text name=\"text\" value=\"$text\"/><Choices name=\"label\" toName=\"text\"><Choice value=\"1\"/><Choice value=\"0\"/></Choices></View>"}' \

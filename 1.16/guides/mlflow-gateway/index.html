@@ -94,7 +94,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#mlflows-ai-gateway" class="md-skip">
+        <a href="#mlflow-ai-gateway" class="md-skip">
           Skip to content
         </a>
       
@@ -1673,12 +1673,39 @@
   
 
 
-<h1 id="mlflows-ai-gateway">MLflow's AI Gateway</h1>
+<h1 id="mlflow-ai-gateway">MLflow AI Gateway</h1>
 <p>The AI Gateway in the <code>mlflow</code> server sends requests to model providers through endpoints that you create, so an application needs neither the provider's address nor its key. This guide sets a budget for it and calls a model on your machine through it.</p>
-<p>It builds on <a href="../mlflow/">MLflow Tracking and Model Serving</a>: start the <code>mlflow</code> profile and install the client as that guide shows.</p>
+<p>It builds on <a href="../mlflow/">MLflow</a>: start the <code>mlflow</code> profile and install the client as that guide shows.</p>
+<hr />
 <h2 id="share-a-budget-across-workers">Share a Budget Across Workers</h2>
-<p>A budget policy sets an amount the gateway may spend in a time window. With the action <code>REJECT</code>, the gateway refuses calls once the spend passes it; with <code>ALERT</code>, which the example below uses, it only sends a webhook. The spend counts only the calls to endpoints with usage tracking on (<code>usage_tracking=True</code> when the endpoint is created), because MLflow computes each call's cost from its trace (<code>mlflow/gateway/budget.py</code> and <code>tracing_utils.py</code> at v3.18.0). A call to a model whose price MLflow does not know, such as most models on your machine, adds nothing to the spend, so a budget never stops it. The <code>mlflow</code> service keeps the spend in Valkey (<code>MLFLOW_GATEWAY_BUDGET_REDIS_URL</code>), so the server's two workers count against one budget, and <code>odctl up mlflow</code> starts <code>valkey</code> with it. Every gateway call reads the budget, so while Valkey is down every gateway call fails. Valkey also holds the list of policies and each policy, so a new policy applies in both workers at once. Each worker also keeps its own copy of the policies it has loaded, and reloads that copy every 600 seconds (<code>MLFLOW_GATEWAY_BUDGET_REFRESH_INTERVAL</code> in <code>mlflow/environment_variables.py</code>; <code>_policy_cache</code> in <code>mlflow/gateway/budget_tracker/redis.py</code>, both at v3.18.0). A changed policy, such as <code>ALERT</code> changed to <code>REJECT</code>, therefore applies at once in the worker that took the change, and can take up to ten minutes in the other.</p>
-<p>This creates a policy of 10 USD a day and lists the current windows. MLflow 3.18.0 has no public client method for the gateway, so the code uses the tracking store, as MLflow's own assistant does:</p>
+<p>A budget policy sets an amount that the gateway may spend in a time window. Its action says what happens once the spend passes the amount:</p>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>REJECT</code></td>
+<td>the gateway refuses calls</td>
+</tr>
+<tr>
+<td><code>ALERT</code>, which the example below uses</td>
+<td>the gateway sends a webhook and still answers calls</td>
+</tr>
+</tbody>
+</table>
+<p>These rules hold for every policy:</p>
+<ul>
+<li><strong>Calls that count:</strong> only calls to an endpoint created with <code>usage_tracking=True</code>, because MLflow computes each call's cost from its trace.</li>
+<li><strong>Models with no known price:</strong> a call adds nothing to the spend, so a budget never stops it. Most models on your machine are of this kind.</li>
+<li><strong>Where the spend is kept:</strong> in Valkey (<code>MLFLOW_GATEWAY_BUDGET_REDIS_URL</code>), so the server's two workers count against one budget. <code>odctl up mlflow</code> starts <code>valkey</code> with it. While Valkey is down, every gateway call fails.</li>
+<li><strong>New policy:</strong> it applies in both workers at once.</li>
+<li><strong>Changed policy:</strong> a change, such as <code>ALERT</code> to <code>REJECT</code>, applies at once in the worker that took it. The other worker reloads its policies every 600 seconds (<code>MLFLOW_GATEWAY_BUDGET_REFRESH_INTERVAL</code>), so there it can take up to ten minutes.</li>
+</ul>
+<p>This creates a policy of 10 USD a day and lists the current windows. MLflow 3.18.0 has no public client method for the gateway, so the code uses the tracking store:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/mlflow/steps.py:budget</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-0-2"> 2</a></span>
 <span class="normal"><a href="#__codelineno-0-3"> 3</a></span>
@@ -1727,11 +1754,12 @@
 </span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23"></a><span class="p">)</span><span class="o">.</span><span class="n">json</span><span class="p">()</span>
 </span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24"></a><span class="nb">print</span><span class="p">(</span><span class="n">windows</span><span class="p">)</span>
 </span></code></pre></div></td></tr></table></div>
-<p>It prints the policy ID, then a window for it whose <code>current_spend</code> is 0, or the cost of the tracked gateway calls already made in the window, which MLflow adds from their traces (<code>maybe_refresh_budget_policies</code> in <code>mlflow/gateway/budget.py</code>). The window lives in Valkey, under keys that start with <code>mlflow:budget:</code>:</p>
+<p>It prints the policy ID, then a window for it whose <code>current_spend</code> is 0, or the cost of the tracked gateway calls already made in the window, which MLflow adds from their traces. The window lives in Valkey, under keys that start with <code>mlflow:budget:</code>:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/mlflow/commands.sh:budget-keys</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span>
 <span class="normal"><a href="#__codelineno-1-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1"></a>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>valkey<span class="w"> </span>valkey-cli<span class="w"> </span>--no-auth-warning<span class="w"> </span>-u<span class="w"> </span>redis://user:password@localhost:6379<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2"></a><span class="w">  </span>--scan<span class="w"> </span>--pattern<span class="w"> </span><span class="s1">'mlflow:budget:*'</span>
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="call-a-model-on-the-host">Call a Model on the Host</h2>
 <p>The gateway refuses a provider address on <code>http</code> or on a private address by default. The <code>mlflow</code> service sets <code>MLFLOW_GATEWAY_API_BASE_ALLOWED_SCHEMES=http,https</code> and <code>MLFLOW_GATEWAY_API_BASE_ALLOW_PRIVATE_IPS=true</code>, so an endpoint can call a model server on your machine at <code>LLM_BASE_URL</code>, such as Ollama at <code>http://host.docker.internal:11434/v1</code>. <a href="../local-models/">Host Model Access</a> says how to make the server reachable from the containers on each platform.</p>
 <p>This creates a secret, a model definition and an endpoint named <code>host-llm</code> for the model in <code>LLM_MODEL</code>, then sends one chat request through the endpoint. The script runs on your machine, which does not read <code>.odctl/.env</code>, so export <code>LLM_BASE_URL</code> and <code>LLM_MODEL</code> with the values you set there before you run it. <code>LLM_MODEL</code> has no default; an unset <code>LLM_BASE_URL</code> means Ollama on the host:</p>
@@ -1822,6 +1850,7 @@
 </span><span id="__span-2-43"><a id="__codelineno-2-43" name="__codelineno-2-43"></a><span class="nb">print</span><span class="p">(</span><span class="n">reply</span><span class="p">[</span><span class="s2">"choices"</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s2">"message"</span><span class="p">][</span><span class="s2">"content"</span><span class="p">])</span>
 </span></code></pre></div></td></tr></table></div>
 <p>It prints the model's reply. The names are unique, so a second run fails at <code>create_gateway_secret</code>; delete the endpoint, the model definition and the secret in the UI's AI Gateway page first. For another model, change <code>model_name</code>. Ollama ignores the API key, so the secret holds a placeholder.</p>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-3-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>mlflow
 </span></code></pre></div></td></tr></table></div>
@@ -1848,6 +1877,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1920,7 +1951,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

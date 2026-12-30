@@ -94,7 +94,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#agent-chat-with-ag-ui-kit" class="md-skip">
+        <a href="#agent-chat" class="md-skip">
           Skip to content
         </a>
       
@@ -1263,10 +1263,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#connect-your-own-agent" class="md-nav__link">
+  <a href="#connect-an-agent" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Connect Your Own Agent
+        Connect an Agent
       
     </span>
   </a>
@@ -1676,10 +1676,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#connect-your-own-agent" class="md-nav__link">
+  <a href="#connect-an-agent" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Connect Your Own Agent
+        Connect an Agent
       
     </span>
   </a>
@@ -1761,9 +1761,9 @@
   
 
 
-<h1 id="agent-chat-with-ag-ui-kit">Agent Chat with ag-ui-kit</h1>
-<p>An agent is a program that lets a language model call tools, such as a database query. <a href="https://github.com/jaehyeon-kim/ag-ui-kit">ag-ui-kit</a> gives an agent a web chat. The chat works with any agent that speaks <a href="https://docs.ag-ui.com/">AG-UI</a>, an open protocol between an agent and its user interface. Pydantic AI, LangGraph, CrewAI, Google ADK and other agent frameworks support it.</p>
-<p>The <code>ag-ui-kit</code> profile runs two containers and starts one other profile, <code>deps</code>, which creates the <code>odctl</code> network:</p>
+<h1 id="agent-chat">Agent Chat</h1>
+<p>The <code>ag-ui-kit</code> profile runs the web chat of <a href="https://github.com/jaehyeon-kim/ag-ui-kit">ag-ui-kit</a> for any agent that speaks <a href="https://docs.ag-ui.com/">AG-UI</a>, an open protocol between an agent and its user interface. An agent is a program that lets a language model call tools, such as a database query. Pydantic AI, LangGraph, CrewAI, Google ADK and other agent frameworks support AG-UI.</p>
+<p>The profile runs two containers and starts one other profile, <code>deps</code>, which creates the <code>odctl</code> network:</p>
 <table>
 <thead>
 <tr>
@@ -1782,7 +1782,7 @@
 </tr>
 </tbody>
 </table>
-<p><img alt="A browser opens the web chat ag-ui-kit on port 8091, which sends each message to the agent that AG_UI_KIT_AGENT names: the example agent shop-assistant or an agent of your own; the chat keeps the conversations in the volume ag-ui-kit-data" src="../../assets/diagrams/path-ag-ui-kit.png" /></p>
+<p><img alt="A browser opens the web chat ag-ui-kit on port 8091, which sends each message to the agent that AG_UI_KIT_AGENT names: the example agent shop-assistant or another agent; the chat keeps the conversations in the volume ag-ui-kit-data" src="../../assets/diagrams/path-ag-ui-kit.png" /></p>
 <p>This guide builds on <a href="../../getting-started/">Getting Started</a> and <a href="../local-models/">Host Model Access</a>. Run the commands in the folder that holds your <code>.odctl</code> workspace. Start the profile:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ag-ui-kit/commands.sh:up</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1"></a>odctl<span class="w"> </span>up<span class="w"> </span>ag-ui-kit
 </span></code></pre></div></td></tr></table></div>
@@ -1808,6 +1808,7 @@
 </tr>
 </tbody>
 </table>
+<hr />
 <h2 id="chat-with-the-example-agent">Chat with the Example Agent</h2>
 <p>The example agent needs a model that can call tools. Without one, it answers which setting is missing. <code>LLM_MODEL</code> in <code>.odctl/.env</code> names the model, and <code>LLM_BASE_URL</code> the server, which is Ollama on your machine unless you change it. This uses <code>qwen3:4b</code>, which <code>ollama pull qwen3:4b</code> downloads:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ag-ui-kit/commands.sh:model</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-1-1">1</a></span>
@@ -1817,7 +1818,8 @@
 <p>Open <a href="http://127.0.0.1:8091" rel="nofollow"><code>http://127.0.0.1:8091</code></a>, log in as <code>user</code> with the password <code>password</code>, and send "Which orders are late? Cancel order 1042.". The agent lists the orders, and asks before it cancels one:</p>
 <p><img alt="The web chat: the agent listed the orders, and asks with the buttons Approve and Deny before it cancels order 1042" class="screenshot" src="../../images/ag-ui-kit.png" /></p>
 <p>A small model can answer wrongly or leave out a step. A larger one is more reliable.</p>
-<h2 id="connect-your-own-agent">Connect Your Own Agent</h2>
+<hr />
+<h2 id="connect-an-agent">Connect an Agent</h2>
 <p>Save this agent as <code>agent.py</code>. It uses Pydantic AI, and its one tool lists the databases of odctl's PostgreSQL:</p>
 <div class="language-python highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ag-ui-kit/agent.py</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-2-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-2-2"> 2</a></span>
@@ -1918,8 +1920,9 @@
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2"></a>odctl<span class="w"> </span>recreate<span class="w"> </span>ag-ui-kit
 </span></code></pre></div></td></tr></table></div>
 <p>Ask "Which databases are there?". The agent calls its tool and names them, such as <code>odctl</code> and <code>airflow</code>.</p>
-<p>On Linux, set <code>ODCTL_HOST_GATEWAY</code> to <code>true</code> first, as <a href="../local-models/#set-it-up-for-your-platform">Host Model Access</a> describes. The agent listens on <code>0.0.0.0</code>, so other computers on your network can reach it too. Keep your firewall closed to port 8000 if that matters.</p>
+<p>On Linux, set <code>ODCTL_HOST_GATEWAY</code> to <code>true</code> first, as <a href="../local-models/#settings-by-platform">Host Model Access</a> describes. The agent listens on <code>0.0.0.0</code>, so other computers on your network can reach it too. Keep your firewall closed to port 8000 if that matters.</p>
 <p>Empty <code>AG_UI_KIT_AGENT</code> again to go back to the example agent.</p>
+<hr />
 <h2 id="change-the-look-the-login-and-the-headers">Change the Look, the Login and the Headers</h2>
 <p>ag-ui-kit reads its settings from variables, and the profile sets the ones above. Add others under <code>environment</code> of the service <code>ag-ui-kit</code> in <code>.odctl/compose-aieng.yml</code>:</p>
 <table>
@@ -1960,7 +1963,7 @@
 </tr>
 </tbody>
 </table>
-<p>This example gives the chat a title and a colour, and sends a token to your agent. You can also make the change in an editor:</p>
+<p>This example gives the chat a title and a colour, and sends a token to the agent. You can also make the change in an editor:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ag-ui-kit/commands.sh:settings</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-5-1"> 1</a></span>
 <span class="normal"><a href="#__codelineno-5-2"> 2</a></span>
 <span class="normal"><a href="#__codelineno-5-3"> 3</a></span>
@@ -1988,6 +1991,7 @@
 </span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13"></a>odctl<span class="w"> </span>recreate<span class="w"> </span>ag-ui-kit
 </span></code></pre></div></td></tr></table></div>
 <p>A file, such as a logo or the list of users, has to be mounted into the container: add a line such as <code>- ./users.txt:/run/users.txt:ro</code> under <code>volumes</code>, with the path beginning at <code>.odctl</code>.</p>
+<hr />
 <h2 id="keep-and-remove-conversations">Keep and Remove Conversations</h2>
 <p>The list on the left of the chat holds your earlier conversations. They are in the volume <code>ag-ui-kit-data</code>, so they stay when the containers are replaced:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ag-ui-kit/commands.sh:keep</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-6-1">1</a></span>
@@ -2001,11 +2005,13 @@
 <span class="normal"><a href="#__codelineno-7-2">2</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1"></a><span class="c1"># Removes the containers and the volume with the conversations.</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2"></a>odctl<span class="w"> </span>down<span class="w"> </span>ag-ui-kit<span class="w"> </span>--volumes
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="choose-the-version">Choose the Version</h2>
 <p><code>AG_UI_KIT_VERSION</code> works as <code>DESFLOW_VERSION</code> does for desflow. While it is empty, <code>odctl up</code>, <code>odctl pull</code> and <code>odctl recreate</code> use the newest release, whose number they read from PyPI. A version in <code>.odctl/.env</code> or in the shell fixes it. The first version with an image is 0.4.0. <a href="../desflow/#choose-the-version">Choose the Version</a> in the desflow guide describes what happens when PyPI does not answer.</p>
 <p>This shows the image that one version would run, without starting it:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ag-ui-kit/commands.sh:version</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-8-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1"></a><span class="nv">AG_UI_KIT_VERSION</span><span class="o">=</span><span class="m">0</span>.4.0<span class="w"> </span>odctl<span class="w"> </span>explain<span class="w"> </span>ag-ui-kit<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>jaehyeon-kim/ag-ui-kit
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="runnable-example">Runnable Example</h2>
 <p>The image also holds the Python package, so a script can talk to the agent without a browser. Save this file as <code>example.sh</code>, start the profile, and run it with <code>bash example.sh</code>:</p>
 <div class="language-bash highlight"><table class="highlighttable"><tr><th colspan="2" class="filename"><span class="filename">docs/snippets/ag-ui-kit/example.sh</span></th></tr><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-9-1"> 1</a></span>
@@ -2047,6 +2053,7 @@
 <p>It prints the agent's answer. Without a model, the answer of the example agent starts like this:</p>
 <div class="language-text highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-10-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1"></a>I have no language model yet. Set `LLM_MODEL` to the name of a model, such as `qwen3:4b`
 </span></code></pre></div></td></tr></table></div>
+<hr />
 <h2 id="clean-up">Clean Up</h2>
 <div class="language-bash highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-11-1">1</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1"></a>odctl<span class="w"> </span>down<span class="w"> </span>ag-ui-kit
 </span></code></pre></div></td></tr></table></div>
@@ -2070,6 +2077,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -2142,7 +2151,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>

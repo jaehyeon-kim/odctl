@@ -1,5 +1,7 @@
 # Metadata and Lineage
 
+______________________________________________________________________
+
 ## OpenMetadata
 
 Profiles: `metadata`. Stack `metadata`, defined in `compose-metadata.yml`.
@@ -33,6 +35,8 @@ Depends on: `postgres`, `storage`. `odctl up metadata` also starts: `deps`, `pos
 | `openmetadata-server`    | `docker.getcollate.io/openmetadata/server:2.1.1`      | `8585:8585`, `8586:8586` | `2g`         |
 | `openmetadata-ingestion` | `docker.getcollate.io/openmetadata/ingestion:2.1.1`   | `8087:8080`              | `1500m`      |
 | `openmetadata-init`      | `docker.getcollate.io/openmetadata/ingestion:2.1.1`   | none                     | `64m`        |
+
+______________________________________________________________________
 
 ## Marquez
 

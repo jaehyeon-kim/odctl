@@ -663,7 +663,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../guides/mcp-server/" class="md-nav__link">
+      <a href="mcp-server/" class="md-nav__link">
         
   
   
@@ -913,7 +913,6 @@
 
 <h1 id="ai-assistants">AI Assistants</h1>
 <p>An AI coding assistant can start and use an odctl stack when it has three things: the rules for choosing profiles and reaching their services, odctl's commands as tools it can call, and odctl's documentation as text. This section describes each and how to install them.</p>
-<p>The parts relate as follows:</p>
 <table>
 <thead>
 <tr>
@@ -931,7 +930,7 @@
 <tr>
 <td>MCP server</td>
 <td><code>odctl mcp</code>, which offers odctl's commands to an MCP client as tools; MCP, the Model Context Protocol, is the standard an assistant uses to call a tool</td>
-<td><a href="../guides/mcp-server/">MCP Server</a></td>
+<td><a href="mcp-server/">MCP Server</a></td>
 </tr>
 <tr>
 <td>Plugin</td>
@@ -945,8 +944,9 @@
 </tr>
 </tbody>
 </table>
-<p>These parts are about odctl itself. <a href="service-access/">APIs, CLIs and MCP Servers</a> lists how an assistant reaches the services that odctl runs, such as Kafka, ClickHouse and Langfuse.</p>
+<p>These parts are about odctl itself. <a href="service-access/">APIs, CLIs and MCP</a> lists how an assistant reaches the services that odctl runs, such as Kafka, ClickHouse and Langfuse.</p>
 <p>The plugin is a package of the skill and the MCP server. It starts the MCP server read-only, so the assistant can list, explain, inspect and read logs, and cannot run <code>up</code> or <code>down</code>. Install the skill without the plugin when your tool has no plugin support, and set up the MCP server by hand to allow <code>up</code> and <code>down</code>. The plugin does not install odctl, and its MCP server needs the <code>mcp</code> extra: see <a href="plugin/#before-you-install">Before You Install</a>.</p>
+<hr />
 <h2 id="documentation-as-text">Documentation as Text</h2>
 <p>The site publishes two files built from the sidebar:</p>
 <ul>
@@ -976,6 +976,8 @@
             </div>
           
           
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
 <script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
         </div>
         
@@ -1048,7 +1050,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.code.select", "content.tabs.link", "navigation.footer", "navigation.indexes", "navigation.prune", "search.suggest", "search.highlight", "search.share"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
       <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
