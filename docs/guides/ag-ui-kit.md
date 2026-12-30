@@ -23,11 +23,13 @@ odctl up ag-ui-kit desflow-lite
 
 Each example is a full app with data that [desflow](desflow.md) generates:
 
-| Example | Who uses it | What it shows |
-| --- | --- | --- |
-| Support Desk | a customer of an online shop | orders, returns and refunds, with the orders beside the chat |
-| Warehouse Operations | the manager of a warehouse | simulated days that show how many people it needs |
-| Delivery Dispatch | a dispatcher of parcel vans | the routes of five vans on a map |
+| Example | Who uses it | What it shows | A message to send |
+| --- | --- | --- | --- |
+| [Support Desk](https://jaehyeon.me/ag-ui-kit/latest/examples/support-desk/) | a customer of an online shop | orders, returns and refunds, with the orders beside the chat | "Where is my order?" |
+| [Warehouse Operations](https://jaehyeon.me/ag-ui-kit/latest/examples/warehouse-operations/) | the manager of a warehouse | simulated days that show how many people it needs | "Orders wait too long. Would a third packer help?" |
+| [Delivery Dispatch](https://jaehyeon.me/ag-ui-kit/latest/examples/delivery-dispatch/) | a dispatcher of parcel vans | the routes of five vans on a map | "Van 3 broke down. Who can take its stops?" |
+
+The page of each example has more messages to send, and explains its code.
 
 The examples use the model `qwen3.5:4b` of [Ollama](https://ollama.com/) on your machine, which needs no key:
 
