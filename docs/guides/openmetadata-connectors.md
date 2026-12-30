@@ -1,10 +1,12 @@
-# Add a Connector to OpenMetadata
+# OpenMetadata Connectors
 
-This guide adds a system that OpenMetadata has no connector for to its catalogue, with one Python file.
+A custom connector is a Python class that reports databases, schemas and tables from a system OpenMetadata has no connector for. This guide writes one in one file, uploads it and runs its agent.
 
-It builds on [Catalogue a Database with OpenMetadata](openmetadata.md): start the `metadata` profile and set `AUTH` there, as [Get a Token](openmetadata.md#get-a-token) shows. The [Runnable Example](openmetadata.md#runnable-example) of that guide also runs the steps of this one.
+It builds on [OpenMetadata](openmetadata.md): start the `metadata` profile and set `AUTH` there, as [Get a Token](openmetadata.md#get-a-token) shows. The [Runnable Example](openmetadata.md#runnable-example) of that guide also runs the steps of this one.
 
-A custom connector is a Python class that reports databases, schemas and tables from a system OpenMetadata has no connector for. The ingestion container copies every file under `s3://openmetadata/connectors` into `/opt/airflow/connectors`, which is on its `PYTHONPATH`, so an agent can import a module or a package from there. [How It Works](../how-it-works.md#where-data-lives) compares the three profiles that read code from a bucket. A connector module must not have the name of an installed package such as `metadata` or `airflow`, because the connectors folder comes before the installed packages on the Python path.
+The ingestion container copies every file under `s3://openmetadata/connectors` into `/opt/airflow/connectors`, which is on its `PYTHONPATH`, so an agent can import a module or a package from there. [How It Works](../how-it-works.md#where-data-lives) compares the three profiles that read code from a bucket. A connector module must not have the name of an installed package such as `metadata` or `airflow`, because the connectors folder comes before the installed packages on the Python path.
+
+---
 
 ## Write the Connector
 
@@ -75,7 +77,9 @@ class DemoSource(Source):
         pass
 ```
 
-## Upload It
+---
+
+## Upload the Connector
 
 Upload it from the folder that holds the file. The command runs boto3 inside the ingestion container, which has the S3 settings, and reaches SeaweedFS at `http://seaweed:8333`, its S3 address inside the `odctl` network. It prints nothing:
 
@@ -93,7 +97,9 @@ The container checks S3 every 15 seconds and copies the file within about 15 sec
 docker exec openmetadata-ingestion ls /opt/airflow/connectors
 ```
 
-## Run Its Agent
+---
+
+## Run the Agent
 
 Create the service and its agent through the API, as [Register PostgreSQL as a Database Service](openmetadata.md#register-postgresql-as-a-database-service) does, with the same `AUTH`. The service is of type `CustomDatabase`, and `sourcePythonClass` names the module and the class. This sets `SVC` to the id of the new service:
 
@@ -134,7 +140,9 @@ The reply is the table `orders` with its columns `id` and `amount`. The UI shows
 
 ![OpenMetadata showing the orders table of the demo_connector service](../images/openmetadata-custom.png){ .screenshot }
 
-## Change It
+---
+
+## Change the Connector
 
 A change to the connector needs no restart. Rename the table in the file:
 
@@ -161,7 +169,9 @@ curl -s -H "$AUTH" \
   "http://127.0.0.1:8585/api/v1/tables/name/demo_connector.demo_db.public.orders_v2"
 ```
 
-## Install a Package It Imports
+---
+
+## Install Extra Python Packages
 
 `_METADATA_PIP_DEPS` in `.odctl/.env` installs extra Python packages in the `openmetadata-ingestion` container, for a connector that imports them:
 
@@ -172,6 +182,8 @@ docker exec openmetadata-ingestion python -c "import dateparser; print(dateparse
 ```
 
 The last command prints `1.4.3`. [Install Extra Python Packages](customise.md#install-extra-python-packages) says when the packages are installed again.
+
+---
 
 ## Clean Up
 

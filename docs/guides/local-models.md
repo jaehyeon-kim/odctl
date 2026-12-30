@@ -1,10 +1,12 @@
 # Host Model Access
 
-A language model can run on your machine, outside Docker, in a server such as Ollama, LM Studio or llama.cpp's server. The services of the stack that run your code or call a model reach that server at `host.docker.internal`, and read its address from `LLM_BASE_URL`. The model server stays on the host because containers on macOS cannot use the Mac's GPU, and GPU access in containers differs by platform. Any server with an OpenAI-compatible API works. The end-to-end tests run the commands below on every release, against a small stand-in server on the runner.
+A language model can run on your machine, outside Docker, in a server such as Ollama, LM Studio or llama.cpp's server. The services of the stack that run your code or call a model reach that server at `host.docker.internal`, and read its address from `LLM_BASE_URL`. The model server stays on the host because containers on macOS cannot use the Mac's GPU, and GPU access in containers differs by platform. Any server with an OpenAI-compatible API works.
 
 This guide builds on [Getting Started](../getting-started.md).
 
 ![The airflow, spark, flink, mlflow, langfuse, trino and metabase containers on the odctl network call the model server on the host at LLM_BASE_URL through host.docker.internal; odctl check llm sends GET /models from a short-lived alpine container the same way](../assets/diagrams/path-local-models.png)
+
+---
 
 ## Run a Model Server on the Host
 
@@ -34,7 +36,9 @@ launchctl setenv OLLAMA_HOST "0.0.0.0:11434"
 
 A server on `0.0.0.0` also accepts connections from your local network. Keep the host's firewall closed to it if that matters on your network.
 
-## Set It Up for Your Platform
+---
+
+## Settings by Platform
 
 `odctl init` writes three keys to `.odctl/.env`:
 
@@ -42,15 +46,15 @@ A server on `0.0.0.0` also accepts connections from your local network. Keep the
 - `LLM_MODEL` is the model the services call when the code does not name one, such as Trino's `ai` catalog. It is empty by default, so no service has a model until you set one, and Trino starts without its `ai` catalog. [Call the Model from a Container](#call-the-model-from-a-container) sets it to a model your server has.
 - `ODCTL_HOST_GATEWAY` is empty by default. Set it to `true` where Docker does not resolve `host.docker.internal` by itself. odctl then adds `host.docker.internal:host-gateway` to the services that call the server, and to no other.
 
-| Platform | Engine | Set `ODCTL_HOST_GATEWAY` | Tested | What the vendor's docs say |
-| --- | --- | --- | --- | --- |
-| macOS | OrbStack | No; `true` also works | Yes, with Ollama on `127.0.0.1` | `host.docker.internal` reaches a server on the Mac ([OrbStack](https://docs.orbstack.dev/docker/network)) |
-| macOS | Docker Desktop | No | Not tested | `host.docker.internal` resolves to the host ([Docker Desktop](https://docs.docker.com/desktop/features/networking/networking-how-tos/)) |
-| macOS | Colima | Not known | Not tested | Colima's [FAQ](https://github.com/abiosoft/colima/blob/main/docs/FAQ.md) does not say how a container reaches the host |
-| Linux | Docker Engine 20.10.0 or later | Yes | Yes, in the end-to-end tests | `host-gateway` in `--add-host` maps a name to the host ([Docker Engine](https://docs.docker.com/reference/cli/docker/container/run/#add-host)) |
-| Linux | Docker Desktop for Linux | No | Not tested | As Docker Desktop on macOS |
-| WSL2 | Docker Desktop | No | Not tested | As Docker Desktop on macOS |
-| WSL2 | Docker Engine inside the distribution | Yes | Not tested | As Docker Engine on Linux; Windows is a separate host, as below ([WSL networking](https://learn.microsoft.com/en-us/windows/wsl/networking)) |
+| Platform | Engine | Set `ODCTL_HOST_GATEWAY` | What the vendor's docs say |
+| --- | --- | --- | --- |
+| macOS | OrbStack | No; `true` also works | `host.docker.internal` reaches a server on the Mac ([OrbStack](https://docs.orbstack.dev/docker/network)) |
+| macOS | Docker Desktop | No | `host.docker.internal` resolves to the host ([Docker Desktop](https://docs.docker.com/desktop/features/networking/networking-how-tos/)) |
+| macOS | Colima | Not known | Colima's [FAQ](https://github.com/abiosoft/colima/blob/main/docs/FAQ.md) does not say how a container reaches the host |
+| Linux | Docker Engine 20.10.0 or later | Yes | `host-gateway` in `--add-host` maps a name to the host ([Docker Engine](https://docs.docker.com/reference/cli/docker/container/run/#add-host)) |
+| Linux | Docker Desktop for Linux | No | As Docker Desktop on macOS |
+| WSL2 | Docker Desktop | No | As Docker Desktop on macOS |
+| WSL2 | Docker Engine inside the distribution | Yes | As Docker Engine on Linux; Windows is a separate host, as below ([WSL networking](https://learn.microsoft.com/en-us/windows/wsl/networking)) |
 
 With Docker Engine inside WSL2, `host.docker.internal` is the WSL2 virtual machine, so it reaches a server that runs inside the distribution. A server on Windows is reached at another address. In WSL2's default NAT mode it is the Windows host's address, which `ip route show | grep -i default | awk '{ print $3}'` prints inside the distribution ([WSL networking](https://learn.microsoft.com/en-us/windows/wsl/networking)); put that address in `LLM_BASE_URL`, and make the server listen on `0.0.0.0`. Langfuse admits a private address only when its host is listed, so for Langfuse also add `LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST="host.docker.internal,<that address>"` to `.odctl/.env` (a comma-separated list) and run `odctl recreate langfuse`.
 
@@ -67,6 +71,8 @@ sed -i.bak 's|^LLM_BASE_URL=.*|LLM_BASE_URL="http://host.docker.internal:1234/v1
 ```
 
 A change to any of the keys reaches a running service when it is recreated, for example with `odctl recreate airflow`. A server that needs an API key is not supported.
+
+---
 
 ## Check the Connection
 
@@ -87,6 +93,8 @@ It prints the models the server lists. When the request fails, it names the caus
 | No reply within 5 seconds | A firewall on the host drops connections from Docker's network |
 | No complete reply within 30 seconds | The server keeps sending without finishing the model list, so check the server's own logs |
 | The server answered an HTTP error | `LLM_BASE_URL` has the wrong path; it usually ends in `/v1` |
+
+---
 
 ## Call the Model from a Container
 
@@ -169,6 +177,8 @@ docker exec -i -e LLM_MODEL="$MODEL" airflow python - < llm_task.py
 
 It prints the model's reply. In a DAG, call `ask` from a task, as [Airflow DAGs from S3](airflow-dags.md) shows for any task.
 
+---
+
 ## Use the Model in Langfuse
 
 Langfuse's Playground and its LLM-as-a-judge evaluations call a model through an LLM connection. Langfuse refuses a connection to a private address unless its host is listed, so the profile lists `host.docker.internal` in `LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST`. Start Langfuse, or recreate it if it was running when you changed `.env`:
@@ -194,9 +204,13 @@ The connection is named `host` and offers only that model:
 
 [Langfuse](langfuse.md) covers the rest of the profile.
 
+---
+
 ## Use the Model in MLflow
 
 MLflow's AI Gateway can route an endpoint to the server on the host. [Call a Model on the Host](mlflow-gateway.md#call-a-model-on-the-host) in the MLflow guide creates one.
+
+---
 
 ## Use the Model in Trino
 
@@ -216,10 +230,12 @@ docker exec trino trino --execute "SELECT ai.ai.ai_gen('Say hello in five words.
 
 It prints the model's reply. The access rules in `.odctl/trino/rules.json` let every user run the functions of `ai.ai`, and no other catalog's functions. [Trino and Metabase](trino-metabase.md) covers the rest of the profile.
 
+---
+
 ## Use the Model in Metabase
 
-The `metabase` service sets `MB_LLM_VLLM_API_BASE_URL` to `LLM_BASE_URL`, so Metabase's admin AI settings list a vLLM connection to the server, with the models it lists. Metabase's vLLM provider works with any OpenAI-compatible server. Metabase refuses an LLM on a private or local address by default, so the service also sets `MB_LLM_ALLOWED_NETWORKS=allow-all`. Metabot needs a model that calls tools: Metabase's vLLM provider checks for tool calls and for a context window of at least 16,384 tokens, so a small model may not pass. The end-to-end tests check that Metabase lists the server's models; they do not run Metabot.
+The `metabase` service sets `MB_LLM_VLLM_API_BASE_URL` to `LLM_BASE_URL`, so Metabase's admin AI settings list a vLLM connection to the server, with the models it lists. Metabase's vLLM provider works with any OpenAI-compatible server. Metabase refuses an LLM on a private or local address by default, so the service also sets `MB_LLM_ALLOWED_NETWORKS=allow-all`. Metabot needs a model that calls tools: Metabase's vLLM provider checks for tool calls and for a context window of at least 16,384 tokens, so a small model may not pass.
 
-With `qwen3.8:27b-mlx` on Ollama, Metabot built a count query on the sample `ORDERS` table in about two minutes. The query returns 18,760, but the model's reply says 4,000, so read the number from the query result, not from the reply:
+Metabot answers a question with a query. The text of its reply can state a wrong number, so read the number from the query result:
 
 ![Metabot answering a question about the sample database with a count query](../images/metabase-metabot.png){ .screenshot }

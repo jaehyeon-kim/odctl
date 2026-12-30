@@ -1,8 +1,10 @@
-# Keep Feast Features Fresh
+# Feast Refresh
 
-A model reads old values when nothing refreshes the online store. This guide refreshes it in two ways: an Airflow DAG that materialises on a schedule, and a push that writes a value the moment it is known, over HTTP or from Flink SQL.
+Two ways refresh the values in Feast's online store: an Airflow DAG that materialises on a schedule, and a push that writes one value at once, over HTTP or from Flink SQL.
 
 It builds on [Feast with Iceberg](feast-iceberg.md) and uses its table, its feature view and its feature server, so run that guide up to [Serve from the Stack](feast-iceberg.md#serve-from-the-stack) first. Its [Runnable Example](feast-iceberg.md#runnable-example) also runs the pushes below. The DAG needs [Airflow DAGs from S3](airflow-dags.md), which uploads and runs one, and the push from Flink needs [Flink SQL](flink-sql.md), whose SQL client it uses.
+
+---
 
 ## Materialise on a Schedule
 
@@ -102,6 +104,8 @@ Run the last command again until each run shows `success`. Run the read from [Re
 
 ![Airflow showing the feast_materialize DAG and its two successful runs](../images/feast-materialise.png){ .screenshot }
 
+---
+
 ## Push Features
 
 A push source lets a client write a feature value straight to the online store through the feature server's `/push` endpoint, instead of materialising it. A client can be `curl`, a Flink SQL job, or a small Python process that reads Kafka and calls `FeatureStore.push` with `PushMode.ONLINE`. That mode writes to the online store only, as `"to": "online"` does over HTTP. [Keep Messages Longer](kafka.md#keep-messages-longer) says how long Kafka keeps a stream for such a process to replay.
@@ -197,7 +201,7 @@ CREATE TABLE feast_push (
 INSERT INTO feast_push SELECT 'driver_push', ROW(ARRAY[CAST(1001 AS BIGINT)], ARRAY[CAST(0.9 AS DOUBLE)], ARRAY[CURRENT_TIMESTAMP]), FALSE;
 ```
 
-The connector is `http-async-sink`. Each setting of the table has a reason:
+The connector is `http-async-sink`. The table uses these settings:
 
 - `http.sink.writer.request.mode` is `single`, one request for each row, because Feast's `/push` takes one JSON object and the connector's default sends a batch as one array.
 - `http.sink.header.Content-Type` sets the header, because the sink sends none and Feast answers 422 without it.
@@ -206,6 +210,8 @@ The connector is `http-async-sink`. Each setting of the table has a reason:
 - The statement uses `CURRENT_TIMESTAMP` so that the timestamp is newer than the one the HTTP push stored.
 
 The Flink job finishes and prints `Complete execution of the SQL update statement.` whether or not Feast accepts the request. A rejected request shows only in the TaskManager log, as `Http Sink failed to write`. Run the read from Over HTTP again to check the push. The answer now holds `0.8999999761581421` for `conv_rate`, which is 0.9 as a 32-bit float.
+
+---
 
 ## Clean Up
 

@@ -8,9 +8,27 @@
 
 odctl is a command-line tool that runs an open data stack on your machine with Docker Compose: Kafka, Flink, Spark, Iceberg, Trino, ClickHouse, MLflow, Feast, Airflow and more. You name the profiles you want, such as `kafka-lite` or `airflow`, and odctl starts them together with the services they depend on.
 
-To see why it exists and how it differs from a Compose file of your own, read [Why odctl](https://jaehyeon.me/odctl/latest/about/why-odctl/).
+To see why it exists and how it differs from plain Docker Compose, read [Why odctl](https://jaehyeon.me/odctl/latest/about/why-odctl/).
 
 Documentation: [jaehyeon.me/odctl](https://jaehyeon.me/odctl/). It covers every profile with its ports, images and memory limits, the CLI reference, guides and troubleshooting.
+
+## Quick Start
+
+These commands install odctl, create a workspace, list the profiles, start three of them and stop everything:
+
+```bash
+uv tool install odctl         # needs Docker running and Python 3.10 or later
+odctl init                    # copy the compose files and settings into ./.odctl
+odctl list                    # show the profiles
+odctl up kafka-lite flink-lite spark-lite
+odctl down --all
+```
+
+`odctl up` starts the profiles each one depends on first, here PostgreSQL, SeaweedFS (S3) and the Iceberg REST catalog. See [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/) for more.
+
+![Installing odctl, previewing what flink-lite starts, starting kafka-lite, listing the containers and stopping them](https://raw.githubusercontent.com/jaehyeon-kim/odctl/refs/heads/main/image/demo.gif)
+
+The [CLI Reference](https://jaehyeon.me/odctl/latest/cli/) lists every command with its options, and [Everyday Commands](https://jaehyeon.me/odctl/latest/everyday-commands/) runs most of them on one profile.
 
 ## Installation
 
@@ -22,28 +40,13 @@ uv tool install odctl
 pipx install odctl
 ```
 
-## Quick Start
+## Settings
 
-These commands create a workspace, list the profiles, start three of them and stop everything:
+`odctl init` copies the Compose files and the settings into `.odctl`. Edit a file there, then run `odctl recreate <profile>` to apply the change. [Stack Settings](https://jaehyeon.me/odctl/latest/guides/customise/) changes a memory limit, a port and the extra Python packages.
 
-```bash
-odctl init                    # copy the compose files and settings into ./.odctl
-odctl list                    # show the profiles
-odctl up kafka-lite flink-lite spark-lite
-odctl down --all
-```
+## JSON for Scripts
 
-`odctl up` starts the profiles each one depends on first, here PostgreSQL, SeaweedFS (S3) and the Iceberg REST catalog. See [Getting Started](https://jaehyeon.me/odctl/latest/getting-started/) for more.
-
-![Installing odctl, previewing what flink-lite starts, starting kafka-lite, listing the containers and stopping them](https://raw.githubusercontent.com/jaehyeon-kim/odctl/refs/heads/main/image/demo.gif)
-
-## Commands
-
-Each command has its own section in the CLI reference, with its options and examples. [Everyday Commands](https://jaehyeon.me/odctl/latest/everyday-commands/) runs most of them on one profile.
-
-- **See the stack:** [`odctl list`](https://jaehyeon.me/odctl/latest/cli/#odctl-list) shows every profile, [`odctl explain`](https://jaehyeon.me/odctl/latest/cli/#odctl-explain) shows one profile's services, images and ports, [`odctl ps`](https://jaehyeon.me/odctl/latest/cli/#odctl-ps) shows the running containers, [`odctl info`](https://jaehyeon.me/odctl/latest/cli/#odctl-info) checks the odctl version and Docker, [`odctl logs`](https://jaehyeon.me/odctl/latest/cli/#odctl-logs) reads a profile's logs, and [`odctl check llm`](https://jaehyeon.me/odctl/latest/cli/#odctl-check-llm) checks that containers reach a model server on the host. The first four and `odctl check llm` print JSON with `--json`.
-- **Run it:** [`odctl init`](https://jaehyeon.me/odctl/latest/cli/#odctl-init) copies the compose files and settings into `.odctl`, [`odctl pull`](https://jaehyeon.me/odctl/latest/cli/#odctl-pull) downloads images, [`odctl up`](https://jaehyeon.me/odctl/latest/cli/#odctl-up) starts profiles, [`odctl down`](https://jaehyeon.me/odctl/latest/cli/#odctl-down) stops them, [`odctl restart`](https://jaehyeon.me/odctl/latest/cli/#odctl-restart) restarts their containers, and [`odctl recreate`](https://jaehyeon.me/odctl/latest/cli/#odctl-recreate) replaces them to apply an edit.
-- **AI agents:** [`odctl mcp`](https://jaehyeon.me/odctl/latest/cli/#odctl-mcp) gives an AI agent odctl's commands as MCP tools; it needs the `mcp` extra.
+`odctl list`, `odctl explain`, `odctl ps`, `odctl info` and `odctl check llm` print one JSON document with `--json`. [JSON Output](https://jaehyeon.me/odctl/latest/json-output/) lists the keys.
 
 ## AI Assistants
 

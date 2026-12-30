@@ -1,14 +1,16 @@
-# Alert Rules in Grafana
+# Alert Rules
 
-This guide makes Grafana tell you when an Airflow DAG fails, and adds a rule of your own that watches a token budget.
+The `telemetry` profile ships one Grafana alert rule, which fires when an Airflow DAG run fails. This guide makes the rule fire and adds a rule for a token budget.
 
-An alert rule is a query that Grafana runs against Prometheus every minute, and a limit it compares the result with. The rule fires when the result passes the limit. Grafana then shows one alert for each DAG, or other label set, that the query returns. odctl ships one rule, which fires when an Airflow DAG run fails. This guide builds on [Telemetry](telemetry.md), on [Airflow DAGs from S3](airflow-dags.md), which explains how to upload and run a DAG, and on [Evidently Reports](evidently-reports.md), which explains drift.
+An alert rule is a query that Grafana runs against Prometheus every minute, and a limit it compares the result with. The rule fires when the result passes the limit. Grafana then shows one alert for each DAG, or other label set, that the query returns. This guide builds on [Telemetry](telemetry.md), on [Airflow DAGs from S3](airflow-dags.md), which explains how to upload and run a DAG, and on [Evidently Reports](evidently-reports.md), which explains drift.
 
 Start the profile:
 
 ```bash
 odctl up telemetry
 ```
+
+---
 
 ## See the Shipped Rule
 
@@ -31,7 +33,9 @@ The rule counts the DAG runs that failed in the last 5 minutes for each DAG, fro
 
 When `telemetry` starts while Airflow is already running, Prometheus has no earlier sample of each series, so the rule also fires, for one window, for each DAG that has failed since Airflow started. A restart keeps Prometheus's samples, so it does not do this.
 
-## Make It Fire
+---
+
+## Make the Rule Fire
 
 To see the rule fire, run a DAG that fails. This DAG checks for [data drift](evidently-reports.md): it compares a column of current data with a reference dataset and fails when the column has drifted.
 
@@ -132,13 +136,17 @@ The destination is `empty`, Grafana's default contact point. It sends nothing, b
 
 The summary under the rule's title is the template, because one rule covers every DAG. Each alert has it filled in with its DAG, which the instance's details and the alerts API show.
 
+---
+
 ## Get a Notification
 
-To be told when an alert fires, you need a contact point and a notification policy that routes alerts to it. Grafana's database lives inside the `otel-lgtm` container and has no volume, so `odctl down` deletes a contact point made in the UI. Keep them in a file instead. Grafana loads a contact point and a notification policy from a file in `.odctl/grafana/alerting/` at each start, in the format of [Grafana's file provisioning](https://grafana.com/docs/grafana/latest/alerting/set-up/provision-alerting-resources/file-provisioning/). Add the file and restart `telemetry`, as above.
+A notification needs a contact point and a notification policy that routes alerts to it. Grafana's database lives inside the `otel-lgtm` container and has no volume, so `odctl down` deletes a contact point made in the UI. Keep them in a file instead. Grafana loads a contact point and a notification policy from a file in `.odctl/grafana/alerting/` at each start, in the format of [Grafana's file provisioning](https://grafana.com/docs/grafana/latest/alerting/set-up/provision-alerting-resources/file-provisioning/). Add the file and restart `telemetry`, as above.
 
 Deleting a file and restarting leaves its rule, contact point or policy in Grafana. `odctl down telemetry` and then `odctl up telemetry` remove them.
 
 To tell whoever receives the alert what to do, add a `runbook_url` annotation to the rule in its file.
+
+---
 
 ## See the Alert Clear
 
@@ -160,9 +168,11 @@ run_id=steady/task_id=check_drift/attempt=1.log:Wasserstein distance of x: 0.16,
 
 Both runs draw their samples from fixed seeds, so the distances repeat on every run. The drifted run is above the threshold and fails, and the steady run is below it and succeeds.
 
-## Add a Rule of Your Own
+---
 
-A rule of your own is another file in the same folder. Copy it in and restart `telemetry`, as above. To write one, start from the sample below and change its `uid`, `title`, query and limit. This sample fires when the model calls of the last hour have used more tokens than a budget. odctl does not provision it, because the budget is yours: change the highlighted limit.
+## Add an Alert Rule
+
+Each further rule is a file in the same folder. Copy it in and restart `telemetry`, as above. To write one, start from the sample below and change its `uid`, `title`, query and limit. This sample fires when the model calls of the last hour have used more tokens than a budget. odctl does not provision it, because the budget differs for each project. Change the highlighted limit.
 
 `gen_ai.client.token.usage` is the OpenTelemetry metric for the tokens that one model call used. Prometheus writes its name with `_` in place of `.`. For a histogram with explicit buckets, as the OpenTelemetry SDKs send by default, Prometheus keeps the sum in the series that ends in `_sum`. The query therefore sums `gen_ai_client_token_usage_sum`. An SDK set to exponential histograms sends one native histogram series with no `_sum`, as Airflow's does, and this query then returns nothing.
 
@@ -250,7 +260,9 @@ Airflow DAG run failed
 Model call tokens over budget
 ```
 
-The budget rule has no data until an application sends the metric, and no data counts as no alert. [Send Your Own Metrics](telemetry.md#send-your-own-metrics) shows how to send a metric to the collector.
+The budget rule has no data until an application sends the metric, and no data counts as no alert. [Send Metrics with OpenTelemetry](telemetry.md#send-metrics-with-opentelemetry) shows how to send a metric to the collector.
+
+---
 
 ## Clean Up
 

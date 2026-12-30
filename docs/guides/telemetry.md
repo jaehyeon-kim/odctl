@@ -8,9 +8,9 @@ This guide builds on [Getting Started](../getting-started.md). Start the profile
 odctl up telemetry kafka-lite flink-lite
 ```
 
-Prometheus reads metrics from the services, the collector receives OTLP and passes each kind of data to its store, and Grafana reads the stores and evaluates its alert rule against Prometheus, as [Alert Rules in Grafana](alert-rules.md) shows:
+Prometheus reads metrics from the services, the collector receives OTLP and passes each kind of data to its store, and Grafana reads the stores and evaluates its alert rule against Prometheus, as [Alert Rules](alert-rules.md) shows:
 
-![Prometheus scrapes the services; Airflow and your app send OTLP to the collector, which reads PostgreSQL and Valkey and passes metrics to Prometheus and traces and logs to Tempo and Loki; Grafana reads all three, and queries Prometheus for its alert rule airflow](../assets/diagrams/path-telemetry.png)
+![Prometheus scrapes the services; Airflow and an application send OTLP to the collector, which reads PostgreSQL and Valkey and passes metrics to Prometheus and traces and logs to Tempo and Loki; Grafana reads all three, and queries Prometheus for its alert rule airflow](../assets/diagrams/path-telemetry.png)
 
 | Endpoint | Address |
 | --- | --- |
@@ -19,9 +19,13 @@ Prometheus reads metrics from the services, the collector receives OTLP and pass
 | MCP endpoint of Tempo, with Grafana's login | `http://127.0.0.1:3004/api/datasources/proxy/uid/tempo/api/mcp` |
 | OTLP through the collector | `127.0.0.1:4317` (gRPC), `http://127.0.0.1:4318` (HTTP) |
 
+---
+
 ## Where the Metrics Come From
 
 Prometheus scrapes the services that publish a metrics endpoint, by container name on the `odctl` network. Airflow pushes its metrics over OTLP to the collector, and the collector reads PostgreSQL and Valkey directly. A service that is not running is a target that is down.
+
+---
 
 ## Dashboards
 
@@ -31,9 +35,11 @@ For example, the PostgreSQL dashboard:
 
 ![Grafana PostgreSQL dashboard from the odctl folder](../images/grafana.png){ .screenshot }
 
-## Send Your Own Metrics
+---
 
-Point an OpenTelemetry SDK at `http://127.0.0.1:4318`, its default HTTP port. The end-to-end tests post one metric with curl, which shows the path:
+## Send Metrics with OpenTelemetry
+
+Point an OpenTelemetry SDK at `http://127.0.0.1:4318`, its default HTTP port. This posts one metric with curl:
 
 ```bash title="docs/snippets/telemetry/commands.sh:send-metric"
 ts=$(python3 -c "import time;print(int(time.time()*1e9))")
@@ -49,6 +55,8 @@ curl "http://127.0.0.1:19090/api/v1/query?query=demo_total"
 ```
 
 The collector answers `{"partialSuccess":{}}`. The collector passes metrics on in batches, so the query can come back empty for a few seconds. Then its result holds `demo_total` with the value `"42"`. Prometheus also accepts OTLP metrics directly at `http://127.0.0.1:19090/api/v1/otlp/v1/metrics`.
+
+---
 
 ## Query from the Terminal
 
@@ -66,6 +74,8 @@ gcx resources get dashboards
 
 The first command lists the four data sources, `loki`, `prometheus`, `pyroscope` and `tempo`. The second runs a PromQL query and prints the number of scrape targets, and the third lists the dashboards. `gcx traces query` and `gcx logs query` read Tempo and Loki in the same way. `GCX_TELEMETRY=disabled` stops `gcx` from sending usage data to Grafana Labs.
 
+---
+
 ## Connect an AI Assistant
 
 Tempo serves an MCP endpoint, with tools that search traces with TraceQL and read one trace. It is reached through Grafana, with Grafana's login. This adds it to Claude Code:
@@ -76,7 +86,9 @@ claude mcp add --transport http tempo \
   --header "Authorization: Basic $(printf 'user:password' | base64)"
 ```
 
-Another assistant needs the same address and header with the Streamable HTTP transport. The tools read traces only: for metrics, logs and dashboards, let the assistant run `gcx`. [APIs, CLIs and MCP Servers](../ai/service-access.md) lists every service's.
+Another assistant needs the same address and header with the Streamable HTTP transport. The tools read traces only: for metrics, logs and dashboards, let the assistant run `gcx`. [APIs, CLIs and MCP](../ai/service-access.md) lists every service's.
+
+---
 
 ## From Another Container
 
@@ -93,6 +105,8 @@ docker run --rm --network odctl curlimages/curl:8.17.0 -s -o /dev/null -w "%{htt
 ```text
 200
 ```
+
+---
 
 ## Runnable Example
 
@@ -124,6 +138,8 @@ echo
 ```
 
 It prints the collector's answer and then the query result, with `demo_total` and the value `"42"`.
+
+---
 
 ## Clean Up
 

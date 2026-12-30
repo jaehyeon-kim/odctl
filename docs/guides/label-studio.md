@@ -1,6 +1,6 @@
-# Labelling Data with Label Studio
+# Label Studio
 
-The `label-studio` profile runs Label Studio, where people label data: a person reads each task and picks its label. A project holds the tasks and the labelling setup, and each label a person gives is an annotation. Label Studio keeps projects, tasks and annotations in the `labelstudio` database on odctl's PostgreSQL, and uploaded files in a volume ([Keep Data Across a Recreate](#keep-data-across-a-recreate)). The end-to-end tests run the commands below on every release.
+The `label-studio` profile runs Label Studio, where people label data: a person reads each task and picks its label. A project holds the tasks and the labelling setup, and each label a person gives is an annotation. Label Studio keeps projects, tasks and annotations in the `labelstudio` database on odctl's PostgreSQL, and uploaded files in a volume ([Keep Data Across a Recreate](#keep-data-across-a-recreate)).
 
 This guide builds on [Getting Started](../getting-started.md). Its samples are requests to the driver model of the [MLflow guide](mlflow.md#serve-a-model-that-reads-online-features), which scores a driver 1 when the `conv_rate` feature is above 0.5. Run the commands in the folder that holds your `.odctl` workspace, and in one terminal, because later steps use the variables that earlier ones set. Start the profile:
 
@@ -22,9 +22,13 @@ Labels go from Label Studio to a table that your training and monitoring code ca
 
 Both green boxes are the same `postgres` container: Label Studio's own data is in the `labelstudio` database, and the label table is `dev.labels` in the `odctl` database.
 
+---
+
 ## Log In
 
 Open [http://127.0.0.1:8088](http://127.0.0.1:8088) and log in with the user and password in the table above. The login takes an email address, not a user name. The API steps below use the same user's token instead of the password.
+
+---
 
 ## Create a Project
 
@@ -33,10 +37,8 @@ A project's label config is the labelling setup, written in Label Studio's XML t
 ```bash title="docs/snippets/label-studio/commands.sh:project"
 # A project that labels each request 1 or 0, the two scores the driver model
 # gives. It prints the project ID. $text names each task's text field, which
-# Label Studio fills in, so it stays in single quotes. The shellcheck line tells
-# the repository's shell linter that this is intended.
+# Label Studio fills in, so it stays in single quotes.
 TOKEN=odctl-label-studio-token
-# shellcheck disable=SC2016
 PROJECT_ID=$(curl -s -X POST http://127.0.0.1:8088/api/projects \
   -H "Authorization: Token $TOKEN" -H "Content-Type: application/json" \
   -d '{"title": "Driver requests", "label_config": "<View><Text name=\"text\" value=\"$text\"/><Choices name=\"label\" toName=\"text\"><Choice value=\"1\"/><Choice value=\"0\"/></Choices></View>"}' \
@@ -49,6 +51,8 @@ It prints the project ID, which is `1` for the first project:
 ```text
 1
 ```
+
+---
 
 ## Import Tasks
 
@@ -79,13 +83,15 @@ r-1 Driver 1001, conv_rate 0.9
 r-2 Driver 1002, conv_rate 0.75
 ```
 
+---
+
 ## Label the Tasks
 
 Open the project at [http://127.0.0.1:8088/projects/1](http://127.0.0.1:8088/projects/1), or use your `PROJECT_ID` in place of `1`. Open a task, pick a choice and click Submit. This is the labelling view of the first task after it was labelled `1`. The task list is on the left, and the task's text and the two choices are in the middle:
 
 ![Label Studio labelling view of task r-1, with 1 chosen](../images/label-studio.png){ .screenshot }
 
-If you labelled the tasks in the UI, skip the next command, because it adds a second annotation to each task. Otherwise a script can add the annotations through the API, which is how the end-to-end tests label them. This labels `r-1` with `1` and `r-2` with `0`. A label is what a person judges, so it can differ from the model's score:
+If you labelled the tasks in the UI, skip the next command, because it adds a second annotation to each task. Otherwise a script can add the annotations through the API. This labels `r-1` with `1` and `r-2` with `0`. A label is what a person judges, so it can differ from the model's score:
 
 ```bash title="docs/snippets/label-studio/commands.sh:annotate"
 # Labels the first task 1 and the second 0 from a script, as a person does in
@@ -107,6 +113,8 @@ Label Studio answers 201 for each annotation it creates:
 201
 201
 ```
+
+---
 
 ## Load the Labels into PostgreSQL
 
@@ -182,6 +190,8 @@ docker exec postgres psql -U user -d odctl -c "SELECT sample_id, label, source F
 (2 rows)
 ```
 
+---
+
 ## From Another Container
 
 Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), call the API at `http://label-studio:8080` with the same token. The container calls Label Studio's own port, 8080, not the port published on the host:
@@ -198,6 +208,8 @@ docker run --rm --network odctl curlimages/curl:8.17.0 -s \
 user@odctl.io
 ```
 
+---
+
 ## Connect Other Services
 
 Label Studio 1.23.1 and later refuse calls to private addresses, and every container on the `odctl` network has one. odctl sets `ML_BLOCK_LOCAL_IP` and `USE_DEFAULT_BANNED_SUBNETS` to `false` in `.odctl/compose-mlops.yml`, so Label Studio can call an ML backend or a webhook receiver that runs as a container on that network. The UI and API are published on `127.0.0.1` only.
@@ -205,6 +217,8 @@ Label Studio 1.23.1 and later refuse calls to private addresses, and every conta
 Give that container a network alias with a dot, such as `docker run --network odctl --network-alias my-backend.odctl ...`, and use `http://my-backend.odctl:9090`. Label Studio's URL check refuses a host name with no dot: a webhook at `http://my-backend:9090` is refused with "Enter a valid URL", and an ML backend at that address connects but gets no automatic webhook, so annotation events never reach it. The Start Training button still works, because it calls the backend's address directly.
 
 For S3 storage, start the `storage` profile with `odctl up storage`, which creates the `label-studio` bucket. odctl sets `LABEL_STUDIO_S3_ENDPOINT` to `http://seaweed:8333`, an address Label Studio trusts, so leave the endpoint field of a storage connection empty and give the bucket `label-studio` with the access key `user` and the secret `password`. Turn off pre-signed URLs (`presign=False` in the API) for files that a browser loads: a pre-signed URL names `seaweed:8333`, which the browser on your host cannot open. With them off, Label Studio sends each file itself.
+
+---
 
 ## Keep Data Across a Recreate
 
@@ -228,6 +242,8 @@ odctl restart label-studio
 ```
 
 odctl also sets `SENTRY_DSN` and `FRONTEND_SENTRY_DSN` to empty values and `LATEST_VERSION_CHECK` to `false`, so Label Studio sends no error reports and does not ask PyPI for a newer version.
+
+---
 
 ## Runnable Example
 
@@ -329,6 +345,8 @@ It prints the two rows it loaded:
  e-2       | 0     | label-studio
 (2 rows)
 ```
+
+---
 
 ## Clean Up
 

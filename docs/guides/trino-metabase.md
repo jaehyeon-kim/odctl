@@ -1,6 +1,6 @@
 # Trino and Metabase
 
-The `trino` profile runs Trino, which queries PostgreSQL, Iceberg, ClickHouse, Kafka and Valkey through one SQL interface. The `metabase` profile runs Metabase, which draws charts and dashboards over those databases. Metabase keeps its own settings and dashboards in PostgreSQL, so both profiles start `postgres`. The end-to-end tests run the commands below on every release.
+The `trino` profile runs Trino, which queries PostgreSQL, Iceberg, ClickHouse, Kafka and Valkey through one SQL interface. The `metabase` profile runs Metabase, which draws charts and dashboards over those databases. Metabase keeps its own settings and dashboards in PostgreSQL, so both profiles start `postgres`.
 
 This guide builds on [Getting Started](../getting-started.md). The catalogs read the services of earlier guides, such as [Kafka](kafka.md), [Ingest into Iceberg](iceberg-ingestion.md) and [ClickHouse](clickhouse.md), when their profiles are running. Start both profiles:
 
@@ -13,6 +13,8 @@ odctl up trino metabase
 | Trino UI and JDBC from the host | `http://127.0.0.1:8080` |
 | Metabase from the host | `http://127.0.0.1:3000` |
 | Metabase's MCP server from the host | `http://127.0.0.1:3000/api/metabase-mcp` |
+
+---
 
 ## Trino Catalogs
 
@@ -47,6 +49,8 @@ The Trino UI at `http://127.0.0.1:8080` asks only for a user name. It shows the 
 
 ![Trino cluster overview](../images/trino-ui.png){ .screenshot }
 
+---
+
 ## Metabase
 
 Metabase takes a while to start. It is ready when this request answers `{"status":"ok"}`:
@@ -70,6 +74,8 @@ Metabase lists a connection to a model server on your machine under its AI setti
 To draw a first chart, choose New, SQL query, pick the PostgreSQL connection and run `SELECT datname AS database, pg_database_size(datname) / 1048576 AS size_mb FROM pg_database WHERE NOT datistemplate ORDER BY 2 DESC`. Then choose Visualization and the bar chart:
 
 ![Metabase bar chart of database sizes from a SQL question on PostgreSQL](../images/metabase.png){ .screenshot }
+
+---
 
 ## Metabase from Code
 
@@ -193,9 +199,13 @@ claude mcp add --transport http metabase http://127.0.0.1:3000/api/metabase-mcp
 
 Then run `/mcp` in Claude Code, choose `metabase` and log in to Metabase in the browser. The login goes to the address in `MB_SITE_URL`, which odctl sets to `http://127.0.0.1:3000` in `.odctl/compose-analytics.yml`. Change it there if you change the port.
 
+---
+
 ## From Another Container
 
 Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), Trino is at `http://trino:8080` and Metabase at `http://metabase:3000`.
+
+---
 
 ## Runnable Example
 
@@ -219,6 +229,8 @@ echo
 ```
 
 It prints the six catalogs, or seven when `LLM_MODEL` is set, then `"1"` and `{"status":"ok"}`.
+
+---
 
 ## Clean Up
 

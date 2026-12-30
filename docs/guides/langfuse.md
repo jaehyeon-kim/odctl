@@ -1,4 +1,4 @@
-# Tracing LLM Apps with Langfuse
+# Langfuse
 
 The `langfuse` profile runs Langfuse, which traces and evaluates applications built on LLMs (large language models) and agents. An application sends Langfuse one trace for each request: the record of what it did to answer, such as a call to a model. OpenTelemetry is an open standard for traces, metrics and logs; it calls each step of a trace a span. Langfuse stores each span it receives as an observation.
 
@@ -18,13 +18,13 @@ odctl up langfuse
 | MCP endpoint from the host | `http://127.0.0.1:3005/api/public/mcp` |
 | Project keys | public `pk-lf-odctl`, secret `sk-lf-odctl` |
 
-Three facts about the profile:
+Limits of the profile:
 
 - It starts `ch-lite`, whose two ClickHouse servers have a limit of 4 GB each, set by `mem_limit` in `.odctl/compose-analytics.yml`.
 - Langfuse needs its databases in UTC, so keep `TZ` in `.odctl/.env` at its default, `UTC`.
 - `ch-lite` and `ch-full` use the same container names, so stop `ch-full` with `odctl down ch-full` before `odctl up langfuse`.
 
-PostgreSQL reads `TZ` only when it creates its data folder, as [Change the Stack's Settings](customise.md) explains.
+PostgreSQL reads `TZ` only when it creates its data folder, as [Stack Settings](customise.md) explains.
 
 A trace takes this path. `langfuse-web` writes each event it receives to SeaweedFS and puts a reference on a Valkey queue. `langfuse-worker` takes the reference, reads the event and writes it to ClickHouse:
 
@@ -34,6 +34,8 @@ A trace takes this path. `langfuse-web` writes each event it receives to Seaweed
 
 The Playground and LLM-as-a-judge evaluations call a model through an LLM connection. The profile lists `host.docker.internal` in `LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST`, so a connection may point at a model server on your machine, as [Use the Model in Langfuse](local-models.md#use-the-model-in-langfuse) shows.
 
+---
+
 ## Log In
 
 Open `http://127.0.0.1:3005` and sign in as `user@odctl.io` with the password `password`. `langfuse-web` creates this user, the project `odctl` and its two keys when it first starts. Once you have sent the trace in the next section, the Tracing page lists it, and the trace opens like this:
@@ -41,6 +43,8 @@ Open `http://127.0.0.1:3005` and sign in as `user@odctl.io` with the password `p
 ![Langfuse trace view with the observations answer-question and model-call](../images/langfuse.png){ .screenshot }
 
 The tree on the left lists the two observations of the trace. The panel on the right shows the input and output of the one you select.
+
+---
 
 ## Send a Trace
 
@@ -104,7 +108,9 @@ It prints the trace ID, a different one on every run:
 
 The exporter sends each span to the OTLP endpoint with Basic auth: an `Authorization` header that holds `Basic` and the base64 text of the public key, a colon and the secret key. The header `x-langfuse-ingestion-version` with the value `4` makes Langfuse 4 show the data at once. Without it, Langfuse 4 can show the data up to 10 minutes late. The attributes `langfuse.observation.input` and `langfuse.observation.output` become the input and output of an observation. A span with the attribute `gen_ai.request.model` becomes a generation, which is the kind of observation Langfuse uses for a call to a model.
 
-## Read It Back
+---
+
+## Read the Trace
 
 Langfuse 4 answers `GET /api/public/traces` with 404, so this reads the trace with the observations API, version 2. Set `TRACE_ID` to the ID the script printed, such as `TRACE_ID=532ec9ccb17361a9cdd312a414119ade`, then run the command from the same terminal:
 
@@ -121,6 +127,8 @@ model-call GENERATION
 ```
 
 The trace has two observations. The root `answer-question` is a span, and `model-call` is a generation. `langfuse-worker` writes a trace to ClickHouse a moment after `langfuse-web` receives it, so an empty answer means the trace has not arrived yet. Run the command again after a few seconds.
+
+---
 
 ## Send to Telemetry Too
 
@@ -148,6 +156,8 @@ docker exec otel-lgtm curl -s -o /dev/null -w "%{http_code}\n" "http://localhost
 
 The read command above returns the same two observations for this ID, so the trace is in both places. Tempo can answer 404 for a few seconds after the script ends.
 
+---
+
 ## Connect an AI Assistant
 
 Langfuse serves an MCP endpoint, with tools for observations, scores, prompts, datasets and evaluators. It takes the project's keys, as the API does. This adds it to Claude Code:
@@ -157,7 +167,9 @@ claude mcp add --transport http langfuse http://127.0.0.1:3005/api/public/mcp \
   --header "Authorization: Basic $(printf 'pk-lf-odctl:sk-lf-odctl' | base64)"
 ```
 
-Another assistant needs the same address and header with the Streamable HTTP transport. Some tools create, change or delete records of the project, so let your assistant ask before it calls one of them. [APIs, CLIs and MCP Servers](../ai/service-access.md) lists every service's.
+Another assistant needs the same address and header with the Streamable HTTP transport. Some tools create, change or delete records of the project, so set the assistant to ask before it calls one of them. [APIs, CLIs and MCP](../ai/service-access.md) lists every service's.
+
+---
 
 ## From Another Container
 
@@ -177,6 +189,8 @@ docker run --rm --network odctl curlimages/curl:8.17.0 -s -o /dev/null -w "%{htt
 ```text
 200
 ```
+
+---
 
 ## Runnable Example
 
@@ -241,6 +255,8 @@ It prints the trace ID and the number of observations Langfuse returned for it:
 ```text
 trace 731b2cf2f10d39660f7e4bb75ff472eb has 2 observations
 ```
+
+---
 
 ## Clean Up
 

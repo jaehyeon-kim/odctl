@@ -1,8 +1,8 @@
-# Produce and Consume with Kafka
+# Kafka
 
-The `kafka-lite` profile runs one Kafka broker in KRaft mode, the Karapace schema registry, a [Kafka Connect](kafka-connect.md) worker and Kafka UI. KRaft mode means the brokers keep the cluster's metadata themselves, with no ZooKeeper. `kafka-full` runs three brokers with the same services beside them. The end-to-end tests run the commands below on every release.
+The `kafka-lite` profile runs one Kafka broker in KRaft mode, the Karapace schema registry, a [Kafka Connect](kafka-connect.md) worker and Kafka UI. KRaft mode means the brokers keep the cluster's metadata themselves, with no ZooKeeper. `kafka-full` runs three brokers with the same services beside them.
 
-This guide builds on [Getting Started](../getting-started.md), which installs odctl and says where the code on this page comes from.
+This guide builds on [Getting Started](../getting-started.md).
 
 Start the profile:
 
@@ -19,6 +19,8 @@ odctl up kafka-lite
 | Schema registry (Karapace) | `http://127.0.0.1:8081` |
 | Kafka Connect REST API | `http://127.0.0.1:8083` |
 
+---
+
 ## Create a Topic
 
 The Kafka command-line tools are in the broker container, which is `kafka` in `kafka-lite` and `kafka-1` in `kafka-full`. This creates the topic `demo` with one partition:
@@ -29,6 +31,8 @@ docker exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server broker-1:190
 ```
 
 The command prints `Created topic demo.`
+
+---
 
 ## Produce and Consume
 
@@ -47,6 +51,8 @@ The consumer prints the five records, `{"n":1}` to `{"n":5}`, one per line, and 
 Kafka UI at `http://127.0.0.1:8086` shows the topics, their messages, the consumer groups and the schemas in Karapace.
 
 ![Kafka UI listing the topics of odctl-cluster](../images/kafka-ui.png){ .screenshot }
+
+---
 
 ## Keep Messages Longer
 
@@ -70,6 +76,8 @@ docker exec kafka /opt/kafka/bin/kafka-configs.sh --bootstrap-server broker-1:19
 
 The describe command lists the settings of that topic: `retention.ms=-1` and `retention.bytes=-1`. `retention.bytes` applies to each partition, so a topic with three partitions at 500 MB can hold 1.5 GB. To change an existing topic, use `kafka-configs.sh --alter --add-config` with the same two settings. If older messages are missing, see [Troubleshooting](../troubleshooting.md#older-messages-are-missing).
 
+---
+
 ## Connect an AI Assistant
 
 Kafka UI serves an MCP endpoint, which gives an AI assistant its functions as tools: it lists topics, reads messages and consumer groups, and reaches the schema registry and Kafka Connect. This adds it to Claude Code:
@@ -78,11 +86,15 @@ Kafka UI serves an MCP endpoint, which gives an AI assistant its functions as to
 claude mcp add --transport sse kafka-ui http://127.0.0.1:8086/mcp/sse
 ```
 
-Another assistant needs the same address with the SSE transport. The cluster is named `odctl-cluster`, which most tools take as an argument. Like the UI, the endpoint has no login and its tools can also delete a topic, so let your assistant ask before it calls one that changes something. [APIs, CLIs and MCP Servers](../ai/service-access.md) lists every service's.
+Another assistant needs the same address with the SSE transport. The cluster is named `odctl-cluster`, which most tools take as an argument. Like the UI, the endpoint has no login and its tools can also delete a topic, so set the assistant to ask before it calls one that changes something. [APIs, CLIs and MCP](../ai/service-access.md) lists every service's.
+
+---
 
 ## From Another Container
 
 Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), clients reach the broker at `broker-1:19092`, and `kafka-full` adds `broker-2:19093` and `broker-3:19094`. Karapace is `http://karapace:8081` and Kafka UI is `http://kafka-ui:8080`.
+
+---
 
 ## Runnable Example
 
@@ -106,6 +118,8 @@ docker exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server br
 ```
 
 It prints `{"n":1}` to `{"n":5}` and `Processed a total of 5 messages`. When you run it again, it adds five more records and still reads the first five.
+
+---
 
 ## Clean Up
 

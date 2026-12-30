@@ -1,10 +1,10 @@
-# Flink SQL: Kafka to PostgreSQL
+# Flink SQL
 
-The `flink-lite` profile runs a Flink JobManager, one TaskManager and the SQL Gateway. `flink-full` runs three TaskManagers. Flink's connector jars for Kafka, Avro with the schema registry, JDBC, Iceberg and HTTP come from the shared volume that the `deps` profile fills. The end-to-end tests run the commands below on every release.
+The `flink-lite` profile runs a Flink JobManager, one TaskManager and the SQL Gateway. `flink-full` runs three TaskManagers. Flink's connector jars for Kafka, Avro with the schema registry, JDBC, Iceberg and HTTP come from the shared volume that the `deps` profile fills.
 
-This guide reads Avro records from Kafka through the Karapace schema registry and writes an aggregate to PostgreSQL over JDBC. It builds on [Kafka](kafka.md), which starts `kafka-lite` and creates a topic. [Ingest into Iceberg](iceberg-ingestion.md) shows Flink writing an Iceberg table, [Rolling Windows](rolling-windows.md) computes features over several window sizes, [Patterns](flink-patterns.md) finds a sequence of rows, [Python in Flink SQL](flink-python.md) adds a function of your own, and [Feast with Iceberg](feast-refresh.md#push-features) sends rows to Feast over HTTP.
+This guide reads Avro records from Kafka through the Karapace schema registry and writes an aggregate to PostgreSQL over JDBC. It builds on [Kafka](kafka.md), which starts `kafka-lite` and creates a topic. [Ingest into Iceberg](iceberg-ingestion.md) shows Flink writing an Iceberg table, [Rolling Windows](rolling-windows.md) computes features over several window sizes, [Patterns](flink-patterns.md) finds a sequence of rows, [Python in Flink SQL](flink-python.md) adds a function written in Python, and [Feast Refresh](feast-refresh.md#push-features) sends rows to Feast over HTTP.
 
-Follow the arrows from the TaskManager: it writes Avro records to the `orders` topic, reads them back and writes the totals to PostgreSQL.
+The TaskManager writes Avro records to the `orders` topic, reads them back and writes the totals to PostgreSQL.
 
 ![The SQL client sends statements to the JobManager; the TaskManager writes Avro records to the orders topic, reads them back and writes the totals to PostgreSQL over JDBC; schemas go to Karapace](../assets/diagrams/path-flink-sql.png)
 
@@ -23,6 +23,8 @@ odctl up flink-lite kafka-lite
 | Flink REST API inside the `odctl` network | `http://jobmanager:8081` |
 | SQL Gateway inside the `odctl` network | `http://flink-sql-gateway:8083` |
 
+---
+
 ## Create the Topic and the Target Table
 
 This creates the Kafka topic `orders` and the PostgreSQL table `supplier_stats` that the job writes to:
@@ -36,6 +38,8 @@ docker exec postgres psql -U user -d odctl -c "
 ```
 
 The commands print `Created topic orders.` and `CREATE TABLE`.
+
+---
 
 ## Run the SQL
 
@@ -59,6 +63,8 @@ INSERT INTO stats SELECT supplier, COUNT(*), SUM(price) FROM orders GROUP BY sup
 Each statement prints `[INFO] Execute statement succeeded.` or, for an `INSERT`, `[INFO] Complete execution of the SQL update statement.` The first `INSERT` writes three Avro records to Kafka and registers their schema in Karapace. The second reads them back, groups them by supplier and writes the result to PostgreSQL. `scan.bounded.mode` set to `latest-offset` makes the Kafka source stop at the end of the topic, so the batch job finishes. Leave it out and set `execution.runtime-mode` to `streaming` for a job that keeps running.
 
 Right after Kafka starts, Karapace can answer its health check and still time out on a schema write for a short while. If the first `INSERT` fails on the schema registry, run it again.
+
+---
 
 ## Check the Result
 
@@ -84,9 +90,13 @@ The two `INSERT` statements run as two batch jobs, listed under Completed Jobs.
 
 ![Flink UI with the two finished jobs](../images/flink-ui.png){ .screenshot }
 
+---
+
 ## From Another Container
 
 Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), Flink's REST API is `http://jobmanager:8081` and the SQL Gateway is `http://flink-sql-gateway:8083`. In Flink SQL, Kafka is `broker-1:19092`, Karapace is `http://karapace:8081` and PostgreSQL is `jdbc:postgresql://postgres:5432/odctl`. A user-defined function that calls a model server on your machine reads its address from `LLM_BASE_URL` and the model from `LLM_MODEL`, which every Flink container has, as [Host Model Access](local-models.md) explains.
+
+---
 
 ## Runnable Example
 
@@ -127,6 +137,8 @@ docker exec postgres psql -U user -d odctl -c "SELECT * FROM supplier_stats_$run
 ```
 
 It prints the same two rows as Check the Result: `a` with 2 orders totalling 15, and `b` with 1 order totalling 7.5.
+
+---
 
 ## Clean Up
 

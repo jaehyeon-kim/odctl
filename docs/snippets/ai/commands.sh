@@ -4,11 +4,13 @@
 # signed in, which the e2e job does not have. The plugin manifests, which these
 # commands install, are checked by tests/test_plugin.py and by the plugin job.
 
-# --8<-- [start:install]
+# --8<-- [start:install-uv]
 uv tool install "odctl[mcp]"
-# or, if you installed odctl with pipx
+# --8<-- [end:install-uv]
+
+# --8<-- [start:install-pipx]
 pipx install --force "odctl[mcp]"
-# --8<-- [end:install]
+# --8<-- [end:install-pipx]
 
 # --8<-- [start:claude-code]
 claude plugin marketplace add jaehyeon-kim/odctl

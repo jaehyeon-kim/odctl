@@ -1,6 +1,6 @@
-# Catalogue a Database with OpenMetadata
+# OpenMetadata
 
-A data catalogue lists the databases, tables and columns of an organisation, so people can search them and see who owns each one. The `metadata` profile runs OpenMetadata, a data catalogue: the server with its UI and REST API, Elasticsearch for search, and an ingestion container. The ingestion container is an Airflow that runs the ingestion pipelines the server deploys, which the OpenMetadata UI calls agents (API path `ingestionPipelines`). Its own tables are in the `omt` database on PostgreSQL. The end-to-end tests run the commands below on every release.
+A data catalogue lists the databases, tables and columns of an organisation, so people can search them and see who owns each one. The `metadata` profile runs OpenMetadata, a data catalogue: the server with its UI and REST API, Elasticsearch for search, and an ingestion container. The ingestion container is an Airflow that runs the ingestion pipelines the server deploys, which the OpenMetadata UI calls agents (API path `ingestionPipelines`). Its own tables are in the `omt` database on PostgreSQL.
 
 This guide builds on [Getting Started](../getting-started.md). It uses the PostgreSQL that the profile starts as the database to catalogue. The profile also starts `storage`, SeaweedFS, whose `openmetadata` bucket holds [custom connectors](openmetadata-connectors.md).
 
@@ -27,7 +27,9 @@ Four users can log in, each with the password `Passw0rd!`:
 | `steward@odctl.io` | View everything; edit descriptions, display names, owners, tags, tier, lineage, glossary terms and certification; and trigger agents (OpenMetadata's DataSteward role) |
 | `viewer@odctl.io` | View everything and change nothing (a Viewer role that odctl creates) |
 
-All four use the password `Passw0rd!`. The ingestion Airflow takes `user` and `password`.
+The ingestion Airflow takes `user` and `password`.
+
+---
 
 ## Get a Token
 
@@ -41,6 +43,8 @@ TOKEN=$(curl -s -H 'Content-Type: application/json' \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["accessToken"])')
 AUTH="Authorization: Bearer $TOKEN"
 ```
+
+---
 
 ## Register PostgreSQL as a Database Service
 
@@ -73,6 +77,8 @@ The last command prints `AutoPilot active: true`.
 
 `openmetadata-init` also gives `steward@odctl.io` and `viewer@odctl.io` their roles, as [Sign In as the Viewer](#sign-in-as-the-viewer) shows. It tries the admin login of a new database first, then the admin logins of earlier releases. When all of them fail, `docker logs openmetadata-init` shows `AutoPilot could not be set` and `The users' roles could not be set`. Its log also shows, for each admin, whether it `changed` the password, left it `unchanged`, or found no login that works (`not found`).
 
+---
+
 ## Run a Metadata Ingestion
 
 Create an agent, deploy it as a DAG into the ingestion Airflow, and trigger it:
@@ -98,6 +104,8 @@ The reply is the agent as JSON. The `pipelineState` of the first entry of `pipel
 
 ![OpenMetadata showing the demo_pg service and its omt database](../images/openmetadata.png){ .screenshot }
 
+---
+
 ## Search the Catalogue
 
 Rebuild the search index, then query it:
@@ -108,6 +116,8 @@ curl -s -H "$AUTH" "http://127.0.0.1:8585/api/v1/search/query?q=*&index=table_se
 ```
 
 The search reply is JSON, and `hits.total.value` counts the searchable tables. The index fills over a few minutes after the rebuild, and then holds more than 100 tables: OpenMetadata's own tables in the `omt` database.
+
+---
 
 ## Sign In as the Viewer
 
@@ -131,6 +141,8 @@ curl -s -o /dev/null -w '%{http_code}\n' -X PATCH -H "Authorization: Bearer $VIE
 It prints `403`: the server refuses the change. The same change with a token of `steward@odctl.io` is accepted. `openmetadata-init` sets the two users' roles again at every start, so a role given to them in the UI is replaced at the next start. OpenMetadata lets the reviewer of an entity, such as a glossary term, change it before any role is checked, so `viewer@odctl.io` stays read only as long as nobody names it as a reviewer.
 
 The server creates both users at start-up, and `openmetadata-init` gives them their roles once the server answers. On a database where `openmetadata-init` has not yet set the roles, `viewer@odctl.io` has the rights every user has, which include editing descriptions and tags. This lasts until `openmetadata-init` finishes on the first start. When `openmetadata-init` cannot log in as an admin, it lasts until a start where it can, and `docker logs openmetadata-init` shows `The users' roles could not be set`.
+
+---
 
 ## Lineage from Airflow
 
@@ -193,6 +205,8 @@ print([names.get(e["fromEntity"]) for e in lineage.get("upstreamEdges", [])])'
 
 It prints `['odctl_pg.odctl.dev.raw_orders']`. To remove the example, delete the service `odctl_pg` as [Remove the Example](#remove-the-example) deletes `demo_pg`, put `.odctl/.env.bak` back as `.odctl/.env`, and run `odctl recreate airflow` so that Airflow stops sending to OpenMetadata. The Airflow steps also leave the DAG file, the connection `odctl_postgres` and the tables `dev.raw_orders` and `dev.daily_orders`. Delete the DAG with `docker exec airflow python -c 'import boto3; boto3.client("s3", endpoint_url="http://seaweed:8333").delete_object(Bucket="airflow", Key="dags/lineage_orders.py")'`, then run `docker exec airflow airflow connections delete odctl_postgres` and `docker exec postgres psql -U user -d odctl -c 'DROP TABLE dev.raw_orders, dev.daily_orders'`.
 
+---
+
 ## Features That Need No Setting
 
 Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), the API is `http://openmetadata-server:8585`. These features of OpenMetadata 2.1 work on this profile with no change to its compose file.
@@ -223,9 +237,11 @@ The other features, each with its documentation page:
 - Server metrics in Prometheus format at `http://127.0.0.1:8586/prometheus`, on the admin port ([Prometheus Metrics](https://docs.open-metadata.org/v2.1.x/deployment/metrics.md)).
 - OpenLineage events from other tools, such as Flink, at `/api/v1/openlineage/lineage`, as in [Lineage from Airflow](#lineage-from-airflow).
 
+---
+
 ## Remove the Example
 
-This deletes the services with their agents and the tables they catalogued, and the connector of [Add a Connector to OpenMetadata](openmetadata-connectors.md). The container removes the file from `/opt/airflow/connectors` within about 15 seconds:
+This deletes the services with their agents and the tables they catalogued, and the connector of [OpenMetadata Connectors](openmetadata-connectors.md). The container removes the file from `/opt/airflow/connectors` within about 15 seconds:
 
 ```bash title="docs/snippets/openmetadata/commands.sh:remove"
 for service in demo_pg demo_connector; do
@@ -239,9 +255,11 @@ boto3.client("s3", endpoint_url="http://seaweed:8333").delete_object(
 '
 ```
 
+---
+
 ## Runnable Example
 
-Save this file as `example.sh` and run it with `bash example.sh` in the folder that holds your `.odctl` workspace and `demo_connector.py`, the file of [Add a Connector to OpenMetadata](openmetadata-connectors.md#write-the-connector). It runs the steps above and of that guide except signing in as the viewer, turning on AutoPilot, changing the connector, the lineage from Airflow and the list of MCP tools. It waits where a step needs time, and removes both services and the uploaded connector at the end. It prints `autopilot active: False`, the state of each ingestion, `custom table: orders`, the number of searchable tables, and `removed demo_pg and demo_connector`:
+Save this file as `example.sh` and run it with `bash example.sh` in the folder that holds your `.odctl` workspace and `demo_connector.py`, the file of [OpenMetadata Connectors](openmetadata-connectors.md#write-the-connector). It runs the steps above and of that guide except signing in as the viewer, turning on AutoPilot, changing the connector, the lineage from Airflow and the list of MCP tools. It waits where a step needs time, and removes both services and the uploaded connector at the end. It prints `autopilot active: False`, the state of each ingestion, `custom table: orders`, the number of searchable tables, and `removed demo_pg and demo_connector`:
 
 ```bash title="docs/snippets/openmetadata/example.sh"
 #!/usr/bin/env bash
@@ -249,8 +267,8 @@ Save this file as `example.sh` and run it with `bash example.sh` in the folder t
 # service and runs a metadata ingestion of the omt database. Then it uploads a
 # custom connector, runs its agent, reads its table, counts the searchable
 # tables and removes both services and the connector again. Run it in the folder
-# that holds .odctl and demo_connector.py, the file of the guide Add a
-# Connector to OpenMetadata.
+# that holds .odctl and demo_connector.py, the file of the guide
+# OpenMetadata Connectors.
 set -euo pipefail
 
 odctl up metadata
@@ -325,6 +343,8 @@ echo "removed demo_pg and demo_connector"
 ```
 
 The searchable tables number more than 100, and the whole run takes several minutes.
+
+---
 
 ## Clean Up
 

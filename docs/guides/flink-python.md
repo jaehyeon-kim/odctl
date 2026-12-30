@@ -1,6 +1,6 @@
 # Python in Flink SQL
 
-Flink SQL has no function for some calculations, such as a percentile that keeps up to date as rows arrive. You can write that function in Python and call it from SQL like a built-in one. This guide writes an aggregate function for the 95th percentile of request times, with a package of its own, and uses it in a streaming query. The end-to-end tests run the steps below on every release.
+Flink SQL can call a function written in Python in the same way as a built-in one. This guide writes an aggregate function for the 95th percentile of request times, which keeps up to date as rows arrive and uses an extra Python package, and calls it in a streaming query.
 
 odctl's Flink image holds Python 3.12 and PyFlink, Flink's Python API, at the version of Flink itself. pandas, NumPy, PyArrow and Requests come with it.
 
@@ -9,6 +9,8 @@ This guide builds on [Flink SQL](flink-sql.md), which explains the SQL client, l
 ```bash title="docs/snippets/flink-python/commands.sh:up"
 odctl up flink-lite
 ```
+
+---
 
 ## Write the Function
 
@@ -70,6 +72,8 @@ docker cp functions.py flink-jobmanager:/tmp/functions.py
 docker cp requirements.txt flink-jobmanager:/tmp/requirements.txt
 ```
 
+---
+
 ## Run the Query
 
 This creates the PostgreSQL table for the result:
@@ -126,6 +130,8 @@ Each service has 100 requests, and 95 of them took less time than its `p95_ms`:
 ```
 
 With more values than the sketch keeps, the percentile is a close estimate, not the exact value.
+
+---
 
 ## Runnable Example
 
@@ -206,6 +212,8 @@ docker exec postgres psql -U user -d odctl -c "SELECT * FROM service_latency_$ru
 ```
 
 It prints the same table with both services.
+
+---
 
 ## Clean Up
 
