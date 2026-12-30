@@ -255,8 +255,11 @@ def _construct_override(loader: yaml.SafeLoader, node: yaml.Node) -> Any:
     if isinstance(node, yaml.ScalarNode):
         return node.value
     # Why: a copy with the plain tag, because the tagged node is still being built
-    plain = type(node)(
-        loader.resolve(type(node), None, (True, False)),
+    kind: type[yaml.SequenceNode] | type[yaml.MappingNode] = (
+        yaml.SequenceNode if isinstance(node, yaml.SequenceNode) else yaml.MappingNode
+    )
+    plain = kind(
+        loader.resolve(kind, None, True),
         node.value,
         node.start_mark,
         node.end_mark,
