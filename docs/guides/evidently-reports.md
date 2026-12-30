@@ -1,6 +1,6 @@
 # Evidently Reports
 
-The `evidently` profile runs the Evidently UI and API. Evidently checks data drift and data quality. Data drift is a change in the distribution of a column between a reference dataset and current data. Your client computes each report and pushes the result to the server. The server keeps projects, reports, dashboards and datasets in the `evidently` database on PostgreSQL. The end-to-end tests run the code below on every release.
+The `evidently` profile runs the Evidently UI and API. Evidently checks data drift and data quality. Data drift is a change in the distribution of a column between a reference dataset and current data. Your client computes each report and pushes the result to the server. The server keeps projects, reports, dashboards and datasets in the `evidently` database on PostgreSQL.
 
 This guide builds on [Getting Started](../getting-started.md).
 
@@ -17,6 +17,8 @@ pip install evidently==0.7.23 "pandas<3.1"
 ```
 
 The install command pins the client to the server's version. That version fails to import with pandas 3.1, so the command keeps pandas below 3.1. The UI has no login.
+
+---
 
 ## Push a Data Drift Report
 
@@ -45,6 +47,8 @@ Open the report under the project's Reports tab:
 
 ![Evidently drift report with one drifted column](../images/evidently.png){ .screenshot }
 
+---
+
 ## Store a Dataset
 
 This stores a small table as a dataset in the same project and reads it back. It uses `ws`, `project` and `pd` from the code above, so add it to the end of the same file:
@@ -59,13 +63,19 @@ print(ws.load_dataset(dataset_id).as_dataframe())
 
 It prints the dataset read back from the server, with the columns `id` and `score` and three rows. The dataset is stored in the `evidently` database, with the projects and reports.
 
+---
+
 ## Performance Without Outcomes
 
 Evidently gives no estimate of a model's performance while the outcomes are unknown. NannyML gives one. NannyML 0.13.1 supports Python 3.9 to 3.12, and the Airflow image runs Python 3.13. Run NannyML in a Python 3.12 process on your machine instead.
 
+---
+
 ## From Another Container
 
 Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), connect with `RemoteWorkspace("http://evidently:8000")`. Airflow tasks already have the client: odctl's Airflow image installs the same Evidently version as the server. The server's settings are in `evidently/config.yaml` in the workspace.
+
+---
 
 ## Runnable Example
 
@@ -102,6 +112,8 @@ print(ws.load_dataset(dataset_id).as_dataframe())
 ```
 
 It prints `report pushed to project` with the project's id, and then the dataset with its three rows.
+
+---
 
 ## Clean Up
 

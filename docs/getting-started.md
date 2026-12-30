@@ -1,6 +1,6 @@
 # Getting Started
 
-This page installs odctl, starts a first profile, looks at it and stops it. It needs no earlier page. The recording shows the main steps: install odctl, preview a profile, start it, list the containers and stop them.
+This page installs odctl, starts a first profile, shows its state and stops it. The recording shows the main steps: install odctl, preview a profile, start it, list the containers and stop them.
 
 ![Installing odctl, previewing what flink-lite starts, starting kafka-lite, listing the containers and stopping them](assets/demo.gif)
 
@@ -13,11 +13,17 @@ This page installs odctl, starts a first profile, looks at it and stops it. It n
 
 odctl is a command-line tool, so install it into its own environment with uv or pipx:
 
-```bash title="docs/snippets/getting-started/commands.sh:install"
-uv tool install odctl
-# or
-pipx install odctl
-```
+=== "uv"
+
+    ```bash title="docs/snippets/getting-started/commands.sh:install-uv"
+    uv tool install odctl
+    ```
+
+=== "pipx"
+
+    ```bash title="docs/snippets/getting-started/commands.sh:install-pipx"
+    pipx install odctl
+    ```
 
 `pip install odctl` also works. `odctl --help` then lists the commands.
 
@@ -88,8 +94,8 @@ It prints `Teardown complete.` The data inside the containers goes with them, as
 
 ## Code in the Guides
 
-Every command and file in these pages is kept in the repository under [`docs/snippets`](https://github.com/jaehyeon-kim/odctl/tree/main/docs/snippets), one folder per topic, and the end-to-end tests run it on every release. A code block whose title names a file is a copy of that file, or of the section after the colon. The links on the published site point at the release that the docs describe.
+Every command and file on these pages is in the repository under [`docs/snippets`](https://github.com/jaehyeon-kim/odctl/tree/main/docs/snippets), one folder per topic. A code block whose title names a file is a copy of that file, or of the section after the colon. The links on the published site point at the release that the docs describe.
 
 ## Use It with an AI Assistant
 
-An AI coding assistant can start and use odctl for you. The [AI Assistants](ai/index.md) section explains the odctl [plugin](ai/plugin.md), which installs the [agent skill](ai/agent-skill.md) and the [MCP server](guides/mcp-server.md) in Claude Code, Codex and Antigravity. The skill tells an assistant which profile to start and how to reach each service, and the server gives it odctl's commands as tools. The site also publishes [`llms.txt`](https://jaehyeon.me/odctl/llms.txt), an index of these pages for assistants.
+An AI coding assistant can run odctl. The [AI Assistants](ai/index.md) section explains the odctl [plugin](ai/plugin.md), which installs the [agent skill](ai/agent-skill.md) and the [MCP server](ai/mcp-server.md) in Claude Code, Codex and Antigravity. The skill tells an assistant which profile to start and how to reach each service, and the server gives it odctl's commands as tools. The site also publishes [`llms.txt`](https://jaehyeon.me/odctl/llms.txt), an index of these pages for assistants.

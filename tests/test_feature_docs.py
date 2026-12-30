@@ -1,5 +1,5 @@
 """Every feature a user can reach has its docs: a tested example, a reference
-entry, a place in the skill and, for a command, a README line."""
+entry and a place in the skill."""
 
 import re
 
@@ -63,16 +63,11 @@ def _is_tested(patterns, example_lines) -> bool:
 
 
 def _reference_gaps(kind, name, docs) -> list:
-    """What a feature of this kind lacks in the reference, skill and README."""
+    """What a feature of this kind lacks in the reference and the skill."""
     if kind == "command":
-        readme_link = (
-            f"[`odctl {name}`](https://jaehyeon.me/odctl/latest/cli/"
-            f"#odctl-{name.replace(' ', '-')})"
-        )
         checks = [
             (f"\n## odctl {name}\n" in docs["reference"], "no CLI reference section"),
             (f"`odctl {name}`" in docs["skill"], "not in the skill"),
-            (readme_link in docs["readme"], "no README Commands line"),
         ]
     elif kind == "option":
         flag = name.split()[-1]
@@ -99,8 +94,7 @@ def _reference_gaps(kind, name, docs) -> list:
 
 def test_every_feature_has_its_docs(gen_pages, pages):
     """A feature merges only with its docs: a tested example on a guide, Getting
-    Started or How It Works, a reference entry, a place in the skill, and for a
-    command a line in the README's Commands section."""
+    Started or How It Works, a reference entry and a place in the skill."""
     example_lines = "\n".join(body for _, _, body in titled_blocks()).splitlines()
     docs = {
         "reference": gen_pages.cli_reference(),
@@ -110,7 +104,6 @@ def test_every_feature_has_its_docs(gen_pages, pages):
             path.read_text()
             for path in sorted((REPO / "skills" / "odctl").rglob("*.md"))
         ),
-        "readme": (REPO / "README.md").read_text(),
     }
     features = dict(_features(gen_pages))
     missing = []

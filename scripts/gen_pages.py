@@ -194,7 +194,13 @@ TECH_GROUPS: List[Tuple[str, str, List[Tuple[str, List[str]]]]] = [
 MOVED_PAGES = {
     "profiles/orchestration": "../workflows-and-simulation/",
     "about/roadmap": "../changelog/",
+    "guides/mcp-server": "../../ai/mcp-server/",
 }
+
+# The sources of moved pages that a released Changelog entry links to. Each is known to
+# the build, so that the link passes the strict build, and is not built: the link opens
+# the redirect of MOVED_PAGES.
+MOVED_SOURCES = ["guides/mcp-server.md"]
 
 
 def _redirect(target: str) -> str:
@@ -243,6 +249,8 @@ def _tech_section(
     stack_id, stack = _stack_of(registry, profiles[0])
     compose = yaml.safe_load((resources / stack.file).read_text()) or {}
     lines = [
+        "---",
+        "",
         f"## {title}",
         "",
         f"Profiles: {', '.join(f'`{p}`' for p in profiles)}. Stack `{stack_id}`, defined in `{stack.file}`.",
@@ -288,7 +296,7 @@ def profile_pages(resources: Path = INTERNAL_RESOURCES_DIR) -> Dict[str, str]:
     index = [
         "# Profiles",
         "",
-        "A profile is what `odctl up` starts. These pages are generated from `registry.yml` and the compose files when the site is built.",
+        "A profile is what `odctl up` starts. Each page lists the profiles of one area with their services, images, host ports and memory limits.",
         "",
         # The tables of the groups line up with each other (docs/stylesheets/tables.css)
         '<div class="same-columns" markdown>',
@@ -299,6 +307,8 @@ def profile_pages(resources: Path = INTERNAL_RESOURCES_DIR) -> Dict[str, str]:
         path = f"{_slug(group)}.md"
         page = [f"# {group}", ""]
         index += [
+            "---",
+            "",
             f"## [{group}]({path})",
             "",
             "| Profile | Technology | Description |",
@@ -392,7 +402,9 @@ def cli_reference() -> str:
     lines = [
         "# CLI Reference",
         "",
-        "This page holds the output of `odctl --help` and of `odctl <command> --help`, captured when the site was built.",
+        "Each section shows the help of one command: its arguments and its options.",
+        "",
+        "---",
         "",
         "## odctl",
         "",
@@ -403,6 +415,8 @@ def cli_reference() -> str:
     ]
     for name in visible_commands():
         lines += [
+            "---",
+            "",
             f"## odctl {name}",
             "",
             "```text",
@@ -454,7 +468,15 @@ def json_output_page() -> str:
     lines = [
         "# JSON Output",
         "",
-        "`odctl list`, `odctl explain`, `odctl ps`, `odctl info` and `odctl check llm` print one JSON document with `--json`, for scripts and AI assistants. The `list`, `explain`, `ps` and `info` tools of the [MCP server](guides/mcp-server.md) return the same documents. This page holds the JSON Schema of each document, captured when the site was built. A JSON Schema lists the keys of a document, the type of each value and which keys are always present. Standard output holds only the JSON document. Warnings and errors go to standard error. A usage error, such as an unknown option, exits with code 2. Any other failure exits with code 1 and prints nothing on standard output, except a failed `odctl check llm`: when its container ran but did not reach the model server, it prints its document, with `ok` set to `false`, and exits with code 1. [What Stays Stable in 1.x](how-it-works.md#what-stays-stable-in-1x) says which changes to these keys wait for 2.0.",
+        "`odctl list`, `odctl explain`, `odctl ps`, `odctl info` and `odctl check llm` print one JSON document with `--json`, for scripts and AI assistants. The `list`, `explain`, `ps` and `info` tools of the [MCP server](ai/mcp-server.md) return the same documents. This page holds the JSON Schema of each document. A JSON Schema lists the keys of a document, the type of each value and which keys are always present. Standard output holds only the JSON document. Warnings and errors go to standard error. [What Stays Stable in 1.x](how-it-works.md#what-stays-stable-in-1x) says which changes to these keys wait for 2.0.",
+        "",
+        "| Exit code | Meaning |",
+        "| --- | --- |",
+        "| 0 | the command succeeded |",
+        "| 1 | the command failed, and standard output is empty |",
+        "| 2 | a usage error, such as an unknown option |",
+        "",
+        "`odctl check llm` differs in one case. When its container ran but did not reach the model server, it prints its document, with `ok` set to `false`, and exits with code 1.",
         "",
     ]
     for command, shape, model in JSON_OUTPUTS:
@@ -462,6 +484,8 @@ def json_output_page() -> str:
         for described in [schema, *schema.get("$defs", {}).values()]:
             described.pop("description", None)
         lines += [
+            "---",
+            "",
             f"## odctl {command}",
             "",
             f"`odctl {command} --json` prints {shape}. Its schema:",
@@ -1049,6 +1073,12 @@ def _write_site_files() -> None:
             f.write(_redirect(new))
 
     from mkdocs.structure.files import InclusionLevel
+
+    for path in MOVED_SOURCES:
+        with mkdocs_gen_files.open(path, "w") as f:
+            f.write("This page moved.\n")
+        moved = mkdocs_gen_files.files.get_file_from_path(path)
+        moved.inclusion = InclusionLevel.EXCLUDED
 
     for path, content in profile_pages().items():
         with mkdocs_gen_files.open(path, "w") as f:

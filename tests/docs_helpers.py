@@ -17,8 +17,17 @@ def load(name: str, path: Path):
     return module
 
 
-FENCE = re.compile(r"^```(\w+)([^\n]*)\n(.*?)^```", re.S | re.M)
+# A code block, which is indented when it stands in a content tab.
+_FENCE = re.compile(r"^( *)```(\w+)([^\n]*)\n(.*?)^\1```", re.S | re.M)
 TITLE = re.compile(r'title="([^"]+)"')
+
+
+def code_blocks(page: Path) -> list[tuple[str, str, str]]:
+    """Each code block of a page as (language, info, body), a tab's without its indent."""
+    return [
+        (lang, info, re.sub(rf"^{indent}", "", body, flags=re.M))
+        for indent, lang, info, body in _FENCE.findall(page.read_text())
+    ]
 
 
 def section(path: Path, name: str) -> str:
@@ -49,7 +58,7 @@ TAUGHT_PAGES = [
 def titled_blocks():
     """Each code block with a title on the taught pages, as (page, ref, body)."""
     for page in TAUGHT_PAGES:
-        for _, info, body in FENCE.findall(page.read_text()):
+        for _, info, body in code_blocks(page):
             title = TITLE.search(info)
             if title:
                 yield page, title.group(1), body

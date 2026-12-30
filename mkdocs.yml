@@ -29,6 +29,8 @@ theme:
     # numbers; docs/javascripts/code-lines.js adds a third that hides the line numbers.
     - content.code.copy
     - content.code.select
+    # A tab chosen on one page, such as pipx, opens on every page that has it.
+    - content.tabs.link
     # Previous and next links at the foot of each page, so a reader can follow
     # the pages in nav order: each guide builds on the pages before it.
     - navigation.footer
@@ -154,7 +156,7 @@ nav:
       - ai/index.md
       - Plugin: ai/plugin.md
       - Agent Skill: ai/agent-skill.md
-      - MCP Server: guides/mcp-server.md
+      - MCP Server: ai/mcp-server.md
       - APIs, CLIs and MCP: ai/service-access.md
   - CLI Reference: cli.md
   - JSON Output: json-output.md
@@ -177,4 +179,6 @@ markdown_extensions:
       line_spans: __span
       pygments_lang_class: true
   - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
   - pymdownx.superfences

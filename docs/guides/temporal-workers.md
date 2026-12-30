@@ -1,8 +1,8 @@
 # Temporal Workers
 
-Temporal runs long-running code that survives failures: a workflow is a function whose progress the server records, and an activity is a step of it that can fail and be retried. The `temporal` profile runs the Temporal development server: the server, the Web UI and a SQLite database in one container. odctl runs only the server. Your own process runs the worker that executes workflows and activities. The end-to-end tests run the code below on every release.
+Temporal runs long-running code that survives failures: a workflow is a function whose progress the server records, and an activity is a step of it that can fail and be retried. The `temporal` profile runs the Temporal development server: the server, the Web UI and a SQLite database in one container. odctl runs only the server. A separate process, started by you, runs the worker that executes workflows and activities.
 
-This guide builds on [Getting Started](../getting-started.md). Start the profile and install the Python SDK at the version the tests use:
+This guide builds on [Getting Started](../getting-started.md). Start the profile and install the Python SDK:
 
 ```bash title="docs/snippets/temporal-workers/commands.sh:install"
 odctl up temporal
@@ -14,6 +14,8 @@ pip install temporalio==1.34.0
 | gRPC from the host, namespace `default` | `127.0.0.1:7233` |
 | gRPC inside the `odctl` network | `temporal:7233` |
 | Web UI | `http://127.0.0.1:8233` |
+
+---
 
 ## A Worker and a Workflow
 
@@ -59,6 +61,8 @@ if __name__ == "__main__":
 
 The worker logs the `RuntimeError` of the first attempt with its traceback, and then the script prints `hello odctl`.
 
+---
+
 ## Wait for an Approval
 
 A workflow can wait for a signal, for example a person approving an agent's action. The workflow below waits until its `approve` signal arrives, and then returns who approved it:
@@ -97,13 +101,19 @@ The Web UI at `http://127.0.0.1:8233` lists each workflow. The picture also show
 
 ![Temporal Web UI with two completed workflows and one waiting for its signal](../images/temporal.png){ .screenshot }
 
+---
+
 ## History
 
-Workflow history is in the database file inside the container. It survives `odctl restart temporal`, and the tests check that a workflow left waiting for its signal resumes and completes afterwards. [`odctl down`](../how-it-works.md#where-data-lives) removes the history.
+Workflow history is in the database file inside the container. It survives `odctl restart temporal`, so a workflow that waits for its signal resumes and completes afterwards. [`odctl down`](../how-it-works.md#where-data-lives) removes the history.
+
+---
 
 ## From Another Container
 
 Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), a worker connects to `temporal:7233` with the namespace `default`. odctl does not run the worker, so it sets no `LLM_BASE_URL` for it: a worker on your machine calls a model server there at `127.0.0.1`, and a worker in a container reaches it at `host.docker.internal`, as [Host Model Access](local-models.md) explains for each platform.
+
+---
 
 ## Runnable Example
 
@@ -169,6 +179,8 @@ if __name__ == "__main__":
 ```
 
 It prints `hello odctl` and then `approved by alice`. It can run again, because Temporal accepts a new run of a workflow id whose last run has completed.
+
+---
 
 ## Clean Up
 

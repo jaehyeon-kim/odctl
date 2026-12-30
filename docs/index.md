@@ -6,7 +6,7 @@ odctl is a command-line tool that runs an open data stack on your machine with D
 
 ![odctl architecture](assets/diagram.png)
 
-A Compose file of your own is enough for one small project. [Why odctl](about/why-odctl.md) explains what odctl adds when several projects need different parts of the stack.
+[Why odctl](about/why-odctl.md) explains when plain Docker Compose is enough, and what odctl adds for several projects.
 
 ## Commands
 
@@ -14,8 +14,8 @@ Each command has its own section in the CLI reference, with its options and exam
 
 | Command | Use it to | Example |
 | --- | --- | --- |
-| [`odctl list`](cli.md#odctl-list) | See every profile and what it runs, as a table or, with `--json`, as JSON | [Everyday Commands](everyday-commands.md#look-before-you-start) |
-| [`odctl explain`](cli.md#odctl-explain) | See a profile's services, images, ports and the profiles it depends on, as a panel or, with `--json`, as JSON | [Everyday Commands](everyday-commands.md#look-before-you-start) |
+| [`odctl list`](cli.md#odctl-list) | See every profile and what it runs, as a table or, with `--json`, as JSON | [Everyday Commands](everyday-commands.md#preview-a-profile) |
+| [`odctl explain`](cli.md#odctl-explain) | See a profile's services, images, ports and the profiles it depends on, as a panel or, with `--json`, as JSON | [Everyday Commands](everyday-commands.md#preview-a-profile) |
 | [`odctl ps`](cli.md#odctl-ps) | See the running containers, their health and their ports, as a table or, with `--json`, as JSON | [Everyday Commands](everyday-commands.md#see-the-state) |
 | [`odctl info`](cli.md#odctl-info) | Check the installed odctl version and whether Docker is reachable; with `--json`, also the image tag, the workspace and odctl's own images | [Everyday Commands](everyday-commands.md#see-the-state) |
 | [`odctl check llm`](cli.md#odctl-check-llm) | Check that containers reach a model server on your machine, such as Ollama; with `--json`, as JSON | [Host Model Access](guides/local-models.md) |
@@ -25,8 +25,8 @@ Each command has its own section in the CLI reference, with its options and exam
 | [`odctl down`](cli.md#odctl-down) | Stop profiles and remove their containers | [Getting Started](getting-started.md#stop-a-profile) |
 | [`odctl logs`](cli.md#odctl-logs) | Read the logs of a profile's containers | [Everyday Commands](everyday-commands.md#read-the-logs) |
 | [`odctl restart`](cli.md#odctl-restart) | Restart a profile's containers and keep them | [Everyday Commands](everyday-commands.md#restart-a-profile) |
-| [`odctl recreate`](cli.md#odctl-recreate) | Replace a profile's containers, to apply an edit to a compose file or `.env` | [Change the Stack's Settings](guides/customise.md) |
-| [`odctl mcp`](cli.md#odctl-mcp) | Give an AI agent odctl's commands as MCP tools; needs the `mcp` extra | [MCP Server](guides/mcp-server.md) |
+| [`odctl recreate`](cli.md#odctl-recreate) | Replace a profile's containers, to apply an edit to a compose file or `.env` | [Stack Settings](guides/customise.md) |
+| [`odctl mcp`](cli.md#odctl-mcp) | Give an AI agent odctl's commands as MCP tools; needs the `mcp` extra | [MCP Server](ai/mcp-server.md) |
 
 ## What It Runs
 

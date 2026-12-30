@@ -1,14 +1,29 @@
-# MLflow's AI Gateway
+# MLflow AI Gateway
 
 The AI Gateway in the `mlflow` server sends requests to model providers through endpoints that you create, so an application needs neither the provider's address nor its key. This guide sets a budget for it and calls a model on your machine through it.
 
-It builds on [MLflow Tracking and Model Serving](mlflow.md): start the `mlflow` profile and install the client as that guide shows.
+It builds on [MLflow](mlflow.md): start the `mlflow` profile and install the client as that guide shows.
+
+---
 
 ## Share a Budget Across Workers
 
-A budget policy sets an amount the gateway may spend in a time window. With the action `REJECT`, the gateway refuses calls once the spend passes it; with `ALERT`, which the example below uses, it only sends a webhook. The spend counts only the calls to endpoints with usage tracking on (`usage_tracking=True` when the endpoint is created), because MLflow computes each call's cost from its trace (`mlflow/gateway/budget.py` and `tracing_utils.py` at v3.18.0). A call to a model whose price MLflow does not know, such as most models on your machine, adds nothing to the spend, so a budget never stops it. The `mlflow` service keeps the spend in Valkey (`MLFLOW_GATEWAY_BUDGET_REDIS_URL`), so the server's two workers count against one budget, and `odctl up mlflow` starts `valkey` with it. Every gateway call reads the budget, so while Valkey is down every gateway call fails. Valkey also holds the list of policies and each policy, so a new policy applies in both workers at once. Each worker also keeps its own copy of the policies it has loaded, and reloads that copy every 600 seconds (`MLFLOW_GATEWAY_BUDGET_REFRESH_INTERVAL` in `mlflow/environment_variables.py`; `_policy_cache` in `mlflow/gateway/budget_tracker/redis.py`, both at v3.18.0). A changed policy, such as `ALERT` changed to `REJECT`, therefore applies at once in the worker that took the change, and can take up to ten minutes in the other.
+A budget policy sets an amount that the gateway may spend in a time window. Its action says what happens once the spend passes the amount:
 
-This creates a policy of 10 USD a day and lists the current windows. MLflow 3.18.0 has no public client method for the gateway, so the code uses the tracking store, as MLflow's own assistant does:
+| Action | Effect |
+| --- | --- |
+| `REJECT` | the gateway refuses calls |
+| `ALERT`, which the example below uses | the gateway sends a webhook and still answers calls |
+
+These rules hold for every policy:
+
+- **Calls that count:** only calls to an endpoint created with `usage_tracking=True`, because MLflow computes each call's cost from its trace.
+- **Models with no known price:** a call adds nothing to the spend, so a budget never stops it. Most models on your machine are of this kind.
+- **Where the spend is kept:** in Valkey (`MLFLOW_GATEWAY_BUDGET_REDIS_URL`), so the server's two workers count against one budget. `odctl up mlflow` starts `valkey` with it. While Valkey is down, every gateway call fails.
+- **New policy:** it applies in both workers at once.
+- **Changed policy:** a change, such as `ALERT` to `REJECT`, applies at once in the worker that took it. The other worker reloads its policies every 600 seconds (`MLFLOW_GATEWAY_BUDGET_REFRESH_INTERVAL`), so there it can take up to ten minutes.
+
+This creates a policy of 10 USD a day and lists the current windows. MLflow 3.18.0 has no public client method for the gateway, so the code uses the tracking store:
 
 ```python title="docs/snippets/mlflow/steps.py:budget"
 import mlflow, requests
@@ -37,12 +52,14 @@ windows = requests.get(
 print(windows)
 ```
 
-It prints the policy ID, then a window for it whose `current_spend` is 0, or the cost of the tracked gateway calls already made in the window, which MLflow adds from their traces (`maybe_refresh_budget_policies` in `mlflow/gateway/budget.py`). The window lives in Valkey, under keys that start with `mlflow:budget:`:
+It prints the policy ID, then a window for it whose `current_spend` is 0, or the cost of the tracked gateway calls already made in the window, which MLflow adds from their traces. The window lives in Valkey, under keys that start with `mlflow:budget:`:
 
 ```bash title="docs/snippets/mlflow/commands.sh:budget-keys"
 docker exec valkey valkey-cli --no-auth-warning -u redis://user:password@localhost:6379 \
   --scan --pattern 'mlflow:budget:*'
 ```
+
+---
 
 ## Call a Model on the Host
 
@@ -97,6 +114,8 @@ print(reply["choices"][0]["message"]["content"])
 ```
 
 It prints the model's reply. The names are unique, so a second run fails at `create_gateway_secret`; delete the endpoint, the model definition and the secret in the UI's AI Gateway page first. For another model, change `model_name`. Ollama ignores the API key, so the secret holds a placeholder.
+
+---
 
 ## Clean Up
 

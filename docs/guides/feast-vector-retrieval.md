@@ -1,6 +1,6 @@
-# Vector Retrieval with Feast
+# Feast Vector Retrieval
 
-Feast can return the stored rows whose embeddings are nearest to a query embedding, which is how a retrieval step finds the documents that match a question. An embedding is a list of numbers that represents a text, and the nearest embeddings belong to the most similar texts. This guide runs a second Feast repository, `vector_repo`, whose online store is PostgreSQL with pgvector, the extension that stores vectors and finds the nearest ones. Feast's `retrieve_online_documents_v2` is the call that returns them. The end-to-end tests run the steps below on every release.
+Feast can return the stored rows whose embeddings are nearest to a query embedding, which is how a retrieval step finds the documents that match a question. An embedding is a list of numbers that represents a text, and the nearest embeddings belong to the most similar texts. This guide runs a second Feast repository, `vector_repo`, whose online store is PostgreSQL with pgvector, the extension that stores vectors and finds the nearest ones. Feast's `retrieve_online_documents_v2` is the call that returns them.
 
 This guide builds on [Feast with Iceberg](feast-iceberg.md), which defines feature views and a feature repository, and on [Hybrid Search](hybrid-search.md), which describes the `vector` database and its pgvector extension.
 
@@ -19,6 +19,8 @@ The Feast client needs Python 3.11 or newer. Start PostgreSQL and install the cl
 odctl up postgres
 pip install "feast[duckdb,postgres]==0.69.0"
 ```
+
+---
 
 ## Define a Second Repository
 
@@ -81,6 +83,8 @@ feast -c vector_repo apply --skip-source-validation
 
 `apply` prints `Applying changes for project vector_demo` and `Deploying infrastructure for docs`.
 
+---
+
 ## Write and Retrieve
 
 Save this code as `write.py` and run it with `python write.py` in the same folder. It writes three documents to the online store, each with its embedding. The `event_timestamp` column is required, and a second run replaces the three rows:
@@ -116,6 +120,8 @@ print(result["title"])
 ```
 
 It prints `['Feast', 'Iceberg']`. The query is `[1, 0, 0]`, the same vector as `Feast`. `Iceberg` at `[0.9, 0.1, 0]` is the next nearest. `Flink` at `[0, 1, 0]` is the farthest, and `top_k=2` leaves it out.
+
+---
 
 ## Serve Vectors from the Stack
 
@@ -159,6 +165,8 @@ curl -s -X POST http://127.0.0.1:6568/search \
 ```
 
 The answer lists `Feast` and `Iceberg` under `title`. The search uses the cached registry, which can lag up to a minute behind `apply`; until then the answer names the missing feature view.
+
+---
 
 ## Connect an MCP Client
 
@@ -207,9 +215,13 @@ if error:
 
 It prints the name of each tool, among them `search_search_post`, and then `['Feast', 'Iceberg']`.
 
+---
+
 ## From Another Container
 
 Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), a repository for the services sets `host: postgres` in `online_store` and uses `postgres:5432` in the registry path, with the same user and password. The vector feature server is `http://feast-vector:6566`.
+
+---
 
 ## Runnable Example
 
@@ -295,6 +307,8 @@ PY
 ```
 
 It prints the lines of `apply` and then `['Feast', 'Iceberg']`.
+
+---
 
 ## Clean Up
 

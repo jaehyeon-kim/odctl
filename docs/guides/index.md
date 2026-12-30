@@ -6,11 +6,13 @@ Each guide starts the profiles one task needs, then shows how to use their servi
 
 <div class="same-columns" markdown>
 
-## Your Stack
+## Stack Settings
 
 | Guide | What it shows |
 |---|---|
-| [Change the Stack's Settings](customise.md) | memory limits, ports, extra Python packages, the time zone and buckets |
+| [Stack Settings](customise.md) | memory limits, ports, extra Python packages, the time zone and buckets |
+
+---
 
 ## Streaming
 
@@ -24,12 +26,16 @@ Each guide starts the profiles one task needs, then shows how to use their servi
 | [Python in Flink SQL](flink-python.md) | an aggregate function written in Python, with a package of its own, in a streaming query |
 | [Fluss](fluss.md) | Fluss tables that Flink writes and reads with low latency |
 
+---
+
 ## Lakehouse and Batch
 
 | Guide | What it shows |
 |---|---|
 | [Ingest into Iceberg](iceberg-ingestion.md) | Kafka Connect and Flink writing Iceberg tables through one REST catalog |
 | [Spark](spark.md) | Spark jobs on the `iceberg` catalog, and the Spark History Server |
+
+---
 
 ## Analytics
 
@@ -38,20 +44,24 @@ Each guide starts the profiles one task needs, then shows how to use their servi
 | [ClickHouse](clickhouse.md) | a ClickHouse cluster with shards, replicas and ClickHouse Keeper |
 | [Trino and Metabase](trino-metabase.md) | one SQL interface over PostgreSQL, Iceberg, ClickHouse, Kafka and Valkey, and charts in Metabase |
 
+---
+
 ## Workflows and Simulation
 
 | Guide | What it shows |
 |---|---|
 | [Airflow DAGs from S3](airflow-dags.md) | Airflow reading DAG files that you upload to SeaweedFS |
-| [Temporal Workers](temporal-workers.md) | a worker of your own that runs workflows and activities, and a workflow that waits for an approval |
-| [Simulations with desflow](desflow.md) | a simulation uploaded to the desflow server, its run and statistics, and the rows it writes to PostgreSQL |
+| [Temporal Workers](temporal-workers.md) | a worker that runs workflows and activities, and a workflow that waits for an approval |
+| [desflow Simulations](desflow.md) | a simulation uploaded to the desflow server, its run and statistics, and the rows it writes to PostgreSQL |
+
+---
 
 ## ML and AI
 
 | Guide | What it shows |
 |---|---|
 | [Feast with Iceberg](feast-iceberg.md) | a feature store with its offline store on Iceberg and its online store on Valkey |
-| [Keep Feast Features Fresh](feast-refresh.md) | a DAG that materialises on a schedule, and pushes over HTTP and from Flink SQL |
+| [Feast Refresh](feast-refresh.md) | a DAG that materialises on a schedule, and pushes over HTTP and from Flink SQL |
 | [Feast Vector Retrieval](feast-vector-retrieval.md) | the stored rows whose embeddings are nearest to a query embedding, served by `feast-vector` over HTTP and MCP |
 | [MLflow](mlflow.md) | runs and models in the tracking server, and a registered model scored over HTTP |
 | [MLflow Webhooks](mlflow-webhooks.md) | a receiver that gets each event of the model registry and checks its signature |
@@ -61,8 +71,10 @@ Each guide starts the profiles one task needs, then shows how to use their servi
 | [Hybrid Search](hybrid-search.md) | vector search and BM25 keyword ranking in PostgreSQL, and their rankings combined |
 | [Valkey](valkey.md) | the Valkey Bundle, with its modules for JSON documents, Bloom filters and vector search |
 | [Langfuse](langfuse.md) | traces and evaluations of an application built on an LLM |
-| [Agent Chat](ag-ui-kit.md) | a web chat for an example agent and for an agent of your own |
+| [Agent Chat](ag-ui-kit.md) | a web chat for the example agent and for any agent that speaks AG-UI |
 | [Host Model Access](local-models.md) | Airflow, Spark, Flink, MLflow, Langfuse, ag-ui-kit, Trino and Metabase calling a model server on your machine, such as Ollama |
+
+---
 
 ## Metadata and Operations
 
@@ -70,9 +82,9 @@ Each guide starts the profiles one task needs, then shows how to use their servi
 |---|---|
 | [OpenLineage and Marquez](lineage.md) | OpenLineage events from jobs, and the lineage graph Marquez draws |
 | [OpenMetadata](openmetadata.md) | a data catalogue of the stack's databases, tables and columns |
-| [OpenMetadata Connectors](openmetadata-connectors.md) | a connector of your own, uploaded to S3 and run as an agent |
+| [OpenMetadata Connectors](openmetadata-connectors.md) | a custom connector, uploaded to S3 and run as an agent |
 | [Telemetry](telemetry.md) | metrics, traces and logs sent with OpenTelemetry and read in Grafana |
-| [Alert Rules](alert-rules.md) | an alert when an Airflow DAG fails, and a rule of your own |
+| [Alert Rules](alert-rules.md) | an alert when an Airflow DAG fails, and a rule for a token budget |
 
 </div>
 

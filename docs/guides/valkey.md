@@ -1,6 +1,6 @@
 # Valkey
 
-The `valkey` profile runs the Valkey Bundle image as one container named `valkey`. Valkey is an in-memory key-value store that speaks the Redis protocol. The Bundle image adds modules for JSON documents, Bloom filters and vector search. The end-to-end tests run the commands below on every release.
+The `valkey` profile runs the Valkey Bundle image as one container named `valkey`. Valkey is an in-memory key-value store that speaks the Redis protocol. The Bundle image adds modules for JSON documents, Bloom filters and vector search.
 
 This guide builds on [Getting Started](../getting-started.md).
 
@@ -19,9 +19,13 @@ odctl up valkey
 
 The memory limit is set today by `mem_limit` in the `valkey` service of `.odctl/compose-store.yml`, where an edit can change it.
 
+---
+
 ## Users and Permissions
 
 The unauthenticated `default` user is turned off, so every client logs in as `user`. That user has every command, every key pattern and every Pub/Sub channel. Channels are a separate permission in Valkey, and the profile grants them explicitly, so `PUBLISH` and `SUBSCRIBE` work as well as key commands.
+
+---
 
 ## Write and Read Keys
 
@@ -39,13 +43,19 @@ docker exec valkey valkey-cli --no-auth-warning -u "$vk" del 'model:1' 'model:2'
 
 ![valkey-cli output for ping, mset, mget and del](../images/valkey-cli.png){ .screenshot }
 
+---
+
 ## Persistence
 
 Valkey writes an append-only file and saves a snapshot every 60 seconds when at least one key has changed. Both settings are in the `command` of the `valkey` service in `.odctl/compose-store.yml` (`--appendonly yes` and `--save 60 1`). Both files are inside the container, so a restart keeps the data and `odctl down` removes it.
 
+---
+
 ## From Another Container
 
 Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), connect to `valkey:6379` with the same user and password, for example `redis://user:password@valkey:6379` for a Redis client. Three profiles start Valkey for a service of their own: Feast's online store, as [Feast with Iceberg](feast-iceberg.md) shows; the MLflow AI Gateway's budget, as [MLflow](mlflow-gateway.md#share-a-budget-across-workers) shows; and Langfuse's queue of traces, as [Langfuse](langfuse.md) shows.
+
+---
 
 ## Runnable Example
 
@@ -72,6 +82,8 @@ docker exec valkey valkey-cli --no-auth-warning -u "$vk" del 'model:1' 'model:2'
 ```
 
 It prints `PONG`, `OK`, the two values, `OK`, `[5]` for the `stars` field and `3` for the three deleted keys.
+
+---
 
 ## Clean Up
 

@@ -7,7 +7,7 @@ import pytest
 
 from odctl.config import INTERNAL_RESOURCES_DIR
 
-from docs_helpers import FENCE, REPO, TAUGHT_PAGES, TITLE, load, section
+from docs_helpers import REPO, TAUGHT_PAGES, TITLE, code_blocks, load, section
 
 
 @pytest.fixture(scope="module")
@@ -391,7 +391,7 @@ def test_guide_code_blocks_are_copies_of_snippet_files():
     exempt, because the e2e test starts each profile itself, and so is output
     shown as text."""
     for page in TAUGHT_PAGES:
-        for lang, info, body in FENCE.findall(page.read_text()):
+        for lang, info, body in code_blocks(page):
             if lang == "text":
                 continue
             code = [line for line in body.splitlines() if line.strip()]

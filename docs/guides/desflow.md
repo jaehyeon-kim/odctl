@@ -1,8 +1,8 @@
-# Simulations with desflow
+# desflow Simulations
 
-[desflow](https://jaehyeon.me/desflow/) runs discrete-event simulations, such as a shop, a factory or a queue of calls, and writes what happens in them to Kafka, PostgreSQL, Iceberg and other systems. That gives a pipeline realistic data before the real source exists. The desflow server keeps the simulations you upload, runs them, and shows each run in a web UI. The end-to-end tests run the commands below on every release.
+The `desflow-lite` and `desflow-full` profiles run the server of [desflow](https://jaehyeon.me/desflow/), which keeps uploaded simulations, runs them and shows each run in a web UI. desflow runs discrete-event simulations, such as a shop, a factory or a queue of calls, and writes what happens in them to Kafka, PostgreSQL, Iceberg and other systems. That gives a pipeline realistic data before the real source exists.
 
-Two profiles run the server. Start one of them, not both:
+Start one of the two profiles, not both:
 
 | Profile | Containers | Who runs the simulations |
 | --- | --- | --- |
@@ -23,6 +23,8 @@ odctl up desflow-lite
 | Web UI and API inside the `odctl` network | `http://desflow:8090` |
 
 `odctl up desflow-lite` starts PostgreSQL and SeaweedFS first. The server keeps its runs and schedules in the `desflow` database, and the simulations and each run's files in the bucket `s3://desflow`. The API takes the login as HTTP Basic, which is `-u user:password` in curl.
+
+---
 
 ## Upload a Simulation
 
@@ -87,7 +89,9 @@ ok
 
 Uploading a changed file under the same name makes a new version. The web UI has the same upload.
 
-## Run It
+---
+
+## Run a Simulation
 
 A run takes its length in simulated seconds as `until`. A `factor` of 0 runs it as fast as the machine can, and 1 runs it in real time. The same `seed` gives the same orders each time:
 
@@ -139,6 +143,8 @@ Another version of desflow can give other numbers for the same seed. In the web 
 
 ![desflow showing the finished run of the shop, with 1,773 orders packed, the packers 74.1% busy and a mean wait of 1.788 seconds](../images/desflow.png){ .screenshot }
 
+---
+
 ## Write to Other Services
 
 A run is a process in a container, so `127.0.0.1` in a blueprint is that container. odctl gives each simulation the addresses inside the `odctl` network as environment variables, which a blueprint reads as `${NAME}`. The variables are always set, and the service answers only while its profile runs:
@@ -154,7 +160,7 @@ A run is a process in a container, so `127.0.0.1` in a blueprint is that contain
 
 Change or add variables under `x-desflow-common` in `.odctl/compose-orch.yml`, then run `odctl recreate desflow-lite`.
 
-A container of your own, such as an Airflow task that starts a run, reaches the server by name. This checks that it answers there:
+Another container, such as an Airflow task that starts a run, reaches the server by name. This checks that it answers there:
 
 ```bash title="docs/snippets/desflow/commands.sh:container"
 # Inside the odctl network, the server is desflow:8090. The health check needs no login.
@@ -162,6 +168,8 @@ docker run --rm --network odctl curlimages/curl:8.17.0 -fsS http://desflow:8090/
 ```
 
 It prints `{"status":"ok"}`.
+
+---
 
 ## Run on Workers
 
@@ -184,6 +192,8 @@ It prints `2 8`. `DESFLOW_MAX_RUNS` in `.odctl/compose-orch.yml` sets how many r
 
 A stop gives the active runs up to 60 seconds to write their last records, so `odctl down` can take that long.
 
+---
+
 ## Choose the Version
 
 odctl does not ship with a fixed desflow version. `DESFLOW_VERSION` decides which image runs:
@@ -204,6 +214,8 @@ A newer desflow brings the `desflow` database up to date when it starts, and an 
 odctl down desflow-lite desflow-full
 docker exec postgres psql -U user -d postgres -c "DROP DATABASE desflow"
 ```
+
+---
 
 ## Runnable Example
 
@@ -293,6 +305,8 @@ for packers in (2, 3):
 2 packers: an order waited 1.79 seconds on average
 3 packers: an order waited 0.26 seconds on average
 ```
+
+---
 
 ## Clean Up
 

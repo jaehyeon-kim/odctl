@@ -4,13 +4,11 @@ The `lineage` profile runs Marquez. Marquez has an API that receives OpenLineage
 
 Anything that sends OpenLineage events over HTTP can report to Marquez. A section below sets up each of Airflow, a Spark job and `feast apply`.
 
-The end-to-end tests run the commands below on every release. They skip the `up` commands and the `.env` edit, because the workflow starts each profile itself and sets the transport in its shell.
-
 This guide builds on [Getting Started](../getting-started.md).
 
-Your job, Airflow, Spark and Feast send their events to `marquez-api`, and `marquez-web` reads the API to draw the graph:
+Airflow, Spark, Feast and any other job that sends OpenLineage events send them to `marquez-api`, and `marquez-web` reads the API to draw the graph:
 
-![Your job, Airflow, spark-submit with the OpenLineage listener and feast apply send OpenLineage events to marquez-api, which keeps them in PostgreSQL; marquez-web reads the API to draw the graph](../assets/diagrams/path-lineage.png)
+![Any job, Airflow, spark-submit with the OpenLineage listener and feast apply send OpenLineage events to marquez-api, which keeps them in PostgreSQL; marquez-web reads the API to draw the graph](../assets/diagrams/path-lineage.png)
 
 Start the profile:
 
@@ -23,6 +21,8 @@ odctl up lineage
 | Marquez API from the host | `http://127.0.0.1:5002` |
 | Marquez API inside the `odctl` network | `http://marquez-api:5000` |
 | Lineage graph UI | `http://127.0.0.1:3003` |
+
+---
 
 ## Send OpenLineage Events
 
@@ -46,6 +46,8 @@ done
 
 The run id is a UUID, as OpenLineage requires. Each request prints nothing when Marquez accepts the event.
 
+---
+
 ## Read the Lineage Back
 
 These read the namespaces, the job and the output dataset back from the API:
@@ -61,6 +63,8 @@ Marquez writes the job, the run and the dataset from the events, so all three re
 The UI draws the job between the datasets it read and wrote:
 
 ![Marquez lineage graph of demo-job between two datasets](../images/marquez.png){ .screenshot }
+
+---
 
 ## Lineage from Airflow
 
@@ -154,7 +158,7 @@ lineage_orders.build_daily_orders ['odctl.dev.raw_orders'] ['odctl.dev.daily_ord
 lineage_orders.seed_raw_orders [] ['odctl.dev.raw_orders']
 ```
 
-Airflow's provider names each job after the DAG and the task, and each dataset after the database, the schema and the table. Four more facts explain the output:
+Airflow's provider names each job after the DAG and the task, and each dataset after the database, the schema and the table. In the output:
 
 - Airflow puts its jobs in the namespace `default`, which `AIRFLOW__OPENLINEAGE__NAMESPACE` in `.odctl/compose-orch.yml` changes after `odctl recreate airflow`.
 - Airflow gives each table the namespace `postgres://postgres:5432`, the address of the database.
@@ -166,6 +170,8 @@ The UI draws the graph of the second task at [http://127.0.0.1:3003/lineage/job/
 ![Marquez lineage graph of the two Airflow tasks, joined by the table raw_orders](../images/marquez-airflow.png){ .screenshot }
 
 The graph runs from `seed_raw_orders` through the table `raw_orders` to `build_daily_orders` and `daily_orders`, because the second task reads the table the first one wrote.
+
+---
 
 ## Lineage from Spark
 
@@ -241,6 +247,8 @@ spark_orders.atomic_replace_table.demo_raw_orders [] ['demo/raw_orders']
 
 Spark reports one job for each statement that writes a table. The listener names each job after the application name, with `-` turned into `_` (`spark_orders`), the kind of write and the table. The first line is the job that read `raw_orders` and wrote `daily_orders`. The listener names an Iceberg table by its place in the warehouse bucket, so the datasets are `demo/raw_orders` and `demo/daily_orders` in the namespace `s3://warehouse`. The application is a fifth job, `spark_orders`, with no datasets, so the read-back leaves it out.
 
+---
+
 ## Lineage from Feast
 
 `feast apply` can send an event for the feature views it applies. It does so when the `openlineage` block of `feature_store.yaml` says `enabled: true`. The bundled repository of the `feast` profile has no such block, so Feast sends nothing until you add one.
@@ -300,9 +308,13 @@ feast_feature_views_lineage_demo ['driver', '.demo.driver_stats'] ['driver_stats
 
 Feast reports one job for the project's feature views. Its inputs are the entity `driver` and the data source, and its output is the feature view `driver_stats`. The source is named `.demo.driver_stats` because an `IcebergSource` with no `name` joins its `warehouse`, `namespace` and `table`, and the definitions pass an empty `warehouse`.
 
+---
+
 ## From Another Container
 
 Inside the [`odctl` network](../how-it-works.md#how-you-reach-a-service), send events to `http://marquez-api:5000/api/v1/lineage`. For an OpenLineage client's HTTP transport, set the URL to `http://marquez-api:5000`, because the transport adds `api/v1/lineage` by default.
+
+---
 
 ## Runnable Example
 
@@ -334,6 +346,8 @@ curl -s http://127.0.0.1:5002/api/v1/namespaces/demo/jobs/demo-job \
 ```
 
 It prints the new run's id and `COMPLETED`.
+
+---
 
 ## Clean Up
 
