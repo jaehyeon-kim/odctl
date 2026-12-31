@@ -80,7 +80,7 @@ Projects that use odctl:
 
 - [benchtop](https://github.com/jaehyeon-kim/benchtop): hands-on data engineering and machine learning demos that run locally, each on the odctl stack.
 - [desflow](https://github.com/jaehyeon-kim/desflow) ([docs](https://jaehyeon.me/desflow/)): a SimPy library for simulations that stream to Kafka, PostgreSQL, Redis and Iceberg; its examples and integration tests run their infrastructure with odctl.
-- [ag-ui-kit](https://github.com/jaehyeon-kim/ag-ui-kit) ([docs](https://jaehyeon.me/ag-ui-kit/)): chat interfaces for AI agents, on the web and in the terminal; two of its example agents start services with odctl.
+- [ag-ui-kit](https://github.com/jaehyeon-kim/ag-ui-kit) ([docs](https://jaehyeon.me/ag-ui-kit/)): chat interfaces for AI agents, on the web and in the terminal; the `ag-ui-kit` profile runs its gallery of agent apps.
 - [agentic-analytics-system](https://github.com/jaehyeon-kim/agentic-analytics-system): conversational analytics over an Iceberg lakehouse, with Trino, Iceberg and object storage started by odctl.
 
 ## Contributing

@@ -1,0 +1,4 @@
+ag-ui-kit[web]>=0.6.0
+pydantic-ai-slim[ag-ui,openai,anthropic,google]>=2.84.0
+psycopg[binary]>=3.2
+uvicorn>=0.38.0

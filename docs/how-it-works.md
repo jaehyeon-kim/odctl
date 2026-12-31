@@ -74,16 +74,16 @@ A service that calls a model server on the host, such as Ollama or LM Studio, re
 
 ## Where Data Lives
 
-Most services keep their data inside their containers. PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper are the exception: their images declare data volumes, so Docker gives each of these containers unnamed volumes, which a recreate passes on to the new container. The Kafka image declares three volumes too, so `kafka`, `kafka-1` to `kafka-3` and `connect` get unnamed volumes. Kafka keeps its topics in `/tmp/kafka-logs` inside the container, not in those volumes, so a recreate loses a topic's data. Label Studio keeps its uploaded files in the named volume `label-studio-data`, and ag-ui-kit its conversations in `ag-ui-kit-data`.
+Most services keep their data inside their containers. PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper are the exception: their images declare data volumes, so Docker gives each of these containers unnamed volumes, which a recreate passes on to the new container. The Kafka image declares three volumes too, so `kafka`, `kafka-1` to `kafka-3` and `connect` get unnamed volumes. Kafka keeps its topics in `/tmp/kafka-logs` inside the container, not in those volumes, so a recreate loses a topic's data. Label Studio keeps its uploaded files in the named volume `label-studio-data`, and ag-ui-kit its uploaded apps and conversations in `ag-ui-kit-data`.
 
 | Command | Containers | Your data |
 | --- | --- | --- |
 | `odctl restart` | kept | kept |
-| `odctl recreate` | replaced | lost, except in PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper, which keep their volumes, Label Studio's files in `label-studio-data`, and the conversations in `ag-ui-kit-data` |
-| `odctl down` | removed | lost, except Label Studio's files in `label-studio-data` and the conversations in `ag-ui-kit-data`; the unnamed volumes stay on disk, unused |
+| `odctl recreate` | replaced | lost, except in PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper, which keep their volumes, Label Studio's files in `label-studio-data`, and the apps and conversations in `ag-ui-kit-data` |
+| `odctl down` | removed | lost, except Label Studio's files in `label-studio-data` and the apps and conversations in `ag-ui-kit-data`; the unnamed volumes stay on disk, unused |
 | `odctl down --volumes` | removed, with the unnamed volumes and the profile's named volumes such as `spark-events-data`, `label-studio-data` and `ag-ui-kit-data`. The `odctl-shared-deps` volume is removed too once no other profile has a container | lost |
 
-A database, a bucket, a topic or an Iceberg table therefore lasts until its profile stops, and every `odctl up` is a clean start, except for Label Studio's files in `label-studio-data` and the conversations in `ag-ui-kit-data`. `odctl down --volumes` in place of `odctl down` also frees the disk the unnamed volumes hold. It removes only the volumes of the containers it stops, so a later `odctl down --volumes` does not remove the unnamed volumes a plain `odctl down` left; `docker volume prune` removes them, with every other unused unnamed volume on the machine. The `odctl-shared-deps` volume holds only jars, so keeping it makes the next start faster.
+A database, a bucket, a topic or an Iceberg table therefore lasts until its profile stops, and every `odctl up` is a clean start, except for Label Studio's files in `label-studio-data` and the apps and conversations in `ag-ui-kit-data`. `odctl down --volumes` in place of `odctl down` also frees the disk the unnamed volumes hold. It removes only the volumes of the containers it stops, so a later `odctl down --volumes` does not remove the unnamed volumes a plain `odctl down` left; `docker volume prune` removes them, with every other unused unnamed volume on the machine. The `odctl-shared-deps` volume holds only jars, so keeping it makes the next start faster.
 
 The Spark containers (`spark-master`, the workers and `spark-history`) share the `spark-events-data` volume for Spark's event logs. Docker keeps that volume in memory, so it holds nothing once the stack is down.
 
@@ -182,8 +182,9 @@ odctl --workspace ./.odctl ps catalog
 | `TAG` | the CLI version | the tag of odctl's own images |
 | `TZ` | `UTC` | the time zone of the services that read it |
 | `DESFLOW_VERSION` | empty, the newest release | the version of the desflow image, `1.6.0` or later |
-| `AG_UI_KIT_VERSION` | empty, the newest release | the version of the ag-ui-kit image, `0.4.0` or later |
-| `AG_UI_KIT_AGENT` | empty, the example agent | the AG-UI endpoint that ag-ui-kit's web chat calls ([Connect an Agent](guides/ag-ui-kit.md#connect-an-agent)) |
+| `AG_UI_KIT_VERSION` | empty, the newest release | the version of the ag-ui-kit image, `0.6.0` or later |
+| `AG_UI_KIT_AGENT` | empty | the AG-UI endpoint of one more agent for the gallery of ag-ui-kit ([Connect an Agent](guides/ag-ui-kit.md#connect-an-agent)) |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY` | empty | the keys for the gallery apps that name a model in the cloud ([Choose a Model](guides/ag-ui-kit.md#choose-a-model)) |
 | `_AIRFLOW_PIP_DEPS` | empty | extra Python packages in each new Airflow container |
 | `_MLOPS_PIP_DEPS` | empty | extra Python packages in each new `mlflow` and `mlflow-serve` container |
 | `_METADATA_PIP_DEPS` | empty | extra Python packages in each new `openmetadata-ingestion` container |

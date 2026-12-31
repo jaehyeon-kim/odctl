@@ -748,7 +748,7 @@ Data: Every service keeps its data inside its container, so `odctl recreate` and
 
 ### langfuse
 
-Langfuse: Tracing and evaluation of LLM and agent applications (Langfuse), and a web chat for an agent (ag-ui-kit). `odctl up langfuse` also starts: `ch-lite`, `deps`, `postgres`, `storage`, `valkey`.
+Langfuse: Tracing and evaluation of LLM and agent applications (Langfuse), and a gallery of agent apps (ag-ui-kit). `odctl up langfuse` also starts: `ch-lite`, `deps`, `postgres`, `storage`, `valkey`.
 
 ```text
 • Langfuse UI (Credentials: user@odctl.io / password):
@@ -778,29 +778,33 @@ Data: `langfuse-web` and `langfuse-worker` keep their data in the `langfuse` dat
 
 ### ag-ui-kit
 
-ag-ui-kit: Tracing and evaluation of LLM and agent applications (Langfuse), and a web chat for an agent (ag-ui-kit). `odctl up ag-ui-kit` also starts: `deps`.
+ag-ui-kit: Tracing and evaluation of LLM and agent applications (Langfuse), and a gallery of agent apps (ag-ui-kit). `odctl up ag-ui-kit` also starts: `deps`.
 
 ```text
-• Web chat (Credentials: user / password):
+• Gallery of agent apps (Credentials: user / password):
   - External (host): http://127.0.0.1:8091
   - Internal (Docker): http://ag-ui-kit:8080
-• Example agent shop-assistant, which answers questions about the orders
-  of a shop at http://shop-assistant:8000/ inside Docker. It calls the
-  model in LLM_MODEL on the model server at LLM_BASE_URL, both in .env.
-  Without LLM_MODEL it answers which key to set.
-• Your own agent: set AG_UI_KIT_AGENT in .env to its AG-UI endpoint, such
+• Examples: Support Desk, Warehouse Operations and Delivery Dispatch. They
+  need PostgreSQL and a desflow server: `odctl up ag-ui-kit desflow-lite`.
+  Their data is loaded again at each start, with recent dates.
+• Custom apps: upload a zip file on the page, or run
+  `ag-ui-kit apps upload <folder>`.
+• Models: each app names its own in its app.yaml. The examples use
+  qwen3.5:4b of Ollama on your machine, which needs no key. For a model in
+  the cloud, set OPENAI_API_KEY, ANTHROPIC_API_KEY or GOOGLE_API_KEY in the
+  shell or in .env.
+• An agent that already runs: AG_UI_KIT_AGENT holds its AG-UI endpoint, such
   as http://host.docker.internal:8000/ for an agent on your machine.
-• Conversations stay in the volume ag-ui-kit-data, which
+• Uploaded apps and conversations stay in the volume ag-ui-kit-data, which
   `odctl down ag-ui-kit --volumes` removes.
-• AG_UI_KIT_VERSION in .env fixes the version, 0.4.0 or later. Empty means
-  the newest release at each `odctl up`.
+• AG_UI_KIT_VERSION fixes the version, 0.6.0 or later. Empty means the newest
+  release at each `odctl up`.
 ```
 
 | Service | Image | Host:container ports | Memory limit |
 | --- | --- | --- | --- |
-| `ag-ui-kit` | `ghcr.io/jaehyeon-kim/ag-ui-kit` | `8091:8080` | `512m` |
-| `shop-assistant` | `ghcr.io/jaehyeon-kim/ag-ui-kit` | none | `512m` |
+| `ag-ui-kit` | `ghcr.io/jaehyeon-kim/ag-ui-kit` | `8091:8080` | `2g` |
 
-Health: `odctl up` and `odctl recreate` return once `ag-ui-kit` (`python -c from urllib.request import urlopen; urlopen("http://127.0.0.1:8080/health")`) and `shop-assistant` (`python -c from urllib.request import urlopen; urlopen("http://127.0.0.1:8000/health")`) pass their health checks, so call what the check tests with no wait loop.
+Health: `odctl up` and `odctl recreate` return once `ag-ui-kit` (`python -c from urllib.request import urlopen; urlopen("http://127.0.0.1:8080/health")`) passes its health check, so call what the check tests with no wait loop.
 
-Data: Every service keeps its data inside its container, so `odctl recreate` and `odctl down` lose it, and `odctl restart` keeps it. The named volume `ag-ui-kit-data` holds the conversations of the web chat, so `odctl recreate ag-ui-kit` and `odctl down ag-ui-kit` keep them and `odctl down ag-ui-kit --volumes` removes them.
+Data: Every service keeps its data inside its container, so `odctl recreate` and `odctl down` lose it, and `odctl restart` keeps it. The named volume `ag-ui-kit-data` holds the uploaded apps and the conversations, so `odctl recreate ag-ui-kit` and `odctl down ag-ui-kit` keep them and `odctl down ag-ui-kit --volumes` removes them.

@@ -551,8 +551,11 @@ ENV_KEYS = {
     "TAG": "The tag of odctl's own images, set to the CLI version. A `TAG` in the shell overrides it.",
     "TZ": "The time zone of the services that read it, `UTC` by default.",
     "DESFLOW_VERSION": "The version of the desflow image, such as `1.7.0`; `1.6.0` is the first that has one. Empty, the default, means the newest release at each `odctl up`, `odctl pull` or `odctl recreate` of a desflow profile. A `DESFLOW_VERSION` in the shell overrides it.",
-    "AG_UI_KIT_VERSION": "The version of the ag-ui-kit image, such as `0.4.0`, the first that has one. Empty, the default, means the newest release at each `odctl up`, `odctl pull` or `odctl recreate` of the `ag-ui-kit` profile. An `AG_UI_KIT_VERSION` in the shell overrides it.",
-    "AG_UI_KIT_AGENT": "The AG-UI endpoint of the agent that the web chat of ag-ui-kit talks to, as a container reaches it, such as `http://host.docker.internal:8000/`; empty means the profile's example agent.",
+    "AG_UI_KIT_VERSION": "The version of the ag-ui-kit image, such as `0.6.0`, the first with the gallery. Empty, the default, means the newest release at each `odctl up`, `odctl pull` or `odctl recreate` of the `ag-ui-kit` profile. An `AG_UI_KIT_VERSION` in the shell overrides it.",
+    "AG_UI_KIT_AGENT": "The AG-UI endpoint of one more agent for the gallery of ag-ui-kit, as a container reaches it, such as `http://host.docker.internal:8000/`; empty means none.",
+    "OPENAI_API_KEY": "The key for the apps of the ag-ui-kit gallery whose `app.yaml` names a model of OpenAI. A key in the shell overrides it. Only the `ag-ui-kit` profile gets it.",
+    "ANTHROPIC_API_KEY": "The same for a model of Anthropic.",
+    "GOOGLE_API_KEY": "The same for a model of Google.",
     "_AIRFLOW_PIP_DEPS": "Extra Python packages installed in every new Airflow container.",
     "_MLOPS_PIP_DEPS": "Extra Python packages installed in every new `mlflow` and `mlflow-serve` container.",
     "AIRFLOW_OPENLINEAGE_TRANSPORT": 'Where Airflow sends OpenLineage events, as JSON such as `{"type": "http", "url": "http://marquez-api:5000"}`; empty means Airflow sends none.',
@@ -690,7 +693,7 @@ VOLUME_NOTES = {
     "odctl-shared-deps": "The named volume `odctl-shared-deps` holds only the jars `init-deps` copies, so `odctl down --volumes` removes it only once no other profile has a container.",
     "spark-events-data": "The named volume `spark-events-data` holds Spark's event logs in memory, so it holds nothing once the stack is down.",
     "label-studio-data": "The named volume `label-studio-data` holds Label Studio's uploads, exports and the key that signs personal access tokens, so `odctl recreate label-studio` and `odctl down label-studio` keep them and `odctl down label-studio --volumes` removes them.",
-    "ag-ui-kit-data": "The named volume `ag-ui-kit-data` holds the conversations of the web chat, so `odctl recreate ag-ui-kit` and `odctl down ag-ui-kit` keep them and `odctl down ag-ui-kit --volumes` removes them.",
+    "ag-ui-kit-data": "The named volume `ag-ui-kit-data` holds the uploaded apps and the conversations, so `odctl recreate ag-ui-kit` and `odctl down ag-ui-kit` keep them and `odctl down ag-ui-kit --volumes` removes them.",
 }
 
 # Settings a profile's service reads only when it creates its data, so a recreate,

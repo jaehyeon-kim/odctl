@@ -1152,7 +1152,7 @@ def recreate(
     plan = expand_plan_dependencies(build_execution_plan(profiles, resolve_deps=False))
     ui.print_step("Recreating containers...")
     ui.print_info(
-        "Recreating replaces the containers. Data inside them is lost; PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper keep their volumes, Label Studio keeps its files in label-studio-data, and ag-ui-kit its conversations in ag-ui-kit-data.",
+        "Recreating replaces the containers. Data inside them is lost; PostgreSQL, SeaweedFS, ClickHouse with its Keeper, and Fluss's ZooKeeper keep their volumes, Label Studio keeps its files in label-studio-data, and ag-ui-kit its apps and conversations in ag-ui-kit-data.",
         style="yellow",
     )
     with version_for(plan, pull=pull):
