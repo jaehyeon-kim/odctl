@@ -195,6 +195,7 @@ MOVED_PAGES = {
     "profiles/orchestration": "../workflows-and-simulation/",
     "about/roadmap": "../changelog/",
     "guides/mcp-server": "../../ai/mcp-server/",
+    "everyday-commands": "../manage-a-profile/",
 }
 
 # The sources of moved pages that a released Changelog entry links to. Each is known to

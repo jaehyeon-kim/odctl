@@ -28,7 +28,7 @@ odctl down --all
 
 ![Installing odctl, previewing what flink-lite starts, starting kafka-lite, listing the containers and stopping them](https://raw.githubusercontent.com/jaehyeon-kim/odctl/refs/heads/main/image/demo.gif)
 
-The [CLI Reference](https://jaehyeon.me/odctl/latest/cli/) lists every command with its options, and [Everyday Commands](https://jaehyeon.me/odctl/latest/everyday-commands/) runs most of them on one profile.
+The [CLI Reference](https://jaehyeon.me/odctl/latest/cli/) lists every command with its options, and [Manage a Profile](https://jaehyeon.me/odctl/latest/manage-a-profile/) runs most of them on one profile.
 
 ## Installation
 

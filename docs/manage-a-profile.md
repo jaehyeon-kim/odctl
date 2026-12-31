@@ -1,4 +1,4 @@
-# Everyday Commands
+# Manage a Profile
 
 This page runs the commands that preview, inspect, restart and stop a profile, on `kafka-lite` from [Getting Started](getting-started.md). The [CLI Reference](cli.md) lists every option.
 
@@ -30,7 +30,7 @@ The dry run prints which compose files and profiles it would start:
 
 ---
 
-## See the State
+## Show the Status
 
 This prints the installed CLI version and whether Docker is reachable:
 

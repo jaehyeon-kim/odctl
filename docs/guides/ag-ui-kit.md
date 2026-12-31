@@ -43,7 +43,7 @@ ollama pull qwen3.5:4b
 
 **4. Open Support Desk.** The page shows the orders of a customer. Open the chat with the round button at the bottom right, and send "Where is my order?". The agent looks up the orders and answers.
 
-The page of each example, which the table links to, has more messages to send and explains the code. The gallery loads the data of the examples again at each start, so a change that you made in an example is gone then.
+The page of each example, which the table links to, has more messages to send and explains the code. The gallery loads the data of the examples again at each start, which discards the changes made in an example.
 
 ---
 
@@ -53,7 +53,7 @@ An app is a folder with four files. This one answers questions about the databas
 
 ### Save the Files
 
-Make a folder `databases`, and save these four files in it. If you have run `odctl init`, you have them already: `cp -R .odctl/ag-ui-kit/databases .` copies the folder to the place where you are.
+Make a folder `databases`, and save these four files in it. `odctl init` also writes them: `cp -R .odctl/ag-ui-kit/databases .` copies them into the current folder.
 
 `app.yaml` has the title of the app and its settings:
 
@@ -203,7 +203,7 @@ Open Databases in the gallery, and ask "Which databases are there?". The agent c
 
 ### Change or Delete the App
 
-To change the app, edit its files and upload the folder again. The new upload is in the list as `databases-2`, beside the first one. Delete the first one with the bin button of its entry, which also removes its conversations.
+To change the app, edit its files and upload the folder again. The new upload is in the list as `databases-2`, beside the first one. The delete button of an entry removes the app and its conversations.
 
 An app is code that runs in the container of the gallery, in the `odctl` network, so upload only code that you trust. [Gallery](https://jaehyeon.me/ag-ui-kit/latest/server/gallery/) in the docs of ag-ui-kit describes every field of `app.yaml` and the limits of an upload.
 
@@ -221,7 +221,7 @@ In `support-desk/app.yaml`, change `llm_model` and `llm_api_key` under `env`, as
 
 ## Connect an Agent
 
-An agent that already runs, on your machine or in a container, needs only an `app.yaml`. The gallery makes the chat.
+An agent that already runs, on your machine or in a container, needs only an `app.yaml`. The gallery provides the chat.
 
 **1. Save this file** as `app.yaml` in a folder `my-agent`:
 
@@ -254,7 +254,7 @@ gallery:
 
 On Linux, an agent on your machine has to listen on `0.0.0.0`, not only on `127.0.0.1`. Other computers on your network can then reach it too.
 
-**3. Set the look and the headers,** or remove `colors` and `headers`. `dark_colors` sets the colours of the dark look, and `logo` names a picture in the folder, such as `logo: logo.svg`.
+**3. Set the colours and the headers,** or remove `colors` and `headers`. `dark_colors` sets the colours of the dark mode, and `logo` names a picture in the folder, such as `logo: logo.svg`.
 
 **4. Upload the folder:**
 

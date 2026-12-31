@@ -35,7 +35,7 @@ Exporting the diagrams also needs draw.io, Chrome and ffmpeg.
 | `image/` | the README's diagram and recording, with the recording's still; they stay here because the PyPI page of every released version links them on `main` |
 | `.github/scripts/smoke.sh` | the e2e assertions per profile group, which run the guide snippets and each guide's Runnable Example; `select-profiles.py` chooses the groups |
 | `.github/scripts/mcp_check.py` | takes the place of `claude` when `smoke.sh` runs a guide's `claude mcp add` line: it connects to the server and calls one of its tools |
-| `docs/snippets/` | the code each guide, Getting Started, Everyday Commands and the AI Assistants pages show, one folder per topic: guides that continue one another share a folder |
+| `docs/snippets/` | the code each guide, Getting Started, Manage a Profile and the AI Assistants pages show, one folder per topic: guides that continue one another share a folder |
 | `scripts/skill/` | the hand-written sources of the skill: `SKILL.md` with its rules and `references/testing.md`; `scripts/skill/evals/` holds the evaluation of the skill, which is not shipped |
 | `skills/odctl/` | the odctl skill for AI assistants, a folder generated and copied by `scripts/gen_pages.py` from `scripts/skill/`, the registry, the compose files and the CLI: `SKILL.md` and `references/` |
 | `.claude-plugin/`, `.codex-plugin/`, `.antigravity-plugin/`, `.agents/plugins/` | the plugin's manifest for each tool and the marketplace files of Claude Code and Codex, written by `scripts/gen_pages.py` with the version of `pyproject.toml`; edit them there, not by hand |

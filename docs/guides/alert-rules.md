@@ -12,7 +12,7 @@ odctl up telemetry
 
 ---
 
-## See the Shipped Rule
+## List the Shipped Rule { #see-the-shipped-rule }
 
 The shipped rule is [`airflow.yaml`](https://github.com/jaehyeon-kim/odctl/blob/main/src/odctl/resources/grafana/alerting/airflow.yaml) in `.odctl/grafana/alerting/`. Grafana loads every file in that folder when it starts, so restart `telemetry` after you add or edit a file. Grafana marks these rules Provisioned and does not let you edit them in its UI. This lists the rules that Grafana loaded:
 
@@ -35,7 +35,7 @@ When `telemetry` starts while Airflow is already running, Prometheus has no earl
 
 ---
 
-## Make the Rule Fire
+## Trigger the Rule { #make-the-rule-fire }
 
 To see the rule fire, run a DAG that fails. This DAG checks for [data drift](evidently-reports.md): it compares a column of current data with a reference dataset and fails when the column has drifted.
 
@@ -148,7 +148,7 @@ To tell whoever receives the alert what to do, add a `runbook_url` annotation to
 
 ---
 
-## See the Alert Clear
+## Clear the Alert { #see-the-alert-clear }
 
 The alert clears when the failed run falls out of the window. A run below the threshold raises none. This triggers a run named `steady` with `shift` 0 and prints the new run in state `queued`. The second command prints the distance of each run from its task log:
 
@@ -253,7 +253,7 @@ cp token_budget.yaml .odctl/grafana/alerting/
 odctl restart telemetry
 ```
 
-The copy prints nothing, and the restart ends with `Restart complete.` Grafana and the collector take a few seconds to answer after the restart. Run the listing command of [See the Shipped Rule](#see-the-shipped-rule) again until it prints both rules:
+The copy prints nothing, and the restart ends with `Restart complete.` Grafana and the collector take a few seconds to answer after the restart. Run the listing command of [List the Shipped Rule](#see-the-shipped-rule) again until it prints both rules:
 
 ```text
 Airflow DAG run failed

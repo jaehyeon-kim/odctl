@@ -59,7 +59,7 @@ Open Kafka UI at `http://127.0.0.1:8086`. It shows the cluster with its one brok
 odctl explain kafka-lite
 ```
 
-## See What Is Running
+## List the Containers { #see-what-is-running }
 
 This lists the containers of the profile, with their state, health and ports:
 
@@ -90,7 +90,7 @@ This stops the profile and removes its containers:
 odctl down kafka-lite
 ```
 
-It prints `Teardown complete.` The data inside the containers goes with them, as [Where Data Lives](how-it-works.md#where-data-lives) explains. [Everyday Commands](everyday-commands.md) shows the rest: previewing a start or a stop, logs, a restart, and JSON for scripts.
+It prints `Teardown complete.` The data inside the containers goes with them, as [Where Data Lives](how-it-works.md#where-data-lives) explains. [Manage a Profile](manage-a-profile.md) shows the rest: previewing a start or a stop, logs, a restart, and JSON for scripts.
 
 ## Code in the Guides
 
