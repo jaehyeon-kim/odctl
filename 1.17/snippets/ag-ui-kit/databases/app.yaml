@@ -1,0 +1,6 @@
+title: Databases
+description: Answers questions about the databases of odctl's PostgreSQL
+icon: 🗄️
+model: ollama:qwen3.5:4b
+agent: agent.py
+web: web.py

@@ -1,0 +1,6 @@
+{
+  "name": "PostgreSQL",
+  "dashcards": [
+    { "id": -1, "card_id": "CARD_ID", "row": 0, "col": 0, "size_x": 24, "size_y": 8 }
+  ]
+}
