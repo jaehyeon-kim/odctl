@@ -50,7 +50,7 @@ TAUGHT_PAGES = [
     *sorted((REPO / "docs" / "guides").glob("*.md")),
     *sorted((REPO / "docs" / "ai").glob("*.md")),
     REPO / "docs" / "getting-started.md",
-    REPO / "docs" / "everyday-commands.md",
+    REPO / "docs" / "manage-a-profile.md",
     REPO / "docs" / "how-it-works.md",
 ]
 

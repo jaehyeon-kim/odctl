@@ -1,0 +1,9 @@
+# Settings of the ag-ui-kit gallery.
+
+# Title of the page with the list of apps
+title: Gallery
+# Minutes after which an app that nobody uses stops
+idle_minutes: 15
+# Name and password of each user
+users:
+  user: password

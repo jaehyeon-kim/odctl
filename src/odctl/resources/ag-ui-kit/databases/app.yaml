@@ -1,0 +1,19 @@
+title: Databases
+description: Answers questions about the databases of odctl's PostgreSQL
+icon: 🗄️
+agent: agent.py
+web: web.py
+
+# Settings of the app. The programs read them in upper case, such as LLM_MODEL
+env:
+  # Replace this with a provider and a model
+  llm_model: <provider>:<model>
+  # The key of a cloud model. Leave it empty for Ollama
+  llm_api_key:
+  database_url: postgresql://user:password@postgres:5432/odctl
+
+# Address and login of the gallery, for the upload command
+gallery:
+  url: http://127.0.0.1:8091
+  user: user
+  password: password

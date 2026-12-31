@@ -75,6 +75,7 @@ Copy this checklist into your reply and tick each line as you go:
   - Right: `odctl recreate mlflow`.
   - Wrong: "`odctl init --force` deletes Airflow's run history." The history is in the `airflow` database of `postgres`.
   - Wrong: "`odctl up kafka-lite` creates `.odctl/`", or "the dry run wrote `.odctl/compose-store.yml`". Only `odctl init` writes those files.
+- An app of the ag-ui-kit gallery has its model and its key in its own `app.yaml`, as `llm_model` and `llm_api_key` under `env`. Neither `LLM_MODEL` in `.odctl/.env` nor a key in the shell reaches it. The title and the users of the gallery are in `.odctl/ag-ui-kit/gallery.yaml` ([Agent Chat](https://jaehyeon.me/odctl/latest/guides/ag-ui-kit/)).
 - The desflow and ag-ui-kit images have no fixed version. `AG_UI_KIT_VERSION` works for `odctl up ag-ui-kit` as `DESFLOW_VERSION` does here. While `DESFLOW_VERSION` is empty, `odctl up desflow-lite` runs the newest release, and it falls back to the newest image on the machine when PyPI does not answer. Set `DESFLOW_VERSION` in `.odctl/.env` or in the shell when a test or a CI job needs the same version each time ([Choose the Version](https://jaehyeon.me/odctl/latest/guides/desflow/#choose-the-version)).
   - Wrong: `DESFLOW_VERSION=latest`, which odctl refuses, as it does a version below 1.6.0.
   - Right: `DESFLOW_VERSION=1.7.0 odctl up desflow-lite`.

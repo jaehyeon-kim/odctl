@@ -21,8 +21,13 @@ def apps():
         return json.load(response)["apps"]
 
 
+examples = []
 for _ in range(120):
-    found = apps()
+    try:
+        found = apps()
+    except ConnectionError:  # the gallery is still starting
+        time.sleep(1)
+        continue
     examples = [app for app in found if app["group"] == "examples"]
     if all(app["status"] in ("ready", "running") for app in examples):
         break

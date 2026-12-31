@@ -34,7 +34,7 @@ The query prints `3`. The table is in the same catalog that Flink, Kafka Connect
 
 ---
 
-## See Finished Applications
+## View Finished Applications { #see-finished-applications }
 
 Every Spark application writes an event log to `/tmp/spark-events`, which all Spark containers share. This lists the logs:
 

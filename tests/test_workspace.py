@@ -265,19 +265,10 @@ def test_init_writes_the_env_file_byte_for_byte(tmp_path, monkeypatch):
         '# DESFLOW_VERSION="1.7.0"\n'
         'DESFLOW_VERSION=""\n'
         "\n"
-        "# ag-ui-kit version. A value fixes it, 0.6.0 or later. Empty means\n"
+        "# ag-ui-kit version. A value fixes it, 0.7.0 or later. Empty means\n"
         "# the newest release at each `odctl up` of the ag-ui-kit profile.\n"
-        '# AG_UI_KIT_VERSION="0.6.0"\n'
+        '# AG_UI_KIT_VERSION="0.7.0"\n'
         'AG_UI_KIT_VERSION=""\n'
-        "# One more agent for the gallery of ag-ui-kit, which already runs: the\n"
-        "# address of its AG-UI endpoint, as a container reaches it.\n"
-        '# AG_UI_KIT_AGENT="http://host.docker.internal:8000/"\n'
-        'AG_UI_KIT_AGENT=""\n'
-        "# API keys for the apps of the gallery that name a model in the cloud.\n"
-        "# An app with a model of Ollama needs none.\n"
-        'OPENAI_API_KEY=""\n'
-        'ANTHROPIC_API_KEY=""\n'
-        'GOOGLE_API_KEY=""\n'
         "\n"
         "# Airflow Additional Dependencies\n"
         '# _AIRFLOW_PIP_DEPS="scikit-learn"\n'

@@ -105,7 +105,7 @@ These services get `LLM_BASE_URL` and `LLM_MODEL`, and the host gateway when the
 - the Flink `jobmanager`, where the SQL client and job clients run, and the task managers;
 - `mlflow` and `mlflow-serve`;
 - `langfuse-web` and `langfuse-worker`;
-- `ag-ui-kit`, which gets `LLM_BASE_URL` only, because each app of the [gallery](ag-ui-kit.md) names its own model. It always has the host gateway;
+- `ag-ui-kit`, which gets `LLM_BASE_URL` only, because each app of the [gallery](ag-ui-kit.md) names its own model in its `app.yaml`. It always has the host gateway;
 - `trino`, for its `ai` catalog;
 - `metabase`, for its AI features, which gets `LLM_BASE_URL` only, because Metabase picks the model in its own settings.
 

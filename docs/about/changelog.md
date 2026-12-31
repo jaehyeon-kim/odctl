@@ -2,6 +2,23 @@
 
 Each release, newest first: what changed, then under Upgrading what to change in commands, workspaces or clients that use the previous release. Releases up to 1.0.2 are described on [GitHub Releases](https://github.com/jaehyeon-kim/odctl/releases).
 
+## Version 1.18.0
+
+The settings of the `ag-ui-kit` gallery and of its apps are in YAML files, in place of environment variables.
+
+- Each app has its model and its key in the section `env` of its `app.yaml`, as `llm_model` and `llm_api_key`. The upload command reads the address and the login of the gallery from the same file ([Choose a Model](../guides/ag-ui-kit.md#choose-a-model)).
+- The title, the users and the idle time of the gallery are in `ag-ui-kit/gallery.yaml` in the workspace ([Change the Gallery](../guides/ag-ui-kit.md#change-the-gallery)).
+- `odctl init` also copies an example app, `ag-ui-kit/databases` ([Add an App](../guides/ag-ui-kit.md#add-an-app)).
+- An agent that already runs is added with one `app.yaml`, which also sets the colours of its chat and the headers of its requests ([Connect an Agent](../guides/ag-ui-kit.md#connect-an-agent)).
+
+### Upgrading
+
+- `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `GOOGLE_API_KEY` have no effect on the gallery any more. Write the key as `llm_api_key` under `env` in the `app.yaml` of the app, and upload the app again.
+- `model` in the `app.yaml` of an uploaded app moves to `env`, as `llm_model`. The gallery refuses the old field, so change the file and upload the app again.
+- An `AG_UI_KIT_VERSION` below 0.7.0 is refused, because its image does not read `gallery.yaml`. Empty the key, or set 0.7.0 or later.
+- `AG_UI_KIT_AGENT` still works, but `odctl init` does not write it to `.env` any more.
+- A workspace made by `odctl init` before 1.18.0 keeps its old compose files, which do not read `gallery.yaml`. Run `odctl init --force` to copy the new files; it replaces your edits.
+
 ## Version 1.17.0
 
 The `ag-ui-kit` profile runs a gallery of agent apps in place of one chat.
@@ -46,7 +63,7 @@ Two profiles run the desflow simulation server, Flink runs functions written in 
 - Kafka UI and Tempo serve MCP, which both had switched off, so an AI assistant can list topics and search traces ([Kafka](../guides/kafka.md#connect-an-ai-assistant), [Telemetry](../guides/telemetry.md#connect-an-ai-assistant)). The [ClickHouse](../guides/clickhouse.md#connect-an-ai-assistant), [MLflow](../guides/mlflow.md#connect-an-ai-assistant) and [Langfuse](../guides/langfuse.md#connect-an-ai-assistant) guides show how to connect one, and [Telemetry](../guides/telemetry.md#query-from-the-terminal) shows Grafana's command line client `gcx`.
 - A new page lists the API, the command line and the MCP server of every service ([APIs, CLIs and MCP Servers](../ai/service-access.md)).
 - Steps that stopped a reader are corrected in several guides, among them ClickHouse, MLflow, Host Model Access and Trino and Metabase.
-- [Getting Started](../getting-started.md) is shorter, and [Everyday Commands](../everyday-commands.md) shows the commands that follow it. The longest guides are split: [Alert Rules in Grafana](../guides/alert-rules.md), [Keep Feast Features Fresh](../guides/feast-refresh.md), [Receive MLflow Webhooks](../guides/mlflow-webhooks.md), [MLflow's AI Gateway](../guides/mlflow-gateway.md) and [Add a Connector to OpenMetadata](../guides/openmetadata-connectors.md) are guides of their own. The examples of How It Works are in [Change the Stack's Settings](../guides/customise.md). The guides of the services end with the command that stops what they started.
+- [Getting Started](../getting-started.md) is shorter, and [Manage a Profile](../manage-a-profile.md) shows the commands that follow it. The longest guides are split: [Alert Rules in Grafana](../guides/alert-rules.md), [Keep Feast Features Fresh](../guides/feast-refresh.md), [Receive MLflow Webhooks](../guides/mlflow-webhooks.md), [MLflow's AI Gateway](../guides/mlflow-gateway.md) and [Add a Connector to OpenMetadata](../guides/openmetadata-connectors.md) are guides of their own. The examples of How It Works are in [Change the Stack's Settings](../guides/customise.md). The guides of the services end with the command that stops what they started.
 - The Orchestration section is named Workflows and Simulation. The old address of its Profiles page leads to the new one.
 - The Roadmap page is removed. Its list of releases repeated this Changelog, and its old address leads here.
 
@@ -344,7 +361,7 @@ Newer images for Trino, Metabase and the observability stack.
 `recreate`, `restart` and `logs` work on profiles from several compose files, `init` and `down` can skip their prompt, and the docs show every command with a runnable example.
 
 - `odctl recreate`, `odctl restart` and `odctl logs` work on profiles from more than one compose file, such as `odctl recreate storage kafka-lite`. They ran every file as one project, so `recreate` failed with `Conflict. The container name "/seaweed" is already in use`, and `restart` and `logs` left out the containers of all but one file. Each file now runs as its own project, as with `odctl up`. [Apply a Change](../how-it-works.md#apply-a-change) uses `odctl recreate`.
-- `odctl init --force --yes` and `odctl down --all --volumes --yes` run without asking `Are you sure?`, for scripts and CI. `-y` is the short form. See [Stop Everything](../everyday-commands.md#stop-everything) and [Start Again](../how-it-works.md#start-again).
+- `odctl init --force --yes` and `odctl down --all --volumes --yes` run without asking `Are you sure?`, for scripts and CI. `-y` is the short form. See [Stop Everything](../manage-a-profile.md#stop-everything) and [Start Again](../how-it-works.md#start-again).
 - [Getting Started](../getting-started.md) runs every command on `kafka-lite`, with its output, and the [home page](../index.md#commands) lists each command with a link to its example.
 - Every guide ends with a Runnable Example that names the files to run. [Rolling Windows](../guides/rolling-windows.md) is a page of its own, and the Flink push to Feast moved to [From Flink SQL](../guides/feast-refresh.md#from-flink-sql) on the Feast guide.
 - The animation on [How It Works](../how-it-works.md#what-odctl-up-does) shows its four steps again. Since 1.1.0 it showed steps 1 to 3 for a moment each and then stayed on step 4, because one step was exported 2 pixels narrower and ffmpeg stopped at the change in size.

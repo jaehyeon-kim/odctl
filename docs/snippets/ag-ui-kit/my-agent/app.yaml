@@ -1,0 +1,17 @@
+title: Order Assistant
+description: An agent that runs on this computer
+# Address of the agent, as the container of the gallery reaches it
+agent: http://host.docker.internal:8000/
+
+# Optional: colours of the chat
+colors:
+  primary: "#0f766e"
+# Optional: headers of each request to the agent, such as a token
+headers:
+  Authorization: Bearer my-token
+
+# Address and login of the gallery, for the upload command
+gallery:
+  url: http://127.0.0.1:8091
+  user: user
+  password: password

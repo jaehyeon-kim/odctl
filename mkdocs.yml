@@ -108,7 +108,7 @@ extra:
 nav:
   - Home: index.md
   - Getting Started: getting-started.md
-  - Everyday Commands: everyday-commands.md
+  - Manage a Profile: manage-a-profile.md
   - How It Works: how-it-works.md
   - Profiles: profiles/
   - Guides:
