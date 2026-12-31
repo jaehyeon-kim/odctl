@@ -2990,7 +2990,8 @@ smoke_desflow_new_database() {
 
 # ag-ui-kit guide. The gallery first runs alone, with an uploaded app. Then PostgreSQL and
 # desflow start, and the examples load their data. The model server stub takes the place
-# of Ollama. It calls no tool, so the guide's agent needs no PostgreSQL here.
+# of Ollama. It calls no tool, so the guide's agent needs no PostgreSQL here. The settings
+# step edits gallery.yaml in the reader's .odctl, and the end puts odctl's file back.
 ag_ui_kit_says() {
   # ag_ui_kit_says <name> <status>...: the app has one of these states
   local name="$1"
@@ -3014,7 +3015,8 @@ ag_ui_kit_open() {
 }
 
 smoke_ag_ui_kit() {
-  local base="http://127.0.0.1:8091" image out jar work pid
+  local base="http://127.0.0.1:8091" key="smoke-key-of-no-provider" image out jar llm resources work pid
+  resources="$SNIPPETS/../../src/odctl/resources/ag-ui-kit"
   retry 12 5 http_ok "$base/health" || fail "no HTTP response from :8091/health"
   image=$(docker inspect ag-ui-kit --format '{{.Config.Image}}')
   grep -qE '^ghcr\.io/jaehyeon-kim/ag-ui-kit:[0-9]+\.[0-9]+\.[0-9]+$' <<<"$image" \
@@ -3035,9 +3037,26 @@ from urllib.request import urlopen
 urlopen(os.environ['LLM_BASE_URL'] + '/models', timeout=10)" || fail "the gallery does not reach the model server on the host"
   pass "the gallery reaches the model server on the host"
 
-  out=$( (cd "$SNIPPETS/ag-ui-kit" && run_snippet ag-ui-kit/commands.sh upload) 2>&1) \
+  work=$(mktemp -d)
+  cp -R "$resources/databases" "$SNIPPETS/ag-ui-kit/my-agent" "$work/"
+  if out=$( (cd "$work" && run_snippet ag-ui-kit/commands.sh upload) 2>&1); then
+    fail "an app.yaml without a model was uploaded"
+  fi
+  grep -q 'llm_model' <<<"$out" || { echo "$out" | tail -20; fail "the refusal does not name llm_model"; }
+  # The reader's edit of app.yaml, with a key that no log may show
+  sed -i.bak -e 's|<provider>:<model>|ollama:llama3.2|' -e "s|^  llm_api_key:\$|  llm_api_key: $key|" "$work/databases/app.yaml"
+  rm "$work/databases/app.yaml.bak"
+  grep -q "llm_api_key: $key" "$work/databases/app.yaml" || fail "app.yaml has no line llm_api_key to fill in"
+  out=$( (cd "$work" && run_snippet ag-ui-kit/commands.sh upload) 2>&1) \
     || { echo "$out" | tail -20; fail "the guide's upload step failed"; }
+  grep -qx "uploaded Databases as databases: $base/open/databases" <<<"$out" \
+    || { echo "$out" | tail -20; fail "the upload step printed another line than the guide shows"; }
   ag_ui_kit_open "$jar" databases Databases
+  out+=$(docker logs ag-ui-kit 2>&1 && odctl logs ag-ui-kit 2>&1 && odctl explain ag-ui-kit --json 2>&1 \
+    && curl -fsS -u user:password "$base/api/apps" && curl -fsS -b "$jar" "$base/") \
+    || fail "an output or a log to look for the key in could not be read"
+  if grep -q "$key" <<<"$out"; then fail "the key in app.yaml is in an output or a log"; fi
+  pass "the key in app.yaml is in no output and no log"
 
   run_snippet ag-ui-kit/commands.sh keep >/dev/null 2>&1 || fail "the guide's keep step failed"
   retry 12 5 http_ok "$base/health" || fail "the gallery did not start again"
@@ -3051,31 +3070,22 @@ urlopen(os.environ['LLM_BASE_URL'] + '/models', timeout=10)" || fail "the galler
   ag_ui_kit_open "$jar" warehouse-operations 'Warehouse Operations'
   ag_ui_kit_open "$jar" delivery-dispatch 'Larkwing Parcels'
 
-  out=$(AG_UI_KIT_GALLERY_URL="$base" AG_UI_KIT_PASSWORD=password run_snippet ag-ui-kit/commands.sh list 2>&1) \
-    || fail "the guide's list step failed"
-  grep -qE '^databases ' <<<"$out" || fail "the list has no uploaded app"
-  AG_UI_KIT_GALLERY_URL="$base" AG_UI_KIT_PASSWORD=password run_snippet ag-ui-kit/commands.sh delete >/dev/null 2>&1 \
-    || fail "the guide's delete step failed"
-  out=$(AG_UI_KIT_GALLERY_URL="$base" AG_UI_KIT_PASSWORD=password run_snippet ag-ui-kit/commands.sh list 2>&1) \
-    || fail "the guide's list step failed after the delete step"
-  if grep -qE '^databases ' <<<"$out"; then fail "the deleted app is still there"; fi
-  pass "an app can be listed and deleted"
-
-  work=$(mktemp -d)
-  cp -R "$SNIPPETS/ag-ui-kit/databases" "$work/databases"
   (cd "$work" && run_snippet ag-ui-kit/commands.sh example-get) >/dev/null 2>&1 || fail "the guide's example-get step failed"
-  [ -f "$work/support-desk/app.yaml" ] || fail "examples get wrote no support-desk/app.yaml"
+  grep -q 'llm_model:' "$work/support-desk/app.yaml" || fail "the downloaded example names no llm_model"
   pass "the folder of an example can be downloaded"
 
-  snippet ag-ui-kit/commands.sh agent | sed "s#http://127.0.0.1:11434/v1#http://127.0.0.1:$(sed -E 's#.*:([0-9]+).*#\1#' <<<"$(docker exec ag-ui-kit printenv LLM_BASE_URL)")/v1#" >"$work/agent.sh"
-  (cd "$work" && exec bash agent.sh >agent.log 2>&1) &
+  # An agent that already runs, as the guide's connect step needs one
+  llm="http://127.0.0.1:$(sed -E 's#.*:([0-9]+).*#\1#' <<<"$(docker exec ag-ui-kit printenv LLM_BASE_URL)")/v1"
+  (cd "$work" && exec env AGENT_HOST=0.0.0.0 LLM_MODEL=ollama:llama3.2 OLLAMA_BASE_URL="$llm" \
+    DATABASE_URL=postgresql://user:password@127.0.0.1:5432/odctl \
+    uv run --no-project --python 3.12 --with-requirements databases/requirements.txt python databases/agent.py >agent.log 2>&1) &
   pid=$!
   # A step that fails exits, and must not leave the agent on port 8000. The stub's own
   # clean-up is part of it, because a shell has one trap for EXIT.
   # shellcheck disable=SC2064
   trap "pkill -P $pid; kill $pid ${LLM_STUB_PID:-}; rm -rf '$work' '$jar'" EXIT
   # Any answer proves that the agent listens. It refuses a GET.
-  retry 60 2 http_reachable "http://127.0.0.1:8000/" || { tail -20 "$work/agent.log"; fail "the guide's agent did not start"; }
+  retry 60 2 http_reachable "http://127.0.0.1:8000/" || { tail -20 "$work/agent.log"; fail "the agent on the host did not start"; }
   out=$(docker exec ag-ui-kit python -c "
 import asyncio
 from ag_ui_kit import ChatSession
@@ -3085,26 +3095,38 @@ print(session.items[-1].text)")
   grep -q 'hello from the odctl stub' <<<"$out" || fail "the agent on the host answered: $out"
   pass "a container reaches the agent on the host"
 
-  # In one shell, because the settings step replaces the container that has the agent
-  (snippet ag-ui-kit/commands.sh connect && snippet ag-ui-kit/commands.sh settings) >"$work/connect.sh"
-  bash -e "$work/connect.sh" >/dev/null 2>&1 || fail "the guide's connect and settings steps failed"
+  out=$( (cd "$work" && run_snippet ag-ui-kit/commands.sh connect) 2>&1) \
+    || { echo "$out" | tail -20; fail "the guide's connect step failed"; }
+  ag_ui_kit_open "$jar" order-assistant 'Order Assistant'
+
+  run_snippet ag-ui-kit/commands.sh settings >/dev/null 2>&1 || fail "the guide's settings step failed"
+  cp "$SNIPPETS/ag-ui-kit/gallery.yaml" .odctl/ag-ui-kit/gallery.yaml || fail "odctl init copied no ag-ui-kit folder"
+  AG_UI_KIT_AGENT=http://host.docker.internal:8000/ run_snippet ag-ui-kit/commands.sh apply >/dev/null 2>&1 \
+    || fail "the guide's apply step failed"
+  retry 12 5 http_ok "$base/health" || fail "the gallery did not start with the edited gallery.yaml"
+  curl -fsS -o /dev/null -c "$jar" -d "user=maya&password=another-password" "$base/" || fail "the new user cannot log in"
+  out=$(curl -fsS -b "$jar" "$base/") || fail "the gallery did not open for the new user"
+  grep -q 'Agents of the Team' <<<"$out" || fail "the gallery does not show the title in gallery.yaml"
+  for out in databases order-assistant; do
+    ag_ui_kit_says "$out" ready running || fail "$out did not outlive the change of gallery.yaml"
+  done
   [ "$(docker exec ag-ui-kit printenv AG_UI_KIT_AGENT)" = "http://host.docker.internal:8000/" ] \
     || fail "AG_UI_KIT_AGENT in the shell did not reach the gallery"
-  curl -fsS -o /dev/null -c "$jar" -d "user=user&password=password" "$base/" || fail "the login was refused after the settings step"
-  out=$(curl -fsS -b "$jar" "$base/") || fail "the gallery did not open after the settings step"
-  grep -q 'Agents of the Team' <<<"$out" || fail "the gallery does not show the title of the settings step"
-  ag_ui_kit_open "$jar" database-assistant 'Database Assistant'
+  pass "gallery.yaml sets the title and the users, and the uploaded apps stay"
+
+  curl -fsS -o /dev/null -X DELETE -u user:password "$base/api/apps/databases" || fail "the app could not be deleted"
+  out=$(curl -fsS -u user:password "$base/api/apps") || fail "the list of the apps could not be read"
+  grep -q '"name":"order-assistant"' <<<"$out" || fail "the list does not have the app that stays"
+  if grep -q '"name":"databases"' <<<"$out"; then fail "the deleted app is still there"; fi
+  pass "an app can be deleted"
+
   pkill -P "$pid" 2>/dev/null
   kill "$pid" 2>/dev/null
+  cp "$resources/gallery.yaml" .odctl/ag-ui-kit/gallery.yaml
   rm -rf "$work" "$jar"
   trap 'kill "${LLM_STUB_PID:-}" 2>/dev/null' EXIT
 
-  run_snippet ag-ui-kit/commands.sh keys >/dev/null 2>&1 || fail "the guide's keys step failed"
-  [ "$(docker exec ag-ui-kit printenv ANTHROPIC_API_KEY)" = "the key" ] || fail "a key in the shell did not reach the gallery"
-  if docker exec desflow printenv ANTHROPIC_API_KEY >/dev/null 2>&1; then fail "a key reached another profile"; fi
-  pass "a key in the shell reaches the gallery only"
-
-  snippet_says ag-ui-kit/commands.sh version -F 'ghcr.io/jaehyeon-kim/ag-ui-kit:0.6.0' \
+  snippet_says ag-ui-kit/commands.sh version -F 'ghcr.io/jaehyeon-kim/ag-ui-kit:0.7.0' \
     || fail "AG_UI_KIT_VERSION in the shell does not set the image"
   pass "AG_UI_KIT_VERSION in the shell sets the image"
 

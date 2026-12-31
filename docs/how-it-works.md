@@ -172,6 +172,8 @@ odctl --workspace ./.odctl ps catalog
 | `trino/rules.json` | Trino's file-based access control |
 | `trino/config.properties` | Trino's server settings, such as `query.max-length`, the longest SQL text it accepts |
 | `evidently/config.yaml` | The Evidently server's settings |
+| `ag-ui-kit/gallery.yaml` | The title, the idle time and the users of the ag-ui-kit gallery ([Change the Gallery](guides/ag-ui-kit.md#change-the-gallery)) |
+| `ag-ui-kit/databases/` | An example app for the gallery, with its model and its key in `app.yaml` ([Add an App](guides/ag-ui-kit.md#add-an-app)) |
 | `openmetadata/connector_sync.py` | How the ingestion container copies custom connectors from S3 |
 | `openmetadata/openmetadata_init.py` | How the `openmetadata-init` service sets AutoPilot from `METADATA_AUTOPILOT` and gives the steward and viewer logins their roles |
 
@@ -182,9 +184,7 @@ odctl --workspace ./.odctl ps catalog
 | `TAG` | the CLI version | the tag of odctl's own images |
 | `TZ` | `UTC` | the time zone of the services that read it |
 | `DESFLOW_VERSION` | empty, the newest release | the version of the desflow image, `1.6.0` or later |
-| `AG_UI_KIT_VERSION` | empty, the newest release | the version of the ag-ui-kit image, `0.6.0` or later |
-| `AG_UI_KIT_AGENT` | empty | the AG-UI endpoint of one more agent for the gallery of ag-ui-kit ([Connect an Agent](guides/ag-ui-kit.md#connect-an-agent)) |
-| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY` | empty | the keys for the gallery apps that name a model in the cloud ([Choose a Model](guides/ag-ui-kit.md#choose-a-model)) |
+| `AG_UI_KIT_VERSION` | empty, the newest release | the version of the ag-ui-kit image, `0.7.0` or later |
 | `_AIRFLOW_PIP_DEPS` | empty | extra Python packages in each new Airflow container |
 | `_MLOPS_PIP_DEPS` | empty | extra Python packages in each new `mlflow` and `mlflow-serve` container |
 | `_METADATA_PIP_DEPS` | empty | extra Python packages in each new `openmetadata-ingestion` container |
@@ -194,6 +194,8 @@ odctl --workspace ./.odctl ps catalog
 | `LLM_BASE_URL` | empty, Ollama at `http://host.docker.internal:11434/v1` | the address of a model server on the host, as the containers reach it |
 | `LLM_MODEL` | empty, Trino starts without its `ai` catalog | the model that the services call by default |
 | `ODCTL_HOST_GATEWAY` | empty, off | `true` maps `host.docker.internal` to the host ([Host Model Access](guides/local-models.md)) |
+
+odctl also reads `AG_UI_KIT_AGENT`, which `odctl init` does not write. It holds the address of one agent that already runs, for the gallery of ag-ui-kit. An `app.yaml` does the same for any number of agents ([Connect an Agent](guides/ag-ui-kit.md#connect-an-agent)).
 
 ### Apply a Change
 

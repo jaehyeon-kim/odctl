@@ -2,6 +2,23 @@
 
 Each release, newest first: what changed, then under Upgrading what to change in commands, workspaces or clients that use the previous release. Releases up to 1.0.2 are described on [GitHub Releases](https://github.com/jaehyeon-kim/odctl/releases).
 
+## Version 1.18.0
+
+The settings of the `ag-ui-kit` gallery and of its apps are in YAML files, in place of environment variables.
+
+- Each app has its model and its key in the section `env` of its `app.yaml`, as `llm_model` and `llm_api_key`. The upload command reads the address and the login of the gallery from the same file ([Choose a Model](../guides/ag-ui-kit.md#choose-a-model)).
+- The title, the users and the idle time of the gallery are in `ag-ui-kit/gallery.yaml` in the workspace ([Change the Gallery](../guides/ag-ui-kit.md#change-the-gallery)).
+- `odctl init` also copies an example app, `ag-ui-kit/databases` ([Add an App](../guides/ag-ui-kit.md#add-an-app)).
+- An agent that already runs is added with one `app.yaml`, which also sets the colours of its chat and the headers of its requests ([Connect an Agent](../guides/ag-ui-kit.md#connect-an-agent)).
+
+### Upgrading
+
+- `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `GOOGLE_API_KEY` have no effect on the gallery any more. Write the key as `llm_api_key` under `env` in the `app.yaml` of the app, and upload the app again.
+- `model` in the `app.yaml` of an uploaded app moves to `env`, as `llm_model`. The gallery refuses the old field, so change the file and upload the app again.
+- An `AG_UI_KIT_VERSION` below 0.7.0 is refused, because its image does not read `gallery.yaml`. Empty the key, or set 0.7.0 or later.
+- `AG_UI_KIT_AGENT` still works, but `odctl init` does not write it to `.env` any more.
+- A workspace made by `odctl init` before 1.18.0 keeps its old compose files, which do not read `gallery.yaml`. Run `odctl init --force` to copy the new files; it replaces your edits.
+
 ## Version 1.17.0
 
 The `ag-ui-kit` profile runs a gallery of agent apps in place of one chat.

@@ -62,7 +62,7 @@ def _no_version_lookup(monkeypatch):
     monkeypatch.delenv("AG_UI_KIT_VERSION", raising=False)
     newest = {
         "https://pypi.org/pypi/desflow/json": "1.7.0",
-        "https://pypi.org/pypi/ag-ui-kit/json": "0.6.1",
+        "https://pypi.org/pypi/ag-ui-kit/json": "0.7.1",
     }
 
     def answer(request, timeout):

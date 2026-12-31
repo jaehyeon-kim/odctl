@@ -123,7 +123,7 @@ services:
     # about an unset variable when only langfuse starts.
     image: ghcr.io/jaehyeon-kim/ag-ui-kit:${AG_UI_KIT_VERSION:-newest-release}
     container_name: ag-ui-kit
-    command: ["ag-ui-kit", "gallery"]
+    command: ["ag-ui-kit", "gallery", "--config", "/etc/ag-ui-kit/gallery.yaml"]
     ports:
       - "127.0.0.1:8091:8080"
     networks:
@@ -138,16 +138,11 @@ services:
     # An open app takes about 250 MB, and the gallery about 120 MB.
     mem_limit: 2g
     environment:
-      AG_UI_KIT_USER: user
-      AG_UI_KIT_PASSWORD: password
       # One more agent for the list, which already runs somewhere else
       AG_UI_KIT_AGENT: ${AG_UI_KIT_AGENT:-}
-      # Each app names its model in its app.yaml, so no LLM_MODEL is set here. An app gets
-      # only the key of its own provider. Ollama needs none.
+      # Each app has its model and its key in its app.yaml, so neither is set here. This
+      # is the address of Ollama.
       LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       # The examples generate their data with desflow, and keep it in PostgreSQL
       DESFLOW_URL: http://desflow:8090
       DESFLOW_USER: user
@@ -156,6 +151,8 @@ services:
       WAREHOUSE_DB: *example-db
       DISPATCH_DB: *example-db
     volumes:
+      # The title, the idle time and the users
+      - ./ag-ui-kit/gallery.yaml:/etc/ag-ui-kit/gallery.yaml:ro
       # The uploaded apps and the conversations. `odctl down ag-ui-kit --volumes` removes
       # them.
       - ag-ui-kit-data:/data

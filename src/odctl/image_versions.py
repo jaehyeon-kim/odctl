@@ -61,9 +61,9 @@ class PackageImage:
         name (str): The name on PyPI.
         version_key (str): The key in `.env` or the shell that fixes the version.
         image (str): The repository of the image, without a tag.
-        minimum (str): The first release with an image.
+        minimum (str): The first release whose image the profiles can run.
         needs (str): The start of the sentence about `minimum`, up to the verb.
-        kind (str): What the image is called in messages.
+        kind (str): What a release below `minimum` does not have, for messages.
         article (str): The word before the name in a sentence, `a` or `an`.
     """
 
@@ -228,9 +228,9 @@ AG_UI_KIT = PackageImage(
     name="ag-ui-kit",
     version_key="AG_UI_KIT_VERSION",
     image="ghcr.io/jaehyeon-kim/ag-ui-kit",
-    minimum="0.6.0",
+    minimum="0.7.0",
     needs="the ag-ui-kit profile needs",
-    kind="a gallery",
+    kind="a gallery settings file",
     article="an",
 )
 PACKAGES = (DESFLOW, AG_UI_KIT)

@@ -75,6 +75,7 @@ Copy this checklist into your reply and tick each line as you go:
   - Right: `odctl recreate mlflow`.
   - Wrong: "`odctl init --force` deletes Airflow's run history." The history is in the `airflow` database of `postgres`.
   - Wrong: "`odctl up kafka-lite` creates `.odctl/`", or "the dry run wrote `.odctl/compose-store.yml`". Only `odctl init` writes those files.
+- An app of the ag-ui-kit gallery has its model and its key in its own `app.yaml`, as `llm_model` and `llm_api_key` under `env`. Neither `LLM_MODEL` in `.odctl/.env` nor a key in the shell reaches it. The title and the users of the gallery are in `.odctl/ag-ui-kit/gallery.yaml` ([Agent Chat](https://jaehyeon.me/odctl/latest/guides/ag-ui-kit/)).
 - The desflow and ag-ui-kit images have no fixed version. `AG_UI_KIT_VERSION` works for `odctl up ag-ui-kit` as `DESFLOW_VERSION` does here. While `DESFLOW_VERSION` is empty, `odctl up desflow-lite` runs the newest release, and it falls back to the newest image on the machine when PyPI does not answer. Set `DESFLOW_VERSION` in `.odctl/.env` or in the shell when a test or a CI job needs the same version each time ([Choose the Version](https://jaehyeon.me/odctl/latest/guides/desflow/#choose-the-version)).
   - Wrong: `DESFLOW_VERSION=latest`, which odctl refuses, as it does a version below 1.6.0.
   - Right: `DESFLOW_VERSION=1.7.0 odctl up desflow-lite`.
@@ -142,11 +143,7 @@ Global options go before the command, as in `odctl --workspace ../shared/.odctl 
 | `TAG` | The tag of odctl's own images, set to the CLI version. A `TAG` in the shell overrides it. |
 | `TZ` | The time zone of the services that read it, `UTC` by default. |
 | `DESFLOW_VERSION` | The version of the desflow image, such as `1.7.0`; `1.6.0` is the first that has one. Empty, the default, means the newest release at each `odctl up`, `odctl pull` or `odctl recreate` of a desflow profile. A `DESFLOW_VERSION` in the shell overrides it. |
-| `AG_UI_KIT_VERSION` | The version of the ag-ui-kit image, such as `0.6.0`, the first with the gallery. Empty, the default, means the newest release at each `odctl up`, `odctl pull` or `odctl recreate` of the `ag-ui-kit` profile. An `AG_UI_KIT_VERSION` in the shell overrides it. |
-| `AG_UI_KIT_AGENT` | The AG-UI endpoint of one more agent for the gallery of ag-ui-kit, as a container reaches it, such as `http://host.docker.internal:8000/`; empty means none. |
-| `OPENAI_API_KEY` | The key for the apps of the ag-ui-kit gallery whose `app.yaml` names a model of OpenAI. A key in the shell overrides it. Only the `ag-ui-kit` profile gets it. |
-| `ANTHROPIC_API_KEY` | The same for a model of Anthropic. |
-| `GOOGLE_API_KEY` | The same for a model of Google. |
+| `AG_UI_KIT_VERSION` | The version of the ag-ui-kit image, `0.7.0` or later. Empty, the default, means the newest release at each `odctl up`, `odctl pull` or `odctl recreate` of the `ag-ui-kit` profile. An `AG_UI_KIT_VERSION` in the shell overrides it. |
 | `_AIRFLOW_PIP_DEPS` | Extra Python packages installed in every new Airflow container. |
 | `_MLOPS_PIP_DEPS` | Extra Python packages installed in every new `mlflow` and `mlflow-serve` container. |
 | `AIRFLOW_OPENLINEAGE_TRANSPORT` | Where Airflow sends OpenLineage events, as JSON such as `{"type": "http", "url": "http://marquez-api:5000"}`; empty means Airflow sends none. |

@@ -10,6 +10,10 @@ from odctl.config import INTERNAL_RESOURCES_DIR
 from docs_helpers import REPO, TAUGHT_PAGES, TITLE, code_blocks, load, section
 
 
+# The folders whose files the pages copy, and smoke.sh runs
+SNIPPET_FOLDERS = ("docs/snippets/", "src/odctl/resources/ag-ui-kit/")
+
+
 @pytest.fixture(scope="module")
 def gen_pages():
     return load("gen_pages", REPO / "scripts" / "gen_pages.py")
@@ -387,7 +391,8 @@ def test_skill_is_generated_from_the_registry(gen_pages):
 
 def test_guide_code_blocks_are_copies_of_snippet_files():
     """Each block on a taught page is a copy of a snippet file, or a section of
-    one, that the e2e test runs. Blocks that only start profiles with odctl are
+    one, that the e2e test runs. The example app of ag-ui-kit is in the resources,
+    because `odctl init` copies it too. Blocks that only start profiles with odctl are
     exempt, because the e2e test starts each profile itself, and so is output
     shown as text."""
     for page in TAUGHT_PAGES:
@@ -404,7 +409,7 @@ def test_guide_code_blocks_are_copies_of_snippet_files():
             ref = title.group(1)
             path_text, _, name = ref.partition(":")
             path = REPO / path_text
-            assert path_text.startswith("docs/snippets/") and path.exists(), (
+            assert path_text.startswith(SNIPPET_FOLDERS) and path.exists(), (
                 f"{page.name}: {ref} is not a snippet file"
             )
             expected = section(path, name) if name else path.read_text()

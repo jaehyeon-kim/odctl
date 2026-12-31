@@ -788,16 +788,19 @@ ag-ui-kit: Tracing and evaluation of LLM and agent applications (Langfuse), and 
   need PostgreSQL and a desflow server: `odctl up ag-ui-kit desflow-lite`.
   Their data is loaded again at each start, with recent dates.
 • Custom apps: upload a zip file on the page, or run
-  `ag-ui-kit apps upload <folder>`.
-• Models: each app names its own in its app.yaml. The examples use
-  qwen3.5:4b of Ollama on your machine, which needs no key. For a model in
-  the cloud, set OPENAI_API_KEY, ANTHROPIC_API_KEY or GOOGLE_API_KEY in the
-  shell or in .env.
-• An agent that already runs: AG_UI_KIT_AGENT holds its AG-UI endpoint, such
-  as http://host.docker.internal:8000/ for an agent on your machine.
+  `ag-ui-kit apps upload <folder>`. `odctl init` copies an example app to
+  ag-ui-kit/databases in the workspace.
+• Models: each app names its own in its app.yaml, as llm_model under env. A
+  model in the cloud also needs its key there, as llm_api_key. The examples
+  use qwen3.5:4b of Ollama on your machine, which needs no key.
+• An agent that already runs: upload a folder with only an app.yaml, whose
+  agent is the address of its AG-UI endpoint, such as
+  http://host.docker.internal:8000/ for an agent on your machine.
+• Settings: ag-ui-kit/gallery.yaml in the workspace, with the title, the
+  idle time and the users.
 • Uploaded apps and conversations stay in the volume ag-ui-kit-data, which
   `odctl down ag-ui-kit --volumes` removes.
-• AG_UI_KIT_VERSION fixes the version, 0.6.0 or later. Empty means the newest
+• AG_UI_KIT_VERSION fixes the version, 0.7.0 or later. Empty means the newest
   release at each `odctl up`.
 ```
 

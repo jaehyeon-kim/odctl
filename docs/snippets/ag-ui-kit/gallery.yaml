@@ -1,0 +1,10 @@
+# Settings of the ag-ui-kit gallery.
+
+# Title of the page with the list of apps
+title: Agents of the Team
+# Minutes after which an app that nobody uses stops
+idle_minutes: 30
+# Name and password of each user
+users:
+  user: password
+  maya: another-password

@@ -5,18 +5,26 @@ import os
 import psycopg
 import uvicorn
 from pydantic_ai import Agent
+from pydantic_ai.models import infer_model
+from pydantic_ai.providers import infer_provider_class
 from pydantic_ai.ui.ag_ui import AGUIAdapter
 from starlette.applications import Starlette
 from starlette.routing import Route
 
-# The gallery sets the model of app.yaml, and runs the agent in the odctl network
-MODEL = os.environ.get("LLM_MODEL", "ollama:qwen3.5:4b")
-DATABASE = os.environ.get(
-    "DATABASE_URL", "postgresql://user:password@postgres:5432/odctl"
-)
+# These three come from the section env in app.yaml
+MODEL = os.environ["LLM_MODEL"]
+API_KEY = os.environ.get("LLM_API_KEY")
+DATABASE = os.environ["DATABASE_URL"]
+
+
+def provider(name):
+    """Return the provider that the model names, with the key when there is one."""
+    kind = infer_provider_class(name)
+    return kind(api_key=API_KEY) if API_KEY else kind()
+
 
 agent = Agent(
-    MODEL,
+    infer_model(MODEL, provider_factory=provider),
     instructions="You answer questions about the databases of a PostgreSQL server.",
 )
 
